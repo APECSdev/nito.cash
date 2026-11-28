@@ -22,6 +22,7 @@ import {
     buildReceiptEvent,
     dpTag,
     fetchNotePackets,
+    fetchNotePacketsWithRetry,
     fetchReceipts,
     freshKeys,
     packetTag,
@@ -230,5 +231,74 @@ describe('lib/pool/note-mailbox', () => {
         const seen = await promise
 
         expect([...seen]).toEqual([hash])
+    })
+
+    it('fetchNotePacketsWithRetry re-polls an EMPTY first fetch + stops at the first non-empty result', async () => {
+        MockWebSocket.instances = []
+
+        const { event } = buildNoteEvent({ mailbox: MAILBOX, recipientDeliveryPoint: DP, packet: PACKET, actionTxid: 'ab'.repeat(32) })
+        const promise = fetchNotePacketsWithRetry({ mailbox: MAILBOX, ownDeliveryPoint: DP, WebSocketImpl: MockWebSocket, timeout: 2000, backoffMs: 10 })
+
+        /* Attempt 1 — both relays EOSE with NOTHING (the measured in-run
+           failure mode: a busy event loop / a relay hiccup). */
+        await wait(10)
+        let batch = [...MockWebSocket.instances]
+        for (const socket of batch) { socket.open() }
+        await wait(10)
+        for (const socket of batch) { socket.receive(['EOSE', socket.sent[0][1]]) }
+
+        /* Backoff → attempt 2 — the packet arrives. */
+        await wait(40)
+        batch = MockWebSocket.instances.slice(2)
+        expect(batch.length).toBe(2)
+        for (const socket of batch) { socket.open() }
+        await wait(10)
+        batch[0].receive(['EVENT', batch[0].sent[0][1], event])
+        batch[0].receive(['EOSE', batch[0].sent[0][1]])
+
+        const packets = await promise
+
+        expect(packets).toHaveLength(1)
+        expect(packets[0].eventId).toBe(event.id)
+        /* Exactly two attempts = 4 sockets (2 relays × 2). */
+        expect(MockWebSocket.instances.length).toBe(4)
+    })
+
+    it('fetchNotePacketsWithRetry: a NON-EMPTY first fetch short-circuits (one attempt)', async () => {
+        MockWebSocket.instances = []
+
+        const { event } = buildNoteEvent({ mailbox: MAILBOX, recipientDeliveryPoint: DP, packet: PACKET, actionTxid: 'ab'.repeat(32) })
+        const promise = fetchNotePacketsWithRetry({ mailbox: MAILBOX, ownDeliveryPoint: DP, WebSocketImpl: MockWebSocket, timeout: 2000, backoffMs: 10 })
+
+        await wait(10)
+        const batch = [...MockWebSocket.instances]
+        for (const socket of batch) { socket.open() }
+        await wait(10)
+        batch[0].receive(['EVENT', batch[0].sent[0][1], event])
+        batch[0].receive(['EOSE', batch[0].sent[0][1]])
+
+        const packets = await promise
+
+        expect(packets).toHaveLength(1)
+        expect(MockWebSocket.instances.length).toBe(2)
+    })
+
+    it('fetchNotePacketsWithRetry: an all-empty run exhausts the attempts + resolves []', async () => {
+        MockWebSocket.instances = []
+
+        const promise = fetchNotePacketsWithRetry({ mailbox: MAILBOX, ownDeliveryPoint: DP, WebSocketImpl: MockWebSocket, timeout: 2000, attempts: 2, backoffMs: 10 })
+
+        for (let attempt = 0; attempt < 2; attempt++) {
+            await wait(20)
+            const batch = MockWebSocket.instances.slice(attempt * 2)
+            for (const socket of batch) { socket.open() }
+            await wait(10)
+            for (const socket of batch) { socket.receive(['EOSE', socket.sent[0][1]]) }
+        }
+
+        const packets = await promise
+
+        expect(packets).toEqual([])
+        expect(MockWebSocket.instances.length).toBe(4)
     })
 })

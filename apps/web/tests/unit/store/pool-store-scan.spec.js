@@ -52,6 +52,9 @@ vi.mock('@/lib/bch/provider', () => ({ getCluster: vi.fn(async () => ({})) }))
    stubbed so the scan spec stays free of the babyjub wasm. */
 vi.mock('@/lib/pool/note-mailbox', () => ({
     fetchNotePackets: fetchPacketsMock,
+    /* The store's scan-time poll uses the RETRYING wrapper (the receive
+       leg must survive a busy event loop / relay rate-limit). */
+    fetchNotePacketsWithRetry: fetchPacketsMock,
     publishEvent: publishEventMock,
     buildReceiptEvent: buildReceiptMock,
     fetchReceipts: fetchReceiptsMock,

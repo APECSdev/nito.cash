@@ -204,6 +204,34 @@ export async function fetchNotePackets({ mailbox, ownDeliveryPoint, timeout = 80
 }
 
 /**
+ * The receive leg's RETRYING fetch (the store's scan-time poll): a single
+ * 8-s fetch can come back EMPTY under a busy event loop or relay rate-limits
+ * (measured twice on the acceptance VM: the same tag returned 8 packets on
+ * one scan and 0 on the next seconds later — the standalone probes see all
+ * events). The recipient MUST NOT lose notes to a transient relay hiccup,
+ * so the wrapper retries up to `attempts` times (backoff between), stopping
+ * at the first NON-EMPTY result; an all-empty run resolves [] (the scan
+ * proceeds — the next scan re-polls).
+ */
+export async function fetchNotePacketsWithRetry({ mailbox, ownDeliveryPoint, timeout = 8000, WebSocketImpl, limit = 500, attempts = 3, backoffMs = 4000 }) {
+    let last = []
+
+    for (let i = 0; i < attempts; i++) {
+        if (i > 0) {
+            await new Promise((r) => setTimeout(r, backoffMs))
+        }
+
+        last = await fetchNotePackets({ mailbox, ownDeliveryPoint, timeout, WebSocketImpl, limit })
+
+        if (last.length > 0) {
+            return last
+        }
+    }
+
+    return last
+}
+
+/**
  * Parse + validate ONE note event against the expected tag + kind. Returns
  * null on ANY mismatch (never throws — the mailbox is untrusted input).
  */

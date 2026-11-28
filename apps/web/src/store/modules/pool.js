@@ -20,7 +20,7 @@ import { deriveSealKey, sealJSON, unsealJSON } from '@/lib/pool/seal.js'
 import { scanPool } from '@/lib/pool/scan.js'
 import { getDefaultPool, getProverPool, getPools, getNoteMailbox } from '@/lib/pool/registry.js'
 /* B3 — the off-chain note delivery (the Nostr note mailbox). */
-import { buildNoteEvent, buildReceiptEvent, dpTag, fetchNotePackets, fetchReceipts, packetTag, publishEvent } from '@/lib/pool/note-mailbox.js'
+import { buildNoteEvent, buildReceiptEvent, dpTag, fetchNotePacketsWithRetry, fetchReceipts, packetTag, publishEvent } from '@/lib/pool/note-mailbox.js'
 import { deriveDeliveryPoint, encryptNote } from '@/lib/pool/carrier.js'
 import { deriveSpendKey, noteCommitment, nullifier } from '@/lib/pool/notes.js'
 
@@ -189,7 +189,7 @@ const actions = {
         const fetchPackets = mailbox
             ? async () => {
                 const ownDeliveryPoint = await deriveDeliveryPoint(spendKey)
-                const packets = await fetchNotePackets({ mailbox, ownDeliveryPoint })
+                const packets = await fetchNotePacketsWithRetry({ mailbox, ownDeliveryPoint })
 
                 /* Stash for the store's OWN post-scan legs (the receipt
                    acknowledges + the outbox sweep read this variable). */
