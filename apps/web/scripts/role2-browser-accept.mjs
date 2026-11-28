@@ -70,6 +70,18 @@ const ALL_ACTIONS = ACTION === 'all'
    exact label, e.g. "3-out v3") and ACCEPT_NOTES imports a notes JSON (the
    Hush export) into the sealed store before the actions. */
 const POOL_LABEL = process.env.ACCEPT_POOL || ''
+/* ACCEPT_NETWORK=mainnet — the MAINNET v4h (Preview v0) acceptance:
+ * NO network switch (mainnet is the default post-restore), the MAINNET
+ * Fulcrum for the confirm polls, and the POST-MPC proving trio staged
+ * (the GitHub role2-proving-assets-v3-v1 release — its pool4_final.zkey IS
+ * the MPC zkey de7875e3…, staged under the mirror name pool4mpc_final.zkey
+ * the store's v4h branch fetches; the wasm a9b4b03d… is the unchanged
+ * circuit, shared with chipnet). NO ACCEPT_POOL on mainnet — the registry's
+ * single mainnet entry (mainnet-role2-pool4-v4h) is the default pool and
+ * the selector does not render (role2Pools.length === 1). */
+const NETWORK = (process.env.ACCEPT_NETWORK || 'chipnet').toLowerCase()
+if (!['chipnet', 'mainnet'].includes(NETWORK)) throw new Error('ACCEPT_NETWORK must be chipnet|mainnet')
+const ELECTRUM_HOST = NETWORK === 'mainnet' ? 'bch.imaginary.cash' : 'chipnet.bch.ninja'
 const NOTES_FILE = process.env.ACCEPT_NOTES || ''
 if (ALL_ACTIONS.some((a) => a.label === 'Transfer' && !/^[0-9a-fA-F]{64}$/.test(a.recipient || ''))) throw new Error('transfer needs a 64-hex delivery point')
 
@@ -150,6 +162,15 @@ async function restoreOn(pg, mnemonic) {
     await clickButton('Connect Wallet', pg)
     await pg.waitForFunction(() => location.hash.includes('/dashboard'), { timeout: 60000 })
 
+    if (NETWORK === 'mainnet') {
+        /* Mainnet is the DEFAULT network post-restore — no switch. */
+        const network = await pg.evaluate(() => {
+            const facade = window.__nito_store_facade__
+            return facade ? facade.getters['profile/getNetwork'] : null
+        })
+        if (network !== 'mainnet') throw new Error('expected the default mainnet network, got: ' + network)
+        return network
+    }
     await gotoHash('/settings', pg)
     await pg.waitForSelector('.toggle', { timeout: 30000 })
     const switched = await pg.evaluate(() => {
@@ -173,7 +194,7 @@ async function restoreOn(pg, mnemonic) {
 
 /* The wait-confirmed poll (Electrum, page-free) — shared with the b3 mode. */
 async function waitConfirmed(txid, timeoutMs = 300000) {
-    const client = new ElectrumClient('nito.cash', '1.5', 'chipnet.bch.ninja', { port: 50004, encrypted: true })
+    const client = new ElectrumClient('nito.cash', '1.5', ELECTRUM_HOST, { port: 50004, encrypted: true })
     await client.connect()
     const start = Date.now()
     try {
@@ -235,11 +256,21 @@ if (ACTION === 'b3') {
            GitHub release direct URLs — the Worker's own upstream is
            429-throttled right now). */
         fs.mkdirSync(path.join(ROOT, 'local-proving'), { recursive: true })
-        for (const [name, url] of [
+        /* MAINNET: the POST-MPC trio — the GitHub v3 release's pool4_final.zkey
+           IS the MPC zkey (de7875e3…, SHA256SUMS-verified 2026-11-28); it is
+           staged under the MIRROR name pool4mpc_final.zkey that the store's
+           v4h branch fetches (PROVING_ZKEY_V3_MPC_URL). The wasm is the
+           UNCHANGED circuit (a9b4b03d… — one binary serves both ceremonies). */
+        const STAGED_ASSETS = NETWORK === 'mainnet' ? [
+            ['pool4.wasm', 'https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-v3-v1/pool4.wasm'],
+            ['verification_key_v3.json', 'https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-v3-v1/verification_key_v3.json'],
+            ['pool4mpc_final.zkey', 'https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-v3-v1/pool4_final.zkey'],
+        ] : [
             ['pool4.wasm', 'https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-pool4-chipnet-v1/pool4.wasm'],
             ['verification_key_4out.json', 'https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-pool4-chipnet-v1/verification_key_4out.json'],
             ['pool4_final.zkey', 'https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-pool4-chipnet-v1/pool4_final.zkey'],
-        ]) {
+        ]
+        for (const [name, url] of STAGED_ASSETS) {
             const f = path.join(ROOT, 'local-proving', name)
             if (!fs.existsSync(f) || fs.statSync(f).size < 1000) {
                 console.log('local-proving: fetching', name, '…')
