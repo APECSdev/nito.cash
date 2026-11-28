@@ -104,11 +104,13 @@ const POOLS = {
             genesisLeafCount: 0,
             /* the 96-B genesis commitment: LE32(rootLE) ‖ EMPTY_NULL_SET_ROOT ‖ LE32(0) */
             genesisStateCommitment: '3e1f1922dfb671d3f912f7ea461e0a88ee848fdde12b6c18ab1ad2c56ae73421e579b9be0b8f58daacc4f66c959ed3ec903884d1914e11e7e0c3bbf2a5627b430000000000000000000000000000000000000000000000000000000000000000',
-            /* flips when the store wiring is COMPLETE + the M2 release is
-               mirrored (the Worker's /assets pool4 pins currently serve the
-               CHIPNET trio — the mainnet flow needs the POST-MPC trio at M2)
-               — then the mainnet browser acceptance runs. */
-            walletProverCompatible: false,
+            /* M2 COMPLETE (2026-11-28): the POST-MPC trio is MIRRORED at
+               prover.nito.cash/assets/ (pool4mpc_final.zkey de7875e3… +
+               verification_key_v3.json f6b49cc0… — hash-verified live; the
+               wasm a9b4b03d… is the unchanged circuit) + the store wiring
+               proves under the MPC zkey (PROVING_ZKEY_V3_MPC_URL, B4-pinned).
+               The flip is ON — the mainnet browser acceptance is next. */
+            walletProverCompatible: true,
             status: 'live',
             deployTxid: '61022b8b46087f2a5c5b49ae9782d05a316807726cc078995b2291e500efc944',
             categoryAnchorTxid: '324b1dbfb05c605937f7e68f62210102beacc8b0ece0537e5bde04e90a875814',

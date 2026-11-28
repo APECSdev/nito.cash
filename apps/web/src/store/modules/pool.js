@@ -32,7 +32,7 @@ import { ownerPubFromDeliveryPoint } from '@/lib/pool/carrier.js'
 /* The role-2 (3-input tagged pool) pipeline: the orchestrator, the real prover
    chain, the witness generator, the carrier, and the blank selection. */
 import { submitRole2Action as submitRole2ActionLib, submitRole2ActionV3 as submitRole2ActionV3Lib, submitRole2ActionV4h as submitRole2ActionV4HLib, matchStandingFuelNotes } from '@/lib/pool/role2-actions.js'
-import { PROVING_WASM_URL, PROVING_ZKEY_URL, PROVING_WASM_3OUT_URL, PROVING_ZKEY_3OUT_URL, PROVING_WASM_V3_URL, PROVING_ZKEY_V3_URL, buildPoolWitness, buildPoolWitness3out, buildPoolWitnessV3, generateProof } from '@/lib/pool/prover.js'
+import { PROVING_WASM_URL, PROVING_ZKEY_URL, PROVING_WASM_3OUT_URL, PROVING_ZKEY_3OUT_URL, PROVING_WASM_V3_URL, PROVING_ZKEY_V3_URL, PROVING_ZKEY_V3_MPC_URL, buildPoolWitness, buildPoolWitness3out, buildPoolWitnessV3, generateProof } from '@/lib/pool/prover.js'
 import { nullifierWalkData } from '@/lib/pool/smt.js'
 /* verifier-role2 is the node-side witness generator (it reads its fixtures
    with node:fs); the store imports it lazily inside prove(). */
@@ -943,7 +943,11 @@ const actions = {
                     isDeposit: action === 'deposit',
                 })
 
-                const { proof, publicSignals } = await generateProof(input, PROVING_WASM_V3_URL, PROVING_ZKEY_V3_URL)
+                /* M2 — the v4h (mainnet) proofs come from the POST-MPC zkey
+                   (de7875e3… — the three-contribution chain); the wasm is the
+                   SAME circuit (a9b4b03d…). The chipnet v3 branch below keeps
+                   the chipnet 1-of-1 trio (942f8fc5…). */
+                const { proof, publicSignals } = await generateProof(input, PROVING_WASM_V3_URL, PROVING_ZKEY_V3_MPC_URL)
 
                 const carrier = encodeRole2Carrier({
                     nf0: nf[0], nf1: nf[1], cm0: cm[0], cm1: cm[1], cm2: cm[2],

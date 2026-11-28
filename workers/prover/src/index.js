@@ -165,6 +165,23 @@ const RELEASE_ASSETS = {
     "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-pool4-chipnet-v1/pool4_final.zkey",
   "verification_key_4out.json":
     "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-pool4-chipnet-v1/verification_key_4out.json",
+  /* M2 (2026-11-27, release role2-proving-assets-v3-v1) — the POST-MPC
+     trio that governs MAINNET (the v4h Preview v0 pool). The wasm is
+     BYTE-IDENTICAL to pool4.wasm above (a phase-2 MPC never touches the
+     circuit: SHA256SUMS pins the same a9b4b03d… for both releases), so it
+     is served from the existing name; ONLY the zkey + VK moved. The
+     `pool4mpc_final.zkey` name keeps the chipnet 1-of-1 trio
+     (`pool4_final.zkey` → 942f8fc5…) intact for the deployed chipnet v3.1
+     pool — the v3 release's own note: "the deployed chipnet v3.1 pool's
+     proofs still use the CHIPNET trio; this release's trio governs
+     MAINNET only". The client pin table (lib/pool/prover.js B4) pins
+     these bytes: de7875e3… (zkey, 120,818,827 B) + f6b49cc0… (VK). */
+  "pool4mpc_final.zkey":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-v3-v1/pool4_final.zkey",
+  "verification_key_v3.json":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-v3-v1/verification_key_v3.json",
+  "our-v3-user3.fixtures.json":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-v3-v1/our-v3-user3.fixtures.json",
 };
 
 async function handleAsset(url) {

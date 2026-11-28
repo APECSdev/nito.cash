@@ -89,6 +89,17 @@ export const VERIFYING_KEY_V3 = 'proving/verification_key_4out.json'
 export const PROVING_WASM_V3_URL = ASSETS_BASE + 'pool4.wasm'
 export const PROVING_ZKEY_V3_URL = ASSETS_BASE + 'pool4_final.zkey'
 export const VERIFYING_KEY_V3_URL = ASSETS_BASE + 'verification_key_4out.json'
+/* M2 (2026-11-27, release role2-proving-assets-v3-v1) — the POST-MPC trio
+ * that governs MAINNET (the v4h Preview v0 pool). The wasm is the SAME
+ * circuit (a9b4b03d…, served from pool4.wasm above — a phase-2 MPC never
+ * touches the circuit); ONLY the zkey + VK moved. The `pool4mpc_final.zkey`
+ * mirror name keeps the chipnet 1-of-1 trio intact under `pool4_final.zkey`
+ * (the v3 release's own note: the chipnet pool's proofs still use the
+ * CHIPNET trio; this trio governs MAINNET only). */
+export const PROVING_ZKEY_V3_MPC = 'proving/pool4mpc_final.zkey'
+export const VERIFYING_KEY_V3_MPC = 'proving/verification_key_v3.json'
+export const PROVING_ZKEY_V3_MPC_URL = ASSETS_BASE + 'pool4mpc_final.zkey'
+export const VERIFYING_KEY_V3_MPC_URL = ASSETS_BASE + 'verification_key_v3.json'
 
 /*
  * B4 — THE PROVING-ASSET sha256 PINS (2026-11-27).
@@ -142,6 +153,14 @@ export const PROVING_ASSET_SHA256 = {
     [PROVING_WASM_V3_URL]: 'a9b4b03d17c614ba920c45df5c34949e26ce8cdbdeb3d6b145476a2857289395',
     [PROVING_ZKEY_V3_URL]: '942f8fc5327191da4a98bfbd81b74f87bd6f79267efb2d3067ac6cd0175a723a',
     [VERIFYING_KEY_V3_URL]: '07638f101038418d7b97ba46871476edaf3f6c63086fa9e984a2aa33e530b704',
+    /* The M2 POST-MPC trio (MAINNET v4h) — hash-verified against the LIVE
+       Worker mirror on 2026-11-28: pool4mpc_final.zkey de7875e3…
+       (120,818,827 B) + verification_key_v3.json f6b49cc0… (3,107 B). The
+       wasm is pinned once, above (a9b4b03d… — same circuit, same bytes). */
+    [PROVING_ZKEY_V3_MPC]: 'de7875e33fa1625daad812fbeddc82901aef0e6adedd11dbf58c53bfad3844cc',
+    [VERIFYING_KEY_V3_MPC]: 'f6b49cc06c474fd25fe749d5b1cf42947696fe0bfa6eecec2b4c25a1c08b9148',
+    [PROVING_ZKEY_V3_MPC_URL]: 'de7875e33fa1625daad812fbeddc82901aef0e6adedd11dbf58c53bfad3844cc',
+    [VERIFYING_KEY_V3_MPC_URL]: 'f6b49cc06c474fd25fe749d5b1cf42947696fe0bfa6eecec2b4c25a1c08b9148',
 }
 
 /* The pinned sha256 for a canonical asset location (null = unpinned). */

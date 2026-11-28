@@ -45,6 +45,12 @@ const CANONICAL = {
     wasmV3: 'a9b4b03d17c614ba920c45df5c34949e26ce8cdbdeb3d6b145476a2857289395',
     zkeyV3: '942f8fc5327191da4a98bfbd81b74f87bd6f79267efb2d3067ac6cd0175a723a',
     vkeyV3: '07638f101038418d7b97ba46871476edaf3f6c63086fa9e984a2aa33e530b704',
+    /* M2 (2026-11-27, role2-proving-assets-v3-v1) — the POST-MPC trio that
+       governs MAINNET (the v4h Preview v0 pool); the wasm is the SAME circuit
+       (wasmV3 above). Hash-verified against the LIVE Worker mirror on
+       2026-11-28. */
+    zkeyV3mpc: 'de7875e33fa1625daad812fbeddc82901aef0e6adedd11dbf58c53bfad3844cc',
+    vkeyV3mpc: 'f6b49cc06c474fd25fe749d5b1cf42947696fe0bfa6eecec2b4c25a1c08b9148',
 }
 
 /* The REAL committed verifying key (byte-exact the pin — asserted live in
@@ -104,6 +110,8 @@ describe('lib/pool/prover B4 — the proving-asset pins', () => {
             PROVING_WASM_3OUT_URL, PROVING_ZKEY_3OUT_URL, VERIFYING_KEY_3OUT_URL,
             PROVING_WASM_V3, PROVING_ZKEY_V3, VERIFYING_KEY_V3,
             PROVING_WASM_V3_URL, PROVING_ZKEY_V3_URL, VERIFYING_KEY_V3_URL,
+            PROVING_ZKEY_V3_MPC, VERIFYING_KEY_V3_MPC,
+            PROVING_ZKEY_V3_MPC_URL, VERIFYING_KEY_V3_MPC_URL,
         } = prover
 
         expect(prover.PROVING_ASSET_SHA256[PROVING_WASM]).toBe(CANONICAL.wasm2out)
@@ -124,9 +132,13 @@ describe('lib/pool/prover B4 — the proving-asset pins', () => {
         expect(prover.PROVING_ASSET_SHA256[PROVING_WASM_V3_URL]).toBe(CANONICAL.wasmV3)
         expect(prover.PROVING_ASSET_SHA256[PROVING_ZKEY_V3_URL]).toBe(CANONICAL.zkeyV3)
         expect(prover.PROVING_ASSET_SHA256[VERIFYING_KEY_V3_URL]).toBe(CANONICAL.vkeyV3)
+        expect(prover.PROVING_ASSET_SHA256[PROVING_ZKEY_V3_MPC]).toBe(CANONICAL.zkeyV3mpc)
+        expect(prover.PROVING_ASSET_SHA256[VERIFYING_KEY_V3_MPC]).toBe(CANONICAL.vkeyV3mpc)
+        expect(prover.PROVING_ASSET_SHA256[PROVING_ZKEY_V3_MPC_URL]).toBe(CANONICAL.zkeyV3mpc)
+        expect(prover.PROVING_ASSET_SHA256[VERIFYING_KEY_V3_MPC_URL]).toBe(CANONICAL.vkeyV3mpc)
 
-        /* 12 entries, no strays. */
-        expect(Object.keys(prover.PROVING_ASSET_SHA256)).toHaveLength(18)
+        /* 18 canonical locations + the 4 M2 mirrors, no strays. */
+        expect(Object.keys(prover.PROVING_ASSET_SHA256)).toHaveLength(22)
     })
 
     it('keeps the committed vkey byte-exact to its pin and the old local zkey OUT of the table', () => {

@@ -440,10 +440,26 @@ if (ACTION === 'b3') {
         /* ── Phase 4 — A rescans: B's receipt clears the outbox. ── */
         console.log('A: re-scanning (the outbox sweep → the receipt)…')
         await gotoHash('/wallets/nito-cash', pageA)
-        const cleared = await pageA.waitForFunction(() => {
-            const outbox = JSON.parse(JSON.stringify(window.__nito_store_facade__.state.pool.outbox || []))
-            return outbox.length === 0 || outbox.every((e) => e.receiptSeen)
-        }, { timeout: 60000, polling: 2000 })
+        /* B's receipt PUBLISHES race A's first sweep: B's 6 sequential
+           publishes (each awaiting the relay OK) land ~10-60 s AFTER A's
+           mount-scan queried the relays. Re-mount the wallet view (a fresh
+           mount-scan → a fresh outbox sweep) until the receipts are seen or
+           the 3-minute window ends. */
+        let cleared = false
+        const sweepStart = Date.now()
+        while (Date.now() - sweepStart < 180000) {
+            try {
+                cleared = await pageA.waitForFunction(() => {
+                    const outbox = JSON.parse(JSON.stringify(window.__nito_store_facade__.state.pool.outbox || []))
+                    return outbox.length === 0 || outbox.every((e) => e.receiptSeen)
+                }, { timeout: 30000, polling: 2000 })
+                break
+            } catch {
+                console.log('A: outbox still pending — re-mounting for a fresh sweep…')
+                await gotoHash('/wallets/naked-cash', pageA)
+                await gotoHash('/wallets/nito-cash', pageA)
+            }
+        }
         const outboxEnd = JSON.parse(await pageA.evaluate(() => JSON.stringify(window.__nito_store_facade__.state.pool.outbox || [])))
         console.log('A outbox after the sweep →', outboxEnd.length, 'entries')
         if (!cleared || outboxEnd.length !== 0) {

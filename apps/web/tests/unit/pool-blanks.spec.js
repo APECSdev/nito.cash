@@ -124,7 +124,9 @@ describe('lib/pool/registry — the role-2 tagged pool', () => {
         expect(role2.walletProverCompatible).toBe(true)
         expect(role2.status).toBe('live')
         expect(getProverPool('chipnet').id).toBe('chipnet-role2-pool4-v3')
-        expect(getProverPool('mainnet')).toBeNull()
+        /* M2 (2026-11-28): the mainnet v4h Preview v0 pool is the mainnet
+           prover pool — the POST-MPC trio mirrored + the store wiring done. */
+        expect(getProverPool('mainnet').id).toBe('mainnet-role2-pool4-v4h')
     })
 
     it('the 3-out v3 demo pool is LIVE after its browser acceptance', () => {
