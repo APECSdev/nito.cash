@@ -177,24 +177,30 @@ const actions = {
 
         /* B3 — the off-chain note mailbox: fetch the NP01 packets addressed
            to THIS wallet's delivery point (one poll per scan; guarded — a
-           relay outage must NEVER break the chain scan). The packets attach
-           to their actions inside scanPool and flow through the EXISTING
-           trial-decrypt + cm-validation path. */
+           relay outage must NEVER break the chain scan). The fetch runs
+           AFTER the chain scan completes (scanPool's fetchPackets seam): a
+           pre-scan fetch on a long chain walk misses anything published
+           while the scan ran — a recipient opening mid-scan would never see
+           a transfer that confirmed during their first scan. The packets
+           attach to their actions inside scanPool and flow through the
+           EXISTING trial-decrypt + cm-validation path. */
         let mailboxPackets = []
         const mailbox = getNoteMailbox(network)
-
-        if (mailbox) {
-            try {
+        const fetchPackets = mailbox
+            ? async () => {
                 const ownDeliveryPoint = await deriveDeliveryPoint(spendKey)
+                const packets = await fetchNotePackets({ mailbox, ownDeliveryPoint })
 
-                mailboxPackets = await fetchNotePackets({ mailbox, ownDeliveryPoint })
+                /* Stash for the store's OWN post-scan legs (the receipt
+                   acknowledges + the outbox sweep read this variable). */
+                mailboxPackets = packets
+
                 /* B3 — the fetched packet count + their action txids (the
                    receive leg's visibility line). */
-                console.log('note-mailbox: fetched', mailboxPackets.length, 'packet(s)', mailboxPackets.map((p) => (p.actionTxid || '').slice(0, 10)).join(',')) // eslint-disable-line no-console
-            } catch (err) {
-                console.error('note-mailbox fetch failed:', err) // eslint-disable-line no-console
+                console.log('note-mailbox: fetched', packets.length, 'packet(s)', packets.map((p) => (p.actionTxid || '').slice(0, 10)).join(',')) // eslint-disable-line no-console
+                return packets
             }
-        }
+            : null
 
         /* Scan + detect (throws on any chain/validation break). */
         const result = await scanPool({
@@ -204,6 +210,7 @@ const actions = {
             spendKey,
             notes: state.notes,
             mailboxPackets,
+            fetchPackets,
         })
 
         /* B3 — the scan's completion marker (separates a slow scan from a

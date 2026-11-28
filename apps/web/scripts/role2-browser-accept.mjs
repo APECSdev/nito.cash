@@ -415,8 +415,34 @@ if (ACTION === 'b3') {
         /* ── Phase 3 — B: open the wallet → the passive scan → the note. ── */
         console.log('B: re-opening the wallet (the passive mount-scan + the mailbox fetch)…')
         await gotoHash('/wallets/nito-cash', pageB)
+        /* THE MATCH IS THE TRANSFER'S TXID — not any same-value note. B's
+           phase-1 mount-scan (a 30+-action chain walk) can still be IN
+           FLIGHT here; the single-flight map hands the re-opened view the
+           STALE promise, whose pre-transfer mailbox fetch recorded an OLD
+           run's note (the 2026-11-28 lesson: value-only matching accepted
+           a stale leafIndex-51 note and the receipt for THIS transfer was
+           never fetched or published). Re-mount until B's notes carry THIS
+           transfer's action txid — every fresh scan re-fetches the mailbox
+           AFTER its chain walk (the store's fetchPackets seam), so the
+           packet + the receipt eventually land. */
+        const bNoteOfTransfer = async () => pageB.evaluate((wantTxid) => {
+            const facade = window.__nito_store_facade__
+            const notes = facade.state.pool.notes || []
+            return notes.find((n) => !n.spent && n.txid === wantTxid) || null
+        }, transfer.txid).catch(() => null)
+        let transferNote = null
+        const receiveStart = Date.now()
+        while (Date.now() - receiveStart < 600000) {
+            await new Promise((r) => setTimeout(r, 45000))
+            transferNote = await bNoteOfTransfer()
+            if (transferNote) break
+            console.log('B: the transfer note not recorded yet — re-mounting (a fresh scan re-fetches the mailbox after its chain walk)…')
+            await gotoHash('/wallets/naked-cash', pageB)
+            await gotoHash('/wallets/nito-cash', pageB)
+        }
+        if (!transferNote) throw new Error('B never recorded the note for THIS transfer (' + transfer.txid + ')')
         const target = Number(TRANSFER_AMOUNT).toLocaleString() + ' PUSD'
-        const gotIt = await pageB.waitForFunction((want) => document.body.innerText.includes(want), { timeout: 240000, polling: 2000 }, target)
+        const gotIt = await pageB.waitForFunction((want) => document.body.innerText.includes(want), { timeout: 120000, polling: 2000 }, target)
         if (!gotIt) throw new Error('B never saw the ' + target + ' balance')
         await pageB.screenshot({ path: path.join(OUT, 'b3-B-received.png'), fullPage: true })
 
@@ -432,10 +458,10 @@ if (ACTION === 'b3') {
         })
         console.log('B AFTER →', JSON.stringify(bAfter, null, 2))
         if (bAfter.noteCount < 1) throw new Error('B recorded no note')
-        if (!bAfter.notes.some((n) => !n.spent && n.value === String(Number(TRANSFER_AMOUNT)))) {
-            throw new Error('B has no unspent ' + TRANSFER_AMOUNT + ' note: ' + JSON.stringify(bAfter.notes))
+        if (!bAfter.notes.some((n) => !n.spent && n.txid === transfer.txid)) {
+            throw new Error('B has no unspent note for THIS transfer (' + transfer.txid + '): ' + JSON.stringify(bAfter.notes))
         }
-        console.log('B RECEIVED THE TRANSFER ✓ — value', TRANSFER_AMOUNT, 'leafIndex', bAfter.notes.find((n) => n.value === String(Number(TRANSFER_AMOUNT)))?.leafIndex)
+        console.log('B RECEIVED THE TRANSFER ✓ — value', TRANSFER_AMOUNT, 'leafIndex', transferNote.leafIndex, 'txid', transfer.txid)
 
         /* ── Phase 4 — A rescans: B's receipt clears the outbox. ── */
         console.log('A: re-scanning (the outbox sweep → the receipt)…')
@@ -478,6 +504,8 @@ if (ACTION === 'b3') {
         }))
     } catch (err) {
         console.log('B3 ACCEPTANCE FAILED:', err.message)
+        console.log('--- mailbox console lines ---')
+        console.log(logs.filter((l) => /mailbox|scanPool|receipt|outbox/i.test(l)).slice(-40).join('\n'))
         console.log('--- console (tail) ---')
         console.log(logs.slice(-30).join('\n'))
         process.exitCode = 1

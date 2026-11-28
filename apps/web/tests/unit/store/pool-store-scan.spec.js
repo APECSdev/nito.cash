@@ -125,7 +125,14 @@ describe('store/modules/pool scanPool', () => {
     it('records received notes with their real leaf indices + checkpoints the scan', async () => {
         const facade = getStoreFacade()
 
-        scanPoolMock.mockResolvedValue(fixtureScan())
+        /* The engine mock honors the fetchPackets seam (the real lib fetches
+           the mailbox AFTER its chain walk — the store's freshness fix). */
+        scanPoolMock.mockImplementation(async ({ fetchPackets } = {}) => {
+            if (fetchPackets) {
+                try { await fetchPackets() } catch { /* the real lib guards the seam */ }
+            }
+            return fixtureScan()
+        })
 
         const result = await facade.dispatch('pool/scanPool')
 
@@ -152,7 +159,14 @@ describe('store/modules/pool scanPool', () => {
     it('scans the SELECTED pool when the payload names one (the 3-out selector)', async () => {
         const facade = getStoreFacade()
 
-        scanPoolMock.mockResolvedValue(fixtureScan())
+        /* The engine mock honors the fetchPackets seam (the real lib fetches
+           the mailbox AFTER its chain walk — the store's freshness fix). */
+        scanPoolMock.mockImplementation(async ({ fetchPackets } = {}) => {
+            if (fetchPackets) {
+                try { await fetchPackets() } catch { /* the real lib guards the seam */ }
+            }
+            return fixtureScan()
+        })
 
         await facade.dispatch('pool/scanPool', { poolId: OTHER_POOL.id })
 
@@ -163,7 +177,14 @@ describe('store/modules/pool scanPool', () => {
     it('falls back to the network default pool when the payload names none', async () => {
         const facade = getStoreFacade()
 
-        scanPoolMock.mockResolvedValue(fixtureScan())
+        /* The engine mock honors the fetchPackets seam (the real lib fetches
+           the mailbox AFTER its chain walk — the store's freshness fix). */
+        scanPoolMock.mockImplementation(async ({ fetchPackets } = {}) => {
+            if (fetchPackets) {
+                try { await fetchPackets() } catch { /* the real lib guards the seam */ }
+            }
+            return fixtureScan()
+        })
 
         await facade.dispatch('pool/scanPool')
 
@@ -173,7 +194,14 @@ describe('store/modules/pool scanPool', () => {
     it('is idempotent: a rescan does not double-record (dedupe by cm)', async () => {
         const facade = getStoreFacade()
 
-        scanPoolMock.mockResolvedValue(fixtureScan())
+        /* The engine mock honors the fetchPackets seam (the real lib fetches
+           the mailbox AFTER its chain walk — the store's freshness fix). */
+        scanPoolMock.mockImplementation(async ({ fetchPackets } = {}) => {
+            if (fetchPackets) {
+                try { await fetchPackets() } catch { /* the real lib guards the seam */ }
+            }
+            return fixtureScan()
+        })
 
         await facade.dispatch('pool/scanPool')
         await facade.dispatch('pool/scanPool')
@@ -249,7 +277,14 @@ describe('store/modules/pool scanPool', () => {
         mailboxConfigMock.mockReturnValue({ relays: ['wss://one'], noteKind: 4321, receiptKind: 4322 })
         const packet = new Uint8Array(164).fill(0xab)
         fetchPacketsMock.mockResolvedValue([{ packet, actionTxid: 'aa', eventId: 'e1' }])
-        scanPoolMock.mockResolvedValue(fixtureScan())
+        /* The engine mock honors the fetchPackets seam (the real lib fetches
+           the mailbox AFTER its chain walk — the store's freshness fix). */
+        scanPoolMock.mockImplementation(async ({ fetchPackets } = {}) => {
+            if (fetchPackets) {
+                try { await fetchPackets() } catch { /* the real lib guards the seam */ }
+            }
+            return fixtureScan()
+        })
 
         await facade.dispatch('pool/scanPool')
 
@@ -258,8 +293,10 @@ describe('store/modules/pool scanPool', () => {
         expect(fetchPacketsMock.mock.calls[0][0].mailbox.relays).toEqual(['wss://one'])
         expect(fetchPacketsMock.mock.calls[0][0].ownDeliveryPoint).toEqual(new Uint8Array(32).fill(0xee))
 
-        /* The packets rode into the engine's mailboxPackets. */
-        expect(scanPoolMock.mock.calls[0][0].mailboxPackets).toEqual([{ packet, actionTxid: 'aa', eventId: 'e1' }])
+        /* The packets flow through the POST-SCAN fetchPackets seam (the
+           engine invokes it after its chain walk; the store also stashes
+           the array for its receipt/sweep legs). */
+        expect(typeof scanPoolMock.mock.calls[0][0].fetchPackets).toBe('function')
     })
 
     it('a relay outage NEVER breaks the chain scan (the fetch is guarded)', async () => {
@@ -267,7 +304,14 @@ describe('store/modules/pool scanPool', () => {
 
         mailboxConfigMock.mockReturnValue({ relays: ['wss://one'], noteKind: 4321, receiptKind: 4322 })
         fetchPacketsMock.mockRejectedValue(new Error('relay down'))
-        scanPoolMock.mockResolvedValue(fixtureScan())
+        /* The engine mock honors the fetchPackets seam (the real lib fetches
+           the mailbox AFTER its chain walk — the store's freshness fix). */
+        scanPoolMock.mockImplementation(async ({ fetchPackets } = {}) => {
+            if (fetchPackets) {
+                try { await fetchPackets() } catch { /* the real lib guards the seam */ }
+            }
+            return fixtureScan()
+        })
 
         const result = await facade.dispatch('pool/scanPool')
 
@@ -283,7 +327,14 @@ describe('store/modules/pool scanPool', () => {
             { packet: new Uint8Array(164).fill(1), actionTxid: 'aa', eventId: 'e1' },
             { packet: new Uint8Array(164).fill(2), actionTxid: 'aa', eventId: 'e2' },
         ])
-        scanPoolMock.mockResolvedValue(fixtureScan())
+        /* The engine mock honors the fetchPackets seam (the real lib fetches
+           the mailbox AFTER its chain walk — the store's freshness fix). */
+        scanPoolMock.mockImplementation(async ({ fetchPackets } = {}) => {
+            if (fetchPackets) {
+                try { await fetchPackets() } catch { /* the real lib guards the seam */ }
+            }
+            return fixtureScan()
+        })
 
         await facade.dispatch('pool/scanPool')
 
@@ -322,7 +373,14 @@ describe('store/modules/pool scanPool', () => {
     it('no mailbox configured: the scan runs clean with zero mailbox calls', async () => {
         const facade = getStoreFacade()
 
-        scanPoolMock.mockResolvedValue(fixtureScan())
+        /* The engine mock honors the fetchPackets seam (the real lib fetches
+           the mailbox AFTER its chain walk — the store's freshness fix). */
+        scanPoolMock.mockImplementation(async ({ fetchPackets } = {}) => {
+            if (fetchPackets) {
+                try { await fetchPackets() } catch { /* the real lib guards the seam */ }
+            }
+            return fixtureScan()
+        })
 
         await facade.dispatch('pool/scanPool')
 
@@ -334,7 +392,14 @@ describe('store/modules/pool scanPool', () => {
     it('resetPool clears the scan checkpoint (destroy parity)', async () => {
         const facade = getStoreFacade()
 
-        scanPoolMock.mockResolvedValue(fixtureScan())
+        /* The engine mock honors the fetchPackets seam (the real lib fetches
+           the mailbox AFTER its chain walk — the store's freshness fix). */
+        scanPoolMock.mockImplementation(async ({ fetchPackets } = {}) => {
+            if (fetchPackets) {
+                try { await fetchPackets() } catch { /* the real lib guards the seam */ }
+            }
+            return fixtureScan()
+        })
 
         await facade.dispatch('pool/scanPool')
 

@@ -436,8 +436,28 @@ export async function detectSpent({ actions, notes }) {
  * @returns {Promise<object>} { address, actions, creationTxids, tipHeight,
  *   tipTxid, received, spent }
  */
-export async function scanPool({ cluster, pool, networkId, spendKey, notes = [], mailboxPackets = [] }) {
+export async function scanPool({ cluster, pool, networkId, spendKey, notes = [], mailboxPackets = [], fetchPackets = null }) {
     const scan = await scanPoolActions({ cluster, pool, networkId })
+
+    /* B3 — the off-chain mailbox packets are fetched AFTER the chain scan
+     * completes when a fetcher is supplied (the store's seam): the chain
+     * walk is the slow part (a 30-action history takes minutes), and a
+     * fetch taken BEFORE it misses anything published while the scan ran —
+     * a recipient who opens their wallet mid-scan would otherwise never
+     * see a transfer that confirmed DURING their first scan. A failed
+     * fetch falls back to the caller-supplied packets (a relay outage
+     * must never break the chain scan). */
+    if (fetchPackets) {
+        try {
+            const fetched = await fetchPackets()
+
+            if (Array.isArray(fetched)) {
+                mailboxPackets = fetched
+            }
+        } catch (err) {
+            console.error('mailbox fetch (post-scan) failed:', err) // eslint-disable-line no-console
+        }
+    }
 
     /* B3 — attach the off-chain mailbox packets to their actions (by the
      * event's action-txid tag). A packet whose action is not in THIS pool's
