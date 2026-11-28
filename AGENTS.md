@@ -795,231 +795,81 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-11-27) — ALL BLOCKERS BEFORE THE VIDEO
+## CURRENT MISSION (2026-11-28 evening) — B3/M2/G5 SHIPPED; the acceptance is ONE RUN away
 
-The user's order: **resolve every blocker below BEFORE recording the "working solution"
-video.** The video is the LAST step. Full detail + recipes:
-`docs/HANDOFF-2026-11-27-NEXT-MISSION.md`.
+The user's binding orders stand: **Option C** (the video records the v4h pool on MAINNET
+with real PUSD as `Preview v0` — never a drainable pool), **NO VIDEO until the UX is
+airtight**, the BitcoinCashResearch post's visitor walkthrough IS the video script, and
+`commit + push VERY often` (early visitors must see the latest UX live). The Hush channel:
+docs in `../hushyourmoney/docs/` — their duties relayed as requests only.
 
-**State:** both role-2 pools are LIVE (`chipnet-pusd-role2` 2-out — the tip action
-`a722ef3b…` (348,514), state 762,400 FT; `chipnet-pusd-role2-3out` 3-out — the acceptance
-SHIELD `9b3aac2c…` (348,956) → TRANSFER `abbb3dc7…` (348,960) → UNSHIELD `5a4d6b85…`
-(348,966), state 788 FT; registry `b7e2786`, CI `45920677809`). The Concierge labels are
-accurate. The video is deferred until the blockers close.
+**This session's five commits (all pushed, CI green):**
 
-**THE DECISION (2026-11-27, the user — Option C, binding):** after the Hush disclosed
-R3-FREE-NEWROOT (below), the user REJECTED any demo of a drainable pool in the strongest
-terms ("WE ARE NOT GOING TO DEMO A WALLET THAT CAN BE DRAINED!! THAT MUST BE RESOLVED
-FIRST!!"). The plan is **Option C**: the video records the **v3 pool deployed on MAINNET
-with REAL PUSD** — both drains closed at consensus level BEFORE a single real PUSD enters
-any pool. No current-hook pool (mainnet OR chipnet) ever holds valued assets for any
-demo. The user's side HOLDS a real-PUSD test supply for the mainnet demo — provide a
-receive address to the user AT DEPLOY TIME (the funds arrive only after the v3 pool is
-deployed and gated; keep the exposure window minimal). The demo-scale amount only.
-**NAMING (2026-11-27, the user — binding for ALL user-facing copy): the MAINNET pool's
-official stage name is `Preview v0` / `Preview Version 0` — NEVER "Release Candidate"
-or "RC" (most users do not know what a Release Candidate is). Every user-facing
-surface that names the mainnet pool's stage — the Wallet pool panel, the Concierge
-Earn suite 01a card, the video, marketing copy — uses `Preview v0`. Internal
-engineering docs may keep the candidate-class language; users never see it.
+- `002e350` — **THE B3 RECEIVE LEG FIXED + PROVEN.** The multi-run mystery was the
+  Wallet view's passive mount-scan dispatching `scanPool` with NO poolId → the registry
+  DEFAULT = the old 2-out pool (23 actions) while the transfers + NP01 packets live in the
+  pool4 v3 chain — the packets attached to nothing. Fixes: the pool4 v3 entry now LEADS
+  the chipnet registry array (getDefaultPool + getProverPool + role2Pools[0] all resolve
+  to the current generation); the mount-scan passes the SELECTED pool; the pool-switch
+  watcher re-scans. PROOF: run 26's harness — `B RECEIVED THE TRANSFER ✓ value 200
+  leafIndex 51`; the standalone B probe — fetched 6 packets, all relays EOSE <1.2s,
+  balance rendered in 49s.
+- `cd1cfc6` — **M2 DONE + LIVE-VERIFIED.** The Worker (version `9ecea4bc`) mirrors the
+  post-MPC trio at prover.nito.cash/assets/: `pool4mpc_final.zkey` de7875e3…
+  (120,818,827 B) + `verification_key_v3.json` f6b49cc0… + the fixtures — ALL hash-verified
+  live; the wasm is the unchanged circuit (a9b4b03d…, served from pool4.wasm; the
+  `pool4mpc` name keeps the chipnet 1-of-1 trio intact under pool4_final.zkey 942f8fc5…).
+  The client: PROVING_ZKEY_V3_MPC_URL pinned (B4, 22 locations in the pin table) + the
+  store's v4h branch proves under the MPC zkey + **the mainnet v4h registry entry is
+  walletProverCompatible: true** (the gate comment's flip condition met).
+- `f2a4238` — **THE IN-WALLET BLANK BUY (G5's "our buy flow").** store `pool/buyBlanks`
+  (the real buildBuyBlankTx covenant; one blank per DISTINCT tokenless funding UTXO; the
+  exact-blank shape filter; the blanks land at account-0 = the lock-funding address) +
+  the Wallet vending card's "Buy N blanks" button. 807/807 tests (6 new store specs + the
+  view spec).
+- `2fd95e0` — **THE MID-SCAN FRESHNESS FIX.** Run 30 exposed the single-flight staleness:
+  B's phase-1 scan (a 30+-action walk, ~10 min on the throttled VM) was reused by the
+  re-opened view — its PRE-transfer fetch recorded an OLD 200-note (the harness's
+  value-only match accepted leafIndex 51) and the new packet was never fetched/receipted.
+  Fix: scan.js's scanPool gained a `fetchPackets` seam — the mailbox fetch runs AFTER the
+  chain walk (the store's closure also stashes the array for its receipt/sweep legs);
+  the harness matches THE TRANSFER'S TXID with a re-mount loop.
+- `f15912a` — the harness's B-receive window → 25 min (run 31 measured: B's in-run fetch
+  missed the freshly published packet; a post-run probe found ALL NINE on every relay —
+  the VM-eggress/relay write-lag budget).
 
-**R3-FREE-NEWROOT (disclosed by the Hush 2026-11-27,
-`hushyourmoney/docs/POOL-UPDATE-NITO-2026-11-27.md` — verified by us):** a SECOND,
-independent, simpler full-balance drain on EVERY current-hook pool. `newMerkleRoot` is a
-FREE WITNESS INPUT (bound into the actionHash, but nothing verifies it equals the old root
-+ the action's own commitments): action A "plant" = an honest TRANSFER whose newRoot is a
-FAKE tree containing two fabricated notes (one = the pool's ENTIRE balance); action B
-"drain" = an UNSHIELD of the fabricated notes — the hook's own balance arithmetic passes.
-Two ordinary proofs, no forgery, verified against our deployed 3-out VK (evidence
-`/home/apecs/cov/role2-probe-freeroot-drain-3out.json`); the probe is PUBLIC
-(`pusd-shielded-pool/spike-nullset/probe-freeroot-drain.mjs`, commits 653a692/7f03e55/
-1528993). The NULLIFIER SMT ALONE DOES NOT STOP IT (a fabricated note's nullifier is
-fresh) — the v3 circuit's append-proof is a SECOND mandatory consensus fix. Our scan's
-root check is continuity-only (verified: `scan.js` recomputes actionHash + checks n0 ==
-prev newRoot, never recomputes the append) — a planted root passes it; the scan APPEND-
-RECOMPUTE STOPGAP (detect + halt) is a Nito ship item. The mainnet gate is therefore THE
-V3 POOL ITSELF (append-proof + nullifier SMT + nf0≠nf1 + deposit path), not "current hook
-+ nullifier set".
+**The B3 acceptance's exact remaining state:** every leg is individually PROVEN (A
+shield→transfer→outbox ✓ runs 26/30/31; B receive ✓ run 26 + the probes; the receipts
+publish ✓ verified on the relays; A's outbox-clear-by-receipt = the only leg never reached
+in a passing run). Run 31 (the first with the txid-match) failed ONLY on the window: A's
+transfer `427c6473…` confirmed h351942, the packet verified on all three relays post-run.
+**NEXT RUN RECIPE (expect PASS):** faucet-claim (`node scripts/faucet-claim.mjs`) → wait
+30s → `setsid nohup env CHROME_BIN=$HOME/apps/chrome-portable/opt/google/chrome/chrome
+ACCEPT_POOL="v4" ACCEPT_ALL="1000,200" node scripts/role2-browser-accept.mjs b3 >
+/tmp/b3-acceptNN.log 2>&1 < /dev/null &` (setsid — a plain nohup died with the ssh
+session once; runs take ~35-45 min now — A's two ~35s proves + B's ~10-min fresh scan +
+the relay lag). Then commit the PASS record.
 
-**The v3 stack (the Hush's build, all measured, `docs/V3-BUILD-2026-11-27.md`, commit
-3da4322):** circuit pool4 247,120 c (+33.9% over pool3, 15,024 under the pot18 wall),
-nPublic 2, the three fixes (DenseAppend chain root→r1→r2→newRoot; deposit path — genesis
-tree EMPTY, bootstrap seeds GONE; nf0≠nf1); ceremony done (VK `07638f10…`, zkey
-`942f8fc5…` 120,818,048 B on disk — the handover doc's 104,040,332-B figure disagrees;
-the HASH is the authority — wasm `a9b4b03d…`); 5 fixtures incl. the first DEPOSIT proof;
-walk scripts walkA 278 B / walkB 291 B loop-form (the 11,656-B unrolled spike exceeded
-the 10-K locking cap), unlockings 8,164/8,131 B; v3 hooked program 7,998 B; acceptance
-**29/29** incl. the 6 new rejection classes (replay, both nullSetRoot halves, 4-input pin,
-walk-locking pins). VM landmines recorded: BIN2NUM of bare [0x80] → zero; RSHIFTNUM
-truncates toward zero (+ the 10-item full list in the integration handoff §12).
+**The G5 reload — DONE by the Hush (their response doc read):** the guard batch
+`5d015ed7…` (h351888) minted 64 blanks DIRECTLY to wallet A (both request forms, one
+batch) + the machine load `76a2776a…` (h351891, 32 blanks). A's chipnet inventory:
+~36 blanks + ~280k sats; the machine ~28 blanks draining live. Their §8 note: buy
+throughput is bounded by the buyer's distinct-UTXO count (a client characteristic —
+already documented in the store action). Nothing owed from their side on B3 or M2.
 
-**M4 DELIVERED (2026-11-27 overnight, hours after our morning ask): the FULL v3
-INTEGRATION HANDOFF** — `hushyourmoney/docs/POOL-V3-INTEGRATION-HANDOFF-2026-11-27.md`
-(copied to our docs/) + their morning response (same dir). Records, verified by us:
-- **M1 red team: PASSED — 164 runs, 0 accepted** (consensus + standard; both positive
-  controls accepted; re-run under v3.1 — the report committed). **M1c hook cost:
-  PASSED under v3.1** (the difference method: 39,033 op standard / 37,881 consensus;
-  walkA 63.7%/walkB 64.3% of budget). **M1b sweep: COMPLETE — 69 cases, 0 failed**
-  (5 fixtures + 64 seeded real proofs, all four classes incl. DEPOSIT; standard
-  min margins 8.13%/8.71%/6.00% (input 2 — the design target)/36.26%/35.72%; the
-  report `pool-sweep-v3-report.json` committed). **ALL M1 GATES DONE.**
-- **THE CHIPNET v3.1 LIFECYCLE IS COMPLETE** (their review §4 — every input
-  VM-ACCEPTED): DEPOSIT 1,000 `137a7907…` (fee 50,000 sats) → TRANSFER
-  `8ccc9cd2…` (47,500) → UNSHIELD 250 `405166f5…` (45,500, 1.002 sat/B). Deploy
-  `23909dc2…` confirmed h 349,143; the guard batch `a98ee616…` h 349,183.
-- **THE M2 RELEASE NAMES COMMITTED** (their review): `pool4_final.zkey` /
-  `pool4.wasm` / `verification_key_v3.json` under the tag
-  `role2-proving-assets-v3-v1` — same names through any re-derivation. Walk-dust
-  CONFIRMED: fuel 23,000 × 2, walk-data 2,000 × 2 (the lifecycle ran the last two
-  leaner at 21,750/21,250 — both in their §10).
-- **THE MAINNET v3.1 CANDIDATE** (their review §2 — `d98c1d2a…` was the v3.0
-  program, superseded): category `2469acc5…`, code 7,998 B sha256
-  `40a9599141686539edd5590ba03fe012701ea0cc2ec4aae6a9fb7749416db012`, walk
-  lockings `aa2035fb…87`/`aa20bf54…87`, pins `781c6ff7…`/`ee03a03e…` — **our
-  client reproduces it BYTE-EXACTLY** (verified post-`68881cf`; the spec pins it).
-- **THE NITO MPC CONTRIBUTION IS DONE (2026-11-27 01:29 UTC) — WE CONTRIBUTED
-  FIRST.** `build4/pool4_0001_nito.zkey` on the VM (120,818,020 B, sha256
-  `ef4b1ec9…`): contribution hash
-  `ba66883d 462a461c 87edf9ba 0494c3bb ee3e84a6 adfd57bf 4ff45c4d e93d1e19
-  b91630e7 7cfe12c2 afe282c9 5347482d 497ae329 3ca9a691 c229bb5b 3b2d10e8`;
-  circuit hash `69622946 620445cf 135a9b12 cdc8dece … 82341d11 32b2eff9`. **The
-  entropy is UNPUBLISHED** — /dev/urandom piped through the encrypted ssh channel
-  straight into snarkjs's stdin; never a file, never recorded (the hygiene
-  protocol; only the printed hashes survive). The Hush contribute onto
-  `pool4_0001_nito.zkey` next; then verify → VK export → the cascade → M2 → the B4
-  data edit. **THE USER-SIDE THIRD CONTRIBUTION SLOT: TAKEN (the user's GO,
-  2026-11-27)** — runs immediately after the Hush's, same hygiene (fresh
-  unpublished entropy generated + piped on the user's behalf by their operator;
-  only the printed hash is recorded). Notified: `MPC-USER-DECISION-2026-11-27.md`
-  (their checkout + our docs/). **The user's GO also settles the acceptance
-  question: our chipnet acceptance acts on the EXISTING deployed pool** (their
-  lifecycle txids = the oracle; no fresh deploy). Notified: `MPC-NITO-CONTRIBUTION-2026-11-27.md`
-  (their checkout + our docs/).
-- **M3: the chipnet v3 pool DEPLOYED — THE LIVE VALUES (the state file, corrected
-  2026-11-27 evening; the earlier `03af2eda`/`934be668`/`89f0829e`/`aa207453` figures
-  were the ABORTED v3.0 first attempt)**: id `chipnet-role2-pool4-v3`, anchor/category
-  `e56c0a8583e36092f20e54c9247f6b8e5a6afd391027aa70ae109c3c42377930` (the chipnet
-  stand-in), mint `85cd4780…`, deploy `23909dc2…:0` (state NFT v0, guard minting NFT
-  v1, supply 100M FT v2), program 7,998 B code sha256 `27b904a2…` pieces [4111,3887]
-  locking `aa206dc9…`, walk pins `9f0a1a98…`/`338f4d86…` (sha256 of the P2SH32 WRAPS
-  — the v3.1 correction: the raw 278/291-B scripts are relay-NONSTANDARD, so the walk
-  UTXOs lock to `aa20f823…87`/`aa206ae3…87` and the scripts ride the unlockings as
-  the redeem push, ~8,445/~8,425 B; the aborted v3.0 pinned the RAW scripts
-  `81a280e9…`/`6c101864…` with code `da484534…`). Guard adopted + CONFIRMED
-  (`a98ee616…`, born-guarded, 64 blanks minted + confirmed). Genesis state =
-  LE32(zh[20]) ‖ EMPTY_NULL_ROOT, balance 0, EMPTY tree, nullSet [] — NO action has
-  run yet (the demo lifecycle = their §9/§10 records, still PENDING). The client
-  reproduces the deployed program BYTE-EXACTLY (commit `68881cf` — the reproduction
-  gate + the VK-chain fix; the fixtures/embedding finding recorded there).
-- **THE MINI-MPC — THE USER AGREED (2026-11-27)** to the 2–3-independent-contributions
-  scheme with UNPUBLISHED entropy (including the user-side contribution the Hush
-  proposed). **The NITO side contributes FIRST** (`snarkjs zkey contribute` on
-  `pool4_0000.zkey` on the shared VM, ~10 min measured; the entropy NEVER recorded —
-  not repo/doc/commit/message; record only the printed contribution hash), then the
-  Hush's, then `zkey verify` + the VK export. **The POST-MPC trio = M2 (the release)
-  + the B4 pin target**; the current `942f8fc5…` trio stays CHIPNET-ONLY (published
-  entropy — the testnet norm). Our committed v3 pins are therefore the chipnet pins
-  (inert for mainnet — correct by design). The only remaining step: the Hush names
-  the contribution window once their sweep finishes.
-- **THE CATEGORY — CONFIRMED BY THE USER (2026-11-27): the mainnet v3 pool runs the
-  ASSET category `2469acc5…`** — their entire v3 stack pins it (the witness generator,
-  the fixtures, the hook ctor, the 7,998-B program `d98c1d2a…`); tonight's program is
-  the LOCKED mainnet candidate — no category rebuild; the only program rebuild left
-  is their measured post-MPC cascade (the new vk.ic[0]). The full mainnet mint txid
-  they requested: `9c938f53eb97e089c72c47e9e5cf5f68ad23fd5eb4cb579c5266f04bba4b4d62`
-  (our on-chain verification, height 948,416).
-- Their corrections, adopted: the walk lockings are RAW scripts (NO P2SH32 — the
-  ~8.2-KB sibling witness must not push a redeem under the 10-KB unlocking cap; pinned
-  by SHA256 in the graph + the hook's 4w); blanks stay 2/action (the walk UTXOs are
-  plain ~300–600-sat dust, permissionless, NOT blanks); `role2-op-witness-v3.mjs` is
-  FINAL in shape (the MPC changes only zkey/VK).
-- Our prep already matches the contract: `src/lib/pool/smt.js` reproduces their §3
-  walk-data contract byte-exact (the 5-fixture oracle, commit `6c30347`); the R3 scan
-  stopgap is their scan contract's step 3 ("a strict subset" — their words); the scan's
-  SMT reconstruction = step 4 (smt.js); the pool-accept 5-input oracle = §11.
-  REMAINING SWAP WORK (per `docs/V3-CLIENT-SWAP-PREP-2026-11-27.md`):
-  buildPoolWitnessV3 (isDeposit/appendIndex/appendSiblings), the 5-input action
-  builder, the scan SMT steps 4–6, the registry v3 entry (the chipnet-deployed
-  values), the DEPOSIT UI flow. The action grows to 5 inputs / 3 outputs (in3/in4 = walkA/
-walkB dust UTXOs at fixed deployed lockings, witness-supplied siblings) and ~45 KB →
-~47–48k sats/action; browser prove time UNMEASURED. Client carry-over (their §3): the
-9-field actionHash, the 201-B carrier, nPublic 2, the prover pipeline, fuel tags, guard,
-vending — UNCHANGED; the state commitment's second half becomes nullSetRoot; onboarding
-becomes DEPOSIT-first-time; the scan gains the nullifier-SMT reconstruction; reference
-witness JS: `pusd-shielded-pool/role2-op-witness-v3.mjs`.
+**The mission chain from here:** the B3 PASS (the run above) → **the mainnet browser
+acceptance** (the v4h Preview v0 pool; needs the user's real PUSD at the demo wallet +
+mainnet sats; the mainnet machine holds 14 blanks; A's mainnet profile must be funded) →
+the walkthrough rehearsal (the video script: create wallet → transparent addresses →
+receive BCH + PUSD → buy blanks → SHIELD → transfer) → **the video** (the user's, last).
+B5/B6 (the 2N round + the real multi-peer CashShuffle) remain blocked on `blackhost`.
 
-**B1 — the nullifier-set service (R2-NULLIFIER-DOUBLING).** The Hush MEASURED (not
-broadcast) a full-balance drain: one note used as both in-notes yields valid proofs
-against BOTH deployed VKs (the 2-out's 762,400 FT in ONE action). The program's check 7
-only folds `newNull = SHA256(oldNull ‖ nf0 ‖ nf1)` — no set membership. **NO VALUED ASSET
-may enter any role-2 pool until the v3 nullifier set ships** (a mainnet gate beside the
-Gate-7 MPC ceremony). **UPDATE (2026-11-27, the Hush spike — measured,
-`hushyourmoney/docs/NULLIFIER-SET-SPIKE-2026-11-27.md`): the v3 nullifier set is
-HOOK-LEVEL (a SHA256 SMT in BCH script, verified accept/reject on the real VM); the
-in-circuit option (743,608 c, 4.03×) is refused by their pot18. One circuit revision only:
-the deposit path (0-in/2-out) + `nf0 ≠ nf1` in-circuit (~4 constraints, fits pot18). The
-browser prover stays as-is; the action grows +~21–23 KB (fee ~52–54k sats — the v3 pool's
-registry `fuelSats` must rise ~75%). The v3 build is the Hush's standing #1; Nito takes
-the client swap at their handoff (new VK/program constants, the deposit-path + nf0≠nf1
-witness handling, nullifier-tree reconstruction + sibling witnesses — their `spike-nullset`
-JS is the reference).**
-
-**B2 — the standing locks — RESOLVED (2026-11-27; verified on-chain).** The mission doc's
-table was STALE: all six locks sat at the 2-OUT program (`aa203e40…`, category
-`480e30ff…`), and the two actionable locks were ALREADY swept by the Hush:
-`3db76294…` (the PUBLIC bootstrap tag `9b15436a…`, 1,000 FT) by their `7aee6780…`
-(block 348,512; state 760,400 → 761,400; byte-exact under our port; the carrier nf0/nf1
-ARE the registry bootstrap nullifiers) and `d95e5b97…` by `a722ef3b…` (block 348,514;
-their one-note pre-seed: wallet A holds the 450,600-FT 2-out note at leaf 46; state →
-762,400, the current tip). `10f26fa3…`/`1946084e…`/`c3e21c7a…`/`dff42ddb…` (1,200 FT +
-120,000 sats) are stuck FOREVER (lost private tags; unspendable by anyone — a demo
-loss, both sides' docs agree). **THE WALLET STANDING-FUEL PATH IS BUILT + LIVE-ACCEPTED
-(2026-11-27):** `role2-actions.js` `submitRole2Action` accepts `standingFuel` (no fresh
-lock, one broadcast, the fuel commitments MUST equal `depositTag(carrier)` — check 4g
-enforced client-side) + the new `matchStandingFuelNotes` (the tag-bound in-note pair,
-both orders, the bootstrap pair for bootstrap-tagged fuel); the store action takes
-`standingFuel` with fuel-semantics validation; `scripts/role2-sweep-standing.mjs` is the
-two-mode harness (make-standing = broadcast the lock ONLY; sweep = match → re-prove →
-VM-gate consensus+standard inside the broadcast hook → broadcast; local `--assets`
-sha256-PINNED; stale-socket broadcasts retry once + validate the txid). LIVE acceptance
-on the 3-out pool: lock `c17d23e0…` (349,048, 112 FT on fuel0) → sweep
-`cafab275…` (349,055) spent it via the new path — state 788 → 900 FT,
-`matchStandingFuelNotes` found the tag pair (leaves 14+8), fee 30,000,
-`pool-accept --pool role2-3out --txid cafab275` ALL THREE unlockings BYTE-EXACT; wallet
-A's spendable notes 700 → 812 (leaves 26–28; the merged notes file
-`/home/apecs/cov/role2-pool3-notes-after-sweep.json` on the VM).
-
-**B3 — the off-chain note delivery.** Both pools' TRANSFER recipient notes are
-undeliverable (the 169/201-B action carrier carries no encrypted note). The role-2 hook
-PINS `TXOUTPUTCOUNT == 2 + sign` (check 8b) — an appended NP01 carrier output is
-REJECTED by the deployed programs, so the in-tx path is dead for role-2 and the note
-handoff must be OUTSIDE the tx (the relay/DM channel the 2N round needs anyway). The
-Hush's v3 design agrees (their `ROLE2-3OUT-V3-DESIGN.md` §3.3: "an encrypted note
-channel (NIP-44/Nostr or a dedicated delivery layer)") — converging with our
-CashShuffle-over-Nostr stack (`src/lib/nostr/`, `src/lib/cashshuffle/`). The 2N round
-needs it.
-
-**B4 — the proving-asset pinning.** The store passes the mirror URLs but verifies no
-bytes; the local `public/proving/pool_final.zkey` is the old `b2398d85…`. Pin the six
-hashes (2-out `4a4e2543…` / `8595b434…` / `05250429…`; 3-out `b0177dbe…` / `c806e561…` /
-`d4ed12ee…`) before trusting any proof.
-
-**B5 — the 2N round** (the Hush's `round-2n.js` + `role2-round.js` exist; the network loop
-+ the Nito 2N UI missing) and **B6 — the real multi-peer CashShuffle round** — both await
-`blackhost` (Hush-owned; the user directed the delay).
-
-**Recommended order (updated 2026-11-27 for Option C):** B2 DONE. Now, Nito-side in
-parallel with the Hush's remaining v3 gates: B4 (the asset pinning) → the scan
-append-recompute stopgap (R3 detection; a subset of the v3 scan work) → the v3 client-swap
-PREP against their committed reference `role2-op-witness-v3.mjs` (5-input builder, walk
-data, deposit path, SMT scan reconstruction, registry v3 entry + fuel economics ~47–48k
-sats/action). When their handoff lands (red team + sweep + chipnet demo deploy + assets
-release): the client swap → VM-gated → our chipnet acceptance (DEPOSIT → TRANSFER →
-UNSHIELD through the real UI) → the v3 MAINNET deploy (born-guarded) → fund with the
-user's real-PUSD test supply (address provided at deploy time) → record THE video (the
-v3 mainnet pool with real PUSD — the last step). B5/B6 (when blackhost is online) remain
-separate. NO valued asset in ANY current-hook pool, ever (the user's binding order + the
-Hush's standing rule, now doubly mandated by R2 + R3).
+**Standing VM facts:** the local-proving staging self-heals after every `vite build`
+(GitHub direct URLs; the Worker upstream 429-throttles); the run's full console flushes
+LATE (page-console lines arrive after the harness's own) — read the mailbox-lines dump
+the harness prints on failure; the faucet needs a fresh claim per run (~50k sats/action);
+`pool4_final.zkey` at prover.nito.cash/assets = the CHIPNET trio (942f8fc5…) — the MPC
+one is `pool4mpc_final.zkey` (de7875e3…).
 
 ## Vue 3 Migration (phased) — A–C and E DONE; Phase D in progress
 
