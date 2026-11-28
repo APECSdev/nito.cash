@@ -345,6 +345,35 @@ describe('store/modules/pool scanPool', () => {
         await vi.waitFor(() => expect(publishEventMock).toHaveBeenCalledTimes(2))
     })
 
+    it('publishes ONE receipt per packet per session (the id-stable guard) + retries an UNDELIVERED one', async () => {
+        const facade = getStoreFacade()
+
+        mailboxConfigMock.mockReturnValue({ relays: ['wss://one'], noteKind: 4321, receiptKind: 4322 })
+        fetchPacketsMock.mockResolvedValue([{ packet: new Uint8Array(164).fill(7), actionTxid: 'aa', eventId: 'e7' }])
+        scanPoolMock.mockImplementation(async ({ fetchPackets } = {}) => {
+            if (fetchPackets) {
+                try { await fetchPackets() } catch { /* the real lib guards the seam */ }
+            }
+            return fixtureScan()
+        })
+
+        await facade.dispatch('pool/scanPool')
+
+        await vi.waitFor(() => expect(publishEventMock).toHaveBeenCalledTimes(1))
+
+        /* A rescan does NOT re-publish the already-DELIVERED receipt (the
+           measured rate-limit burst — see _receiptsSent). */
+        await facade.dispatch('pool/scanPool')
+        await new Promise((r) => setTimeout(r, 60))
+        expect(publishEventMock).toHaveBeenCalledTimes(1)
+
+        /* An UNDELIVERED publish is NOT marked — the next scan retries. */
+        publishEventMock.mockResolvedValue({ results: [], delivered: false })
+        fetchPacketsMock.mockResolvedValue([{ packet: new Uint8Array(164).fill(8), actionTxid: 'aa', eventId: 'e8' }])
+        await facade.dispatch('pool/scanPool')
+        await vi.waitFor(() => expect(publishEventMock).toHaveBeenCalledTimes(2))
+    })
+
     it('the outbox sweep: acknowledged entries clear, pending ones re-publish', async () => {
         const facade = getStoreFacade()
 

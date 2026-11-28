@@ -52,6 +52,14 @@ let _sealKey = null
    path's pre-action scan; a scan for the DEFAULT pool must never satisfy a
    submit's SELECTED-pool scan). */
 const _scanPromises = new Map()
+/* B3 — the id-stable receipt guard: ONE receipt publish per packet per
+ * session. buildReceiptEvent mints FRESH keys + a fresh createdAt per call,
+ * so an unguarded rescan would re-burst every historical packet as BRAND-NEW
+ * events on the relays — measured on the acceptance VM (runs 31/32): B's
+ * first scan published 9 receipts (27 relay connections in seconds) and
+ * EVERY fetch after the burst came back EMPTY (the relays' connection
+ * rate-limit). A FAILED publish is NOT marked — the next scan retries it. */
+const _receiptsSent = new Set()
 
 /* Initialize state. */
 const state = {
@@ -238,10 +246,21 @@ const actions = {
         if (mailbox && mailboxPackets.length > 0) {
             ;(async () => {
                 for (const { packet } of mailboxPackets) {
+                    const tag = packetTag(packet)
+
+                    /* ONE receipt per packet per session (see _receiptsSent). */
+                    if (_receiptsSent.has(tag)) continue
+
                     try {
                         const { event } = buildReceiptEvent({ mailbox, packet })
 
-                        await publishEvent({ mailbox, event })
+                        const { delivered } = await publishEvent({ mailbox, event })
+
+                        if (delivered) {
+                            _receiptsSent.add(tag)
+                        } else {
+                            console.error('note-mailbox receipt UNDELIVERED — retrying on the next scan:', tag.slice(0, 16)) // eslint-disable-line no-console
+                        }
                     } catch (err) {
                         console.error('note-mailbox receipt failed:', err) // eslint-disable-line no-console
                     }
