@@ -432,7 +432,12 @@ if (ACTION === 'b3') {
         }, transfer.txid).catch(() => null)
         let transferNote = null
         const receiveStart = Date.now()
-        while (Date.now() - receiveStart < 600000) {
+        /* The window must cover the in-flight scan's completion + ONE fresh
+           chain walk (~10 min each on the throttled VM) + the relay-side
+           write lag on A's just-published packet (measured: the packet lands
+           on all three relays ~2-5 min after the publish's OKs under the
+           VM egress). 25 minutes. */
+        while (Date.now() - receiveStart < 1500000) {
             await new Promise((r) => setTimeout(r, 45000))
             transferNote = await bNoteOfTransfer()
             if (transferNote) break
