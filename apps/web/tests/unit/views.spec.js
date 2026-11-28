@@ -44,9 +44,10 @@ vi.mock('@/lib/solana.js', () => ({
 
 /* ---- shielded-pool mocks (hoisted) — the blocker #4 action wiring: the
    registry's prover-pool lookup + the action engine swap per-test. ---- */
-const { proverPoolMock, submitPoolActionMock, getPoolsMock, submitRole2ActionMock } = vi.hoisted(() => ({
+const { proverPoolMock, submitPoolActionMock, getPoolsMock, submitRole2ActionMock, buyBlanksMock } = vi.hoisted(() => ({
     proverPoolMock: vi.fn(),
     submitPoolActionMock: vi.fn(),
+    buyBlanksMock: vi.fn(),
     getPoolsMock: vi.fn(() => []),
     submitRole2ActionMock: vi.fn(),
 }))
@@ -819,6 +820,43 @@ describe('views/Wallet', () => {
         expect(wrapper.text()).toContain('Preview v0')
         expect(wrapper.text()).toContain('proving-asset release is being finalized')
         expect(wrapper.text()).toContain('Chipnet pilot is live now')
+    })
+
+    it('G5 — renders the blank BUY button on a vended pool and dispatches the store buy', async () => {
+        getPoolsMock.mockReturnValue([{
+            id: 'chipnet-role2-pool4-v3',
+            name: 'Pool4 v3',
+            shape: 'role2-tagged-v3',
+            stageLabel: 'Chipnet pilot',
+            walletProverCompatible: true,
+            blanksPerLock: 2,
+            vending: { priceSats: 1000, lockingBytecode: 'aa207bd0' },
+        }])
+        proverPoolMock.mockReturnValue(getPoolsMock()[0])
+
+        const facade = getStoreFacade()
+        const origDispatch = facade.dispatch.bind(facade)
+        const dispatchSpy = vi.spyOn(facade, 'dispatch').mockImplementation(async (type, payload) => {
+            if (type === 'pool/buyBlanks') {
+                buyBlanksMock(payload)
+                return { bought: 2, txids: ['aa', 'bb'] }
+            }
+            return origDispatch(type, payload)
+        })
+
+        const wrapper = mountView(Wallet)
+        await new Promise((r) => setTimeout(r, 60))
+
+        /* The button renders the machine's economics (2 blanks = 2,000 sats
+           + fee). */
+        expect(wrapper.text()).toContain('Buy 2 blanks — 2000 sats + fee')
+
+        /* The click dispatches the STORE buy with the selected pool + the
+           lock's worth of blanks. */
+        await wrapper.vm.buyBlanksFromMachine()
+        expect(buyBlanksMock).toHaveBeenCalledWith({ poolId: 'chipnet-role2-pool4-v3', count: 2 })
+
+        dispatchSpy.mockRestore()
     })
 
     it('validates the amount + recipient locally BEFORE dispatching', async () => {

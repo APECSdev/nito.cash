@@ -38,9 +38,10 @@ import { nullifierWalkData } from '@/lib/pool/smt.js'
    with node:fs); the store imports it lazily inside prove(). */
 import { encodeRole2Carrier } from '@/lib/pool/role2-carrier.js'
 import { selectBlanks } from '@/lib/pool/blanks.js'
+import { buildBuyBlankTx, vendingScripthash } from '@/lib/pool/blank-vending.js'
 
 /* Import byte helpers + the Fulcrum provider (quorum-verified chain data). */
-import { bytesToHex, derivePath, hexToBytes, toPrivateKeyBytes, toPublicKeyBytes } from '@/lib/bch/crypto.js'
+import { addressToLockingBytecode, bytesToHex, derivePath, hexToBytes, toPrivateKeyBytes, toPublicKeyBytes } from '@/lib/bch/crypto.js'
 import { getCluster } from '@/lib/bch/provider.js'
 
 /* Runtime-only seal key — never persisted, never part of store state. */
@@ -1274,6 +1275,101 @@ const actions = {
         }
 
         return true
+    },
+
+    /*
+     * G5 — BUY tag blanks from the pool's VENDING MACHINE (the permissionless,
+     * operator-free acquisition: the buyer's tokenless funding input pays the
+     * exact pinned price to the operator P2PKH and the blank lands at the
+     * funding input's OWN locking — no signature, no permission; the covenant
+     * builder is buildBuyBlankTx, live-proven against the chipnet machine
+     * 2026-11-28, buy 5c83810f…).
+     *
+     * One transaction per blank, each from a DISTINCT tokenless funding UTXO
+     * (the change of buy N is unconfirmed when buy N+1 builds — distinct
+     * inputs never conflict). The blanks land at the SAME address the lock
+     * funding uses (account 0 — the payout address), so a fresh blank is
+     * immediately lock-fundable.
+     */
+    async buyBlanks({ rootGetters }, { poolId, count = 2 }) {
+        const network = rootGetters['profile/getNetwork']
+        const pool = (poolId && getPools(network).find((p) => p.id === poolId)) || null
+
+        if (!pool || !pool.vending) {
+            throw new Error('pool: no vending machine registered for this pool')
+        }
+
+        const cluster = await getCluster(network)
+        const hdNode = rootGetters['wallets/getHDNode']
+        const accounts = rootGetters['wallets/getAddresses']('BCH') || []
+        const derivationPath = rootGetters['wallets/getDerivationPath']('BCH')
+        const accountBase = derivationPath.split('/').slice(0, 4).join('/')
+        const account = accounts[0]
+
+        if (!account) {
+            throw new Error('pool: no wallet address to fund the blank buy')
+        }
+
+        /* The buyer signs with the ADDRESS's HD key (the pool spend key is
+         * NOT a BCH key and must never sign P2PKH inputs). */
+        const buyPath = account.branch === 1
+            ? `${accountBase}/1/${account.index}`
+            : `${derivationPath}/${account.index}`
+        const buyNode = derivePath(hdNode, buyPath)
+        const privateKey = toPrivateKeyBytes(buyNode)
+        const publicKey = toPublicKeyBytes(buyNode)
+        const buyerLockingHex = bytesToHex(addressToLockingBytecode(account.address))
+
+        /* The machine's stock — the scripthash listunspent CARRIES token_data
+         * (the extra include_tokens param BREAKS the scripthash form — the
+         * measured live-Fulcrum quirk; see scripts/buy-blanks.mjs). */
+        const scripthash = await vendingScripthash(hexToBytes(pool.vending.lockingBytecode))
+        const machineUtxos = await cluster.request('blockchain.scripthash.listunspent', scripthash)
+        const isBlank = (u) => {
+            const t = u.token_data
+            return t && t.nft && t.category === pool.assetCategory
+                && (t.nft.commitment === '' || t.nft.commitment === undefined)
+                && !String(t.nft.capability).match(/minting/i)
+                && BigInt(t.amount || 0) === 0n
+        }
+        const blanks = (Array.isArray(machineUtxos) ? machineUtxos : []).filter(isBlank)
+            .sort((a, b) => a.tx_hash.localeCompare(b.tx_hash))
+
+        if (blanks.length === 0) {
+            throw new Error('pool: the vending machine is sold out — the operator restocks it')
+        }
+
+        /* The funding: DISTINCT tokenless UTXOs at the buyer address (the raw
+         * Fulcrum form: tx_hash / tx_pos / value / token_data), one per buy,
+         * each covering the price + the fee buffer. */
+        const addressUtxos = await cluster.getUtxosWithTokens(account.address)
+        const fundings = (Array.isArray(addressUtxos) ? addressUtxos : [])
+            .filter((u) => !u.token_data && Number(u.value) >= pool.vending.priceSats + 2000)
+            .sort((a, b) => Number(b.value) - Number(a.value))
+
+        const n = Math.min(Number(count) || 1, blanks.length, fundings.length)
+
+        if (n < 1) {
+            throw new Error(fundings.length === 0
+                ? 'pool: no spendable BCH at the wallet address to buy blanks'
+                : 'pool: not enough machine stock for the requested blanks')
+        }
+
+        const txids = []
+        for (let i = 0; i < n; i += 1) {
+            const { hex } = await buildBuyBlankTx({
+                machineUtxo: { txid: blanks[i].tx_hash, vout: blanks[i].tx_pos, sats: BigInt(blanks[i].value) },
+                fundingUtxo: { txid: fundings[i].tx_hash, vout: fundings[i].tx_pos, sats: BigInt(fundings[i].value) },
+                vending: pool.vending,
+                categoryDisplayHex: pool.assetCategory,
+                buyerLockingHex,
+                privateKey,
+                publicKey,
+            })
+            txids.push(await cluster.broadcast(hex))
+        }
+
+        return { bought: txids.length, txids }
     },
 
     /* Drop the seal key and the decrypted mirror (ciphertext stays persisted). */

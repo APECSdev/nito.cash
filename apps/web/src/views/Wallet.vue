@@ -106,6 +106,20 @@
                     <div v-if="role2Pool.vending" class="mt-[4px] text-[11px] font-medium text-muted break-all">
                         Machine {{role2Pool.vending.lockingBytecode}}
                     </div>
+                    <!-- G5 — the permissionless blank BUY (the visitor path:
+                         receive BCH → buy blanks → shield). One button buys a
+                         full lock's worth (blanksPerLock) from the live
+                         machine; the covenant delivers each blank to THIS
+                         wallet's own locking, no operator signature. -->
+                    <Button
+                        v-if="role2Pool.vending"
+                        class="mt-[10px]"
+                        :label="buyBusy
+                            ? 'Buying…'
+                            : `Buy ${role2Pool.blanksPerLock || 2} blanks — ${(role2Pool.vending.priceSats || 0) * (role2Pool.blanksPerLock || 2)} sats + fee`"
+                        :disabled="buyBusy || actionBusy"
+                        @click.native="buyBlanksFromMachine"
+                    />
                     <p v-if="!role2Pool.walletProverCompatible" class="mt-[8px] text-[12px] font-semibold text-warning-text leading-[18px]">
                         {{role2Pool.stageLabel || 'This pool'}} — the proving-asset release is being
                         finalized. Shielding opens here shortly; the Chipnet pilot is live now
@@ -314,6 +328,7 @@ export default {
             deliveryPointHex: '',
             deliveryPointCopied: false,
             poolBlankInfo: null,
+            buyBusy: false,
             /* The selected role-2 pool id (the pool selector). Initialized
                in created() to the wallet-prover-compatible pool when one
                exists (the accepted 2-out today), else the newest role-2
@@ -540,6 +555,30 @@ export default {
             } catch (err) {
                 console.error('Blank inventory fetch failed:', err) // eslint-disable-line no-console
                 this.poolBlankInfo = null
+            }
+        },
+
+        /* G5 — buy a lock's worth of blanks from the pool's vending machine
+           (the store action builds + signs + broadcasts one covenant tx per
+           blank; the blanks land at this wallet's own address). */
+        async buyBlanksFromMachine() {
+            if (!this.role2Pool || !this.role2Pool.vending || this.buyBusy) return
+
+            this.buyBusy = true
+
+            try {
+                const result = await this.$store.dispatch('pool/buyBlanks', {
+                    poolId: this.role2Pool.id,
+                    count: this.role2Pool.blanksPerLock || 2,
+                })
+
+                this.$store.dispatch('displayNotification', `Bought ${result.bought} blank${result.bought === 1 ? '' : 's'} — they land at your wallet address with the next block.`, { root: true })
+                await this.refreshPoolBlankInfo()
+            } catch (err) {
+                console.error('Blank buy failed:', err) // eslint-disable-line no-console
+                this.$store.dispatch('displayError', err, { root: true })
+            } finally {
+                this.buyBusy = false
             }
         },
     },
