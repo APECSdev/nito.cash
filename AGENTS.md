@@ -795,81 +795,66 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-11-28 evening) — B3/M2/G5 SHIPPED; the acceptance is ONE RUN away
+## CURRENT MISSION (2026-11-28 night) — B3's THREE bugs found + fixed; run 35 in flight
 
 The user's binding orders stand: **Option C** (the video records the v4h pool on MAINNET
-with real PUSD as `Preview v0` — never a drainable pool), **NO VIDEO until the UX is
-airtight**, the BitcoinCashResearch post's visitor walkthrough IS the video script, and
-`commit + push VERY often` (early visitors must see the latest UX live). The Hush channel:
-docs in `../hushyourmoney/docs/` — their duties relayed as requests only.
+with real PUSD as `Preview v0`), **NO VIDEO until the UX is airtight**, the BitcoinCashResearch
+post's walkthrough IS the video script, `commit + push VERY often`.
 
-**This session's five commits (all pushed, CI green):**
+**The B3 root-cause hunt is COMPLETE — three real, distinct bugs found + fixed this arc
+(each caught by the previous fix's failure, each verified by a targeted probe):**
 
-- `002e350` — **THE B3 RECEIVE LEG FIXED + PROVEN.** The multi-run mystery was the
-  Wallet view's passive mount-scan dispatching `scanPool` with NO poolId → the registry
-  DEFAULT = the old 2-out pool (23 actions) while the transfers + NP01 packets live in the
-  pool4 v3 chain — the packets attached to nothing. Fixes: the pool4 v3 entry now LEADS
-  the chipnet registry array (getDefaultPool + getProverPool + role2Pools[0] all resolve
-  to the current generation); the mount-scan passes the SELECTED pool; the pool-switch
-  watcher re-scans. PROOF: run 26's harness — `B RECEIVED THE TRANSFER ✓ value 200
-  leafIndex 51`; the standalone B probe — fetched 6 packets, all relays EOSE <1.2s,
-  balance rendered in 49s.
-- `cd1cfc6` — **M2 DONE + LIVE-VERIFIED.** The Worker (version `9ecea4bc`) mirrors the
-  post-MPC trio at prover.nito.cash/assets/: `pool4mpc_final.zkey` de7875e3…
-  (120,818,827 B) + `verification_key_v3.json` f6b49cc0… + the fixtures — ALL hash-verified
-  live; the wasm is the unchanged circuit (a9b4b03d…, served from pool4.wasm; the
-  `pool4mpc` name keeps the chipnet 1-of-1 trio intact under pool4_final.zkey 942f8fc5…).
-  The client: PROVING_ZKEY_V3_MPC_URL pinned (B4, 22 locations in the pin table) + the
-  store's v4h branch proves under the MPC zkey + **the mainnet v4h registry entry is
-  walletProverCompatible: true** (the gate comment's flip condition met).
-- `f2a4238` — **THE IN-WALLET BLANK BUY (G5's "our buy flow").** store `pool/buyBlanks`
-  (the real buildBuyBlankTx covenant; one blank per DISTINCT tokenless funding UTXO; the
-  exact-blank shape filter; the blanks land at account-0 = the lock-funding address) +
-  the Wallet vending card's "Buy N blanks" button. 807/807 tests (6 new store specs + the
-  view spec).
-- `2fd95e0` — **THE MID-SCAN FRESHNESS FIX.** Run 30 exposed the single-flight staleness:
-  B's phase-1 scan (a 30+-action walk, ~10 min on the throttled VM) was reused by the
-  re-opened view — its PRE-transfer fetch recorded an OLD 200-note (the harness's
-  value-only match accepted leafIndex 51) and the new packet was never fetched/receipted.
-  Fix: scan.js's scanPool gained a `fetchPackets` seam — the mailbox fetch runs AFTER the
-  chain walk (the store's closure also stashes the array for its receipt/sweep legs);
-  the harness matches THE TRANSFER'S TXID with a re-mount loop.
-- `f15912a` — the harness's B-receive window → 25 min (run 31 measured: B's in-run fetch
-  missed the freshly published packet; a post-run probe found ALL NINE on every relay —
-  the VM-eggress/relay write-lag budget).
+1. `002e350` — the mount-scan scanned the WRONG POOL (the registry default = the old
+   2-out; the packets live in pool4 v3). Fixed: the pool4 v3 entry leads the chipnet
+   array; the mount-scan passes the selected pool.
+2. `2fd95e0` — the single-flight map REUSED a stale in-flight scan across the re-open
+   (its pre-transfer fetch recorded an OLD note). Fixed: the fetchPackets seam (the
+   mailbox fetch runs AFTER the chain walk) + the harness matches THE TRANSFER'S TXID.
+3. `9481e24` — the in-run fetch came back EMPTY under load (same tag: 8 packets one
+   scan, 0 the next; the standalone probes see all events). Fixed: the retrying fetch
+   (3 × 8s + 4s backoffs, stops at the first non-empty).
+4. `6e23088` — the receipt loop re-bursted EVERY historical packet as brand-new events
+   per scan (fresh keys + createdAt per call) — 9 receipts = 27 sockets → nostr.mom
+   429s (measured live). Fixed: `_receiptsSent` — ONE receipt per packet per session;
+   undelivered ones retry.
+5. **`4773f6c` — THE KILLER: the param-only wallet hop NEVER re-scanned.** The calm-page
+   mini-probe (a fresh restore + mount fetches ALL 11 packets, one shot — the fetch, the
+   tag, the relays are all CORRECT) exposed it: `/wallets/naked-cash` → `/wallets/nito-cash`
+   is the SAME route record — Vue Router REUSES the Wallet instance, created() never
+   reruns, no watcher existed → the whole 25-min re-mount loop dispatched ZERO scans.
+   Fixed: the `$route.params.walletId` watcher (landing on nito-cash re-scans) + the
+   harness hops to /dashboard (a true unmount). View spec + carrier stub included.
 
-**The B3 acceptance's exact remaining state:** every leg is individually PROVEN (A
-shield→transfer→outbox ✓ runs 26/30/31; B receive ✓ run 26 + the probes; the receipts
-publish ✓ verified on the relays; A's outbox-clear-by-receipt = the only leg never reached
-in a passing run). Run 31 (the first with the txid-match) failed ONLY on the window: A's
-transfer `427c6473…` confirmed h351942, the packet verified on all three relays post-run.
-**NEXT RUN RECIPE (expect PASS):** faucet-claim (`node scripts/faucet-claim.mjs`) → wait
-30s → `setsid nohup env CHROME_BIN=$HOME/apps/chrome-portable/opt/google/chrome/chrome
-ACCEPT_POOL="v4" ACCEPT_ALL="1000,200" node scripts/role2-browser-accept.mjs b3 >
-/tmp/b3-acceptNN.log 2>&1 < /dev/null &` (setsid — a plain nohup died with the ssh
-session once; runs take ~35-45 min now — A's two ~35s proves + B's ~10-min fresh scan +
-the relay lag). Then commit the PASS record.
+**THE MAINNET MODE IS ALSO READY** (`25c6f92`): `ACCEPT_NETWORK=mainnet` — no network
+switch, the mainnet Fulcrum for confirm polls, the post-MPC trio staged from the GitHub
+`role2-proving-assets-v3-v1` release (its `pool4_final.zkey` IS the MPC zkey de7875e3…
+per its own SHA256SUMS; staged under the mirror name `pool4mpc_final.zkey`; the wasm
+a9b4b03d… is the unchanged circuit). Verified live: the mainnet machine holds 14 blanks
+(load `5bd64412…` h979287); the v4h pool history 19 txs (tip h979305). **A + B's
+mainnet addresses are EMPTY — the mainnet acceptance needs the user to fund A
+(`bitcoincash:qzzu85xnl99u534d9z40yu7c494hknppx5mwwz2gqh`): ~$2-3 of real ParyonUSD
+(category 2469acc5…) + ~200,000 sats (covers 3 actions' fuel + blanks + fees).**
 
-**The G5 reload — DONE by the Hush (their response doc read):** the guard batch
-`5d015ed7…` (h351888) minted 64 blanks DIRECTLY to wallet A (both request forms, one
-batch) + the machine load `76a2776a…` (h351891, 32 blanks). A's chipnet inventory:
-~36 blanks + ~280k sats; the machine ~28 blanks draining live. Their §8 note: buy
-throughput is bounded by the buyer's distinct-UTXO count (a client characteristic —
-already documented in the store action). Nothing owed from their side on B3 or M2.
+**RUN 35 (the first with every fix) IS IN FLIGHT** (`/tmp/b3-accept35.log`): A's Shield
+`e4b0a91e…` confirmed h352104 + Transfer `e4b0424b…` confirmed h352107; B's txid-match
+loop was at cycle 5/≈12 at last poll. If it fails: the remaining suspect is the per-IP
+relay rate-limit under the two-page load — the lever is pacing the receipt publishes
+(a 2-3s gap in the store's receipt loop) — but the calm-page fetch evidence says the
+current fixes should suffice. Recipe: faucet-claim → 45s → `setsid nohup env
+CHROME_BIN=$HOME/apps/chrome-portable/opt/google/chrome/chrome ACCEPT_POOL="v4"
+ACCEPT_ALL="1000,200" node scripts/role2-browser-accept.mjs b3 > /tmp/b3-acceptNN.log
+2>&1 < /dev/null &` (the staging re-fetches the 120 MB zkey ONCE per vite build — allow
+~8 min before the phases start; chipnet Fulcrum had a transient BOTH-SERVERS outage
+2026-11-28 ~18:40 — run 33 died on it; probe `.chipnet-probe.mjs` first if in doubt).
 
-**The mission chain from here:** the B3 PASS (the run above) → **the mainnet browser
-acceptance** (the v4h Preview v0 pool; needs the user's real PUSD at the demo wallet +
-mainnet sats; the mainnet machine holds 14 blanks; A's mainnet profile must be funded) →
-the walkthrough rehearsal (the video script: create wallet → transparent addresses →
-receive BCH + PUSD → buy blanks → SHIELD → transfer) → **the video** (the user's, last).
-B5/B6 (the 2N round + the real multi-peer CashShuffle) remain blocked on `blackhost`.
+**Mini-probe tooling** (on the VM, `apps/web/.mini-b3-probe.mjs`): a calm-page B receive
+replica — restore B, mount, re-mount cycle, full page console live; it PROVED the fetch
+correct + caught the no-scan bug in one run. Reuse it before touching the store again.
 
-**Standing VM facts:** the local-proving staging self-heals after every `vite build`
-(GitHub direct URLs; the Worker upstream 429-throttles); the run's full console flushes
-LATE (page-console lines arrive after the harness's own) — read the mailbox-lines dump
-the harness prints on failure; the faucet needs a fresh claim per run (~50k sats/action);
-`pool4_final.zkey` at prover.nito.cash/assets = the CHIPNET trio (942f8fc5…) — the MPC
-one is `pool4mpc_final.zkey` (de7875e3…).
+**The chain from here:** run 35 (or 36) = the B3 PASS → the PASS record committed → the
+mainnet funding ask → the mainnet browser acceptance → the walkthrough rehearsal → the
+video. Tests: **812/812** (85 files). Commits this arc: `25c6f92`, `9481e24`, `6e23088`,
+`4773f6c` (+ the doc commits) — all pushed, CI green.
 
 ## Vue 3 Migration (phased) — A–C and E DONE; Phase D in progress
 
