@@ -73,10 +73,16 @@ describe('FulcrumCluster request timeout', () => {
         const cluster = clusterWith([hung, live])
 
         const p = cluster.request('blockchain.scripthash.get_history', [])
+        /* Attach the rejection handler BEFORE advancing the timers: the
+           whole bounded chain completes DURING runAllTimersAsync, and a
+           rejection landing handler-less mid-drain becomes an unhandled
+           rejection that fails the run even with every test green (the
+           exact CI failure, reproduced locally under --coverage). */
+        const assertion = expect(p).rejects.toThrow(/no quorum for blockchain.scripthash.get_history/)
         /* Both dispatch rounds + the reconnect sweeps — the whole bounded
            chain runs well inside ~65s of fake time. */
         await vi.runAllTimersAsync()
-        await expect(p).rejects.toThrow(/no quorum for blockchain.scripthash.get_history/)
+        await assertion
         /* The live server was re-asked (the retry round); the hung one was
            force-disconnected on every timeout. */
         expect(live.request.mock.calls.length).toBeGreaterThanOrEqual(2)
