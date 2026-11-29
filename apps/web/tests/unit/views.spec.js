@@ -266,14 +266,15 @@ describe('views/Dashboard', () => {
     it('renders REAL wallet balances on the tiles (no hardcoded $0.00)', async () => {
         const wrapper = mountView(Dashboard)
 
-        /* The shielded pool balance: 0 notes → "0 PUSD" (never a fake
-           `$0.00`). */
-        expect(wrapper.vm.shieldedTile).toBe('0 PUSD')
+        /* The shielded pool balance: 0 notes → "0.00 PUSD" (never a fake
+           `$0.00`; the RAW base units render through the 2-decimal PUSD
+           display scale). */
+        expect(wrapper.vm.shieldedTile).toBe('0.00 PUSD')
 
         /* The transparent PUSD: awaited in created() — the mocked cluster
-           returns no token UTXOs → 0 PUSD. */
+           returns no token UTXOs → 0 PUSD (display scale). */
         await waitFor(() => wrapper.vm.nakedPusd !== null)
-        expect(wrapper.vm.nakedTile).toBe('0 PUSD')
+        expect(wrapper.vm.nakedTile).toBe('0.00 PUSD')
 
         /* The treasury keeps the REAL BCH fiat (the moved value) — the
            live-created balance, not a manual assignment (created() races
@@ -738,7 +739,8 @@ describe('views/Wallet', () => {
         const call = dispatchSpy.mock.calls.find(([type]) => type === 'pool/submitRole2Action')
         expect(call).toBeTruthy()
         expect(call[1].action).toBe('shield')
-        expect(String(call[1].amount)).toBe('1000')
+        /* '1000' entered as PUSD → 100,000 RAW base units (1 PUSD = 100 base). */
+        expect(String(call[1].amount)).toBe('100000')
 
         expect(wrapper.vm.actionResult).toBe('ff'.repeat(32))
         expect(wrapper.text()).toContain('Broadcast — txid')
@@ -937,6 +939,35 @@ describe('views/Wallet', () => {
         dispatchSpy.mockRestore()
     })
 
+    it('converts a decimal PUSD amount to base units on dispatch', async () => {
+        /* The user types PUSD (2 decimals); the pool math receives RAW base
+           units — "12.5" → 1250n (1 PUSD = 100 base). */
+        getPoolsMock.mockReturnValue([{ id: 'chipnet-pusd-role2', name: 'Role-2 pool', walletProverCompatible: true, vending: { priceSats: 1000, lockingBytecode: 'aa' } }])
+        const facade = getStoreFacade()
+        const origDispatch = facade.dispatch.bind(facade)
+        const calls = []
+        const dispatchSpy = vi.spyOn(facade, 'dispatch').mockImplementation(async (type, payload) => {
+            if (type === 'pool/submitRole2Action') {
+                calls.push(payload)
+                return { actionTxid: 'tx' }
+            }
+            return origDispatch(type, payload)
+        })
+
+        const wrapper = mountView(Wallet)
+        await new Promise((r) => setTimeout(r, 60))
+
+        wrapper.vm.toggleAction('Shield')
+        wrapper.vm.actionAmount = '12.5'
+        await wrapper.vm.submitAction()
+
+        expect(wrapper.vm.actionError).toBeFalsy()
+        expect(calls.length).toBe(1)
+        expect(calls[0].amount).toBe(1250n)
+
+        dispatchSpy.mockRestore()
+    })
+
     it('validates the amount + recipient locally BEFORE dispatching', async () => {
         getPoolsMock.mockReturnValue([{ id: 'chipnet-pusd-role2', name: 'Role-2 pool', walletProverCompatible: true, vending: { priceSats: 1000, lockingBytecode: 'aa' } }])
         const facade = getStoreFacade()
@@ -949,10 +980,11 @@ describe('views/Wallet', () => {
         const wrapper = mountView(Wallet)
         await new Promise((r) => setTimeout(r, 60))
 
+        /* 3 decimals is a user error under the 2-decimal PUSD scale. */
         wrapper.vm.toggleAction('Shield')
-        wrapper.vm.actionAmount = '12.5'
+        wrapper.vm.actionAmount = '12.345'
         await wrapper.vm.submitAction()
-        expect(wrapper.vm.actionError).toContain('whole amount')
+        expect(wrapper.vm.actionError).toContain('up to 2 decimals')
 
         wrapper.vm.toggleAction('Transfer')
         wrapper.vm.actionAmount = '10'

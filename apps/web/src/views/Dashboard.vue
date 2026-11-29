@@ -118,6 +118,9 @@ import { mapActions, mapGetters, mapState } from 'vuex'
    balance fetch). */
 import { getTokenCategory } from '@/lib/bch/networks'
 
+/* PUSD display units (2 decimals) — every PUSD figure renders through this. */
+import { formatPusd } from '@/lib/pusd'
+
 /* Import components. */
 import { BlazeBanner, Backup, Button, Footer, Import, SeedVault, WizardConnect } from '@/components'
 
@@ -187,20 +190,20 @@ export default {
         },
 
         /* The SHIELDED PUSD tile (Nito Wallet) — the unspent pool notes,
-        formatted in PUSD base units (the same display the Nito Cash
+        formatted in PUSD display units (the same display the Nito Cash
         wallet view uses). */
         shieldedTile() {
             if (this.getShieldedBalance === null) {
                 return '—'
             }
 
-            return `${Number(this.getShieldedBalance).toLocaleString()} PUSD`
+            return `${formatPusd(this.getShieldedBalance)} PUSD`
         },
 
         /* The TRANSPARENT PUSD tile (Naked Cash) — fetched in created()
         (guarded; null while unknown or when the network has no PUSD). */
         nakedTile() {
-            return this.nakedPusd === null ? '—' : `${Number(this.nakedPusd).toLocaleString()} PUSD`
+            return this.nakedPusd === null ? '—' : `${formatPusd(this.nakedPusd)} PUSD`
         },
 
         /* SECONDARY figure: the BCH amount in its auto-scaled unit

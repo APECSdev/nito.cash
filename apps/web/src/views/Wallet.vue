@@ -45,7 +45,7 @@
                 <div v-for="note of getNotes" :key="note.nf"
                     class="mt-[12px] text-[13px] font-semibold text-muted">
                     <span v-if="note.spent">(spent) </span>
-                    {{note.value}} PUSD · cm {{shorten(note.cm)}}
+                    {{fmtPusd(note.value)}} PUSD · cm {{shorten(note.cm)}}
                 </div>
 
                 <!-- Your shielded payment address — the DELIVERY POINT the
@@ -155,11 +155,11 @@
                     </p>
 
                     <label class="block mt-[12px] text-[12px] font-semibold text-muted">
-                        Amount (PUSD base units)
+                        Amount (PUSD)
                     </label>
-                    <input v-model="actionAmount" type="text" inputmode="numeric"
+                    <input v-model="actionAmount" type="text" inputmode="decimal"
                         :disabled="actionBusy"
-                        placeholder="e.g. 1000"
+                        placeholder="e.g. 1.00"
                         class="mt-[4px] w-full rounded-[8px] border border-input-border bg-input-bg px-[10px] py-[8px] text-[14px] font-semibold text-fg" />
 
                     <template v-if="activeAction === 'Transfer'">
@@ -301,6 +301,7 @@ import { getCluster } from '@/lib/bch/provider'
 import { deriveSpendKey } from '@/lib/pool/notes'
 import { deriveDeliveryPoint } from '@/lib/pool/carrier'
 import { bytesToHex, hexToBytes } from '@/lib/bch/crypto'
+import { formatPusd, parsePusd } from '@/lib/pusd'
 
 /* Import Solana account derivation + balance. */
 import { solanaAccountFromEntropy, fetchSolBalance } from '@/lib/solana'
@@ -360,15 +361,17 @@ export default {
             return getWallet(this.$route.params.walletId)
         },
 
-        /* The shielded balance, formatted (or a placeholder while locked). */
+        /* The shielded balance, formatted in PUSD display units (or a
+           placeholder while locked). The store holds RAW base units;
+           formatPusd applies the 2-decimal PUSD scale. */
         shieldedBalance() {
             const b = this.getShieldedBalance
-            return b === null ? '—' : Number(b).toLocaleString()
+            return b === null ? '—' : formatPusd(b)
         },
 
-        /* The transparent PUSD balance, formatted for display (raw base units). */
+        /* The transparent PUSD balance, formatted in PUSD display units. */
         pusdBalance() {
-            return this.pusdBalanceRaw === null ? '\u2014' : this.pusdBalanceRaw.toLocaleString()
+            return this.pusdBalanceRaw === null ? '\u2014' : formatPusd(this.pusdBalanceRaw)
         },
 
         /* The Naked Vault BCH display: EXACT BCH with at least 4 decimals,
@@ -394,7 +397,7 @@ export default {
         /* A short note under the PUSD balance. */
         pusdNote() {
             return getTokenCategory(this.getNetwork, 'PUSD')
-                ? 'raw base units \u00b7 decimals TBD'
+                ? 'ParyonUSD \u00b7 2 decimals'
                 : `PUSD not tracked on ${this.getNetwork}`
         },
 
@@ -471,10 +474,12 @@ export default {
         async submitAction() {
             if (!this.role2Pool || this.role2Pool.walletProverCompatible !== true || this.actionBusy) return
 
-            const amount = String(this.actionAmount || '').trim()
+            /* The user enters PUSD (2 decimals); the pool math wants RAW base
+               units (1 PUSD = 100 base) — parsePusd is the ONLY conversion. */
+            const amount = parsePusd(this.actionAmount)
 
-            if (!/^\d+$/.test(amount)) {
-                this.actionError = 'Enter a whole amount (PUSD base units).'
+            if (amount === null) {
+                this.actionError = 'Enter an amount in PUSD (up to 2 decimals).'
                 return
             }
 
@@ -525,6 +530,11 @@ export default {
         },
 
         /* Shorten a field element for display. */
+        /* Format a note value (RAW base units) in PUSD display units. */
+        fmtPusd(v) {
+            return formatPusd(v)
+        },
+
         shorten(field) {
             const s = String(field)
             return s.length > 14 ? `${s.slice(0, 6)}…${s.slice(-6)}` : s
