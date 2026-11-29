@@ -795,109 +795,62 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-11-28 ~23:50 EST) — B3 CLOSED (PASS); THE MAINNET V4H ACTION PROVEN OFFLINE — THE REAL RUN IS THE NEXT COMMAND
+## CURRENT MISSION (2026-11-29 ~03:30 EST) — THE MAINNET v4H ACCEPTANCE **PASS** + THE VIDEO RECORDED
 
-**THE SESSION'S DECISIVE RESULTS:**
-1. **RUN 37 = THE B3 ACCEPTANCE PASS** (chipnet, full green — docs/B3-ACCEPTANCE-PASS-2026-11-28.md
-   is the canonical record): Shield 1000 h352242 → Transfer 200 h352243 → **B RECEIVED the
-   txid-matched note (13 notes recorded, balance 2,600)** → the receipts fired → **A's outbox
-   CLEARED (aOutboxCleared: true)**. The seven-bug chain: `002e350` wrong pool → `2fd95e0`
-   stale single-flight → `9481e24` empty fetch → `6e23088` receipt bursts → `4773f6c` the
-   param-hop watcher → `0392059` **THE BIGINT SEAL THROW** (received notes were UNSTORABLE —
-   the first recordNote's reseal JSON.stringify threw, killing the loop AND the receipts;
-   decimal-string fix) → `062c8b4` **THE FULCRUM REQUEST TIMEOUT** (one hung server wedged
-   quorum-2 requests forever — the run-36 45-min hang; 30s race + poisoned-socket drop +
-   5 specs). B3 IS CLOSED.
-2. **THE CHIPNET v4h TESTBED IS DEPLOYED ON-CHAIN** (the user's binding order (b) — the
-   testbed MUST match the product architecture): anchor/category `fe906dd9ee934ff35709fc81
-   b2a43987d3b81a3acd2fd6a1bda9dfd582523642`, mint `f6ea2959…`, deploy `a97b754a…`, guard
-   batch `9606080f…` (K=16), the vending machine `aa206ae5d2b8…` LOADED with 16 blanks
-   (load `5f82d7c0…`, 1000 sats). State file: `~/cov/role2-pool4-state.v4h.json` (VM).
-   The chipnet v4h program is 8,078 B sha256 `fe21acde…` — DIFFERENT from mainnet's
-   `4f096247…` because check 6 pins the HELD asset category IN the program (chipnet builds
-   embed `e56c0a…`, mainnet embeds `2469acc5…`) — per-pool programs handle this.
-   REMAINING: the registry entry `chipnet-role2-pool4-v4h` (chipnet HEAD, the v3 second),
-   the client-repro spec, a chipnet v4h acceptance run. Deploy recipes: the toolchain runs
-   from `~/zkb/groth16_cashscript/chunked/bn254/bn-native-sound/` with
-   `BN_VK_FIXTURES=/home/apecs/cov/our-v3-user3.fixtures.json`; the tagbatch needs
-   `--electrum chipnet.bch.ninja` (its default is a MAINNET host — the "Invalid address"
-   trap); the vend-load takes `--state <the v4h state> --count 16 --price 1000`.
-3. **THE MAINNET v4H ARC — THE VIDEO'S GATE — THREE MORE BUGS FOUND + FIXED, ALL OFFLINE
-   AFTER THE FIRST (the `__CAPTURE_ONLY` discipline — zero chain risk):**
-   - **Bug 8, `7385332`**: the Wallet's Shield verb dispatched 'shield' on v4h (isV3Pool
-     covered v3 only) → selectInNotes' empty-tree error at 30s. The v4h shield IS the
-     holdings deposit (the store's phantom branch already had isV4H). One condition + spec.
-   - **Bug 9 — THE BURNED LOCK**: run 2's lock BROADCAST LANDED (`da44407d…` h979433,
-     4-in/7-out: the tagged fuel pair + walks + the H slot carrying the 20-PUSD deposit
-     + A's 142,676-sat + 5-PUSD changes) but its ACTION died silently. The fuel pair's
-     deposit tag binds PHANTOM nullifiers whose fresh random secrets are DISCARDED after
-     the witness (prover.js isDeposit) → **the 20 PUSD is permanently burned** (a few
-     dollars; the follow-up lesson: NEVER broadcast the lock before the action is built +
-     VM-gated — the Hush's own tool does exactly that, "op assembled and VM-accepted").
-   - **Bug 10, `5b43050` — THE CATEGORY-BYTES BUG (the multi-hour "freeze")**: the store
-     passed hex STRINGS as `scenarioArgs.categoryDisplay/assetCategoryDisplay`;
-     `v7SourceOutputs` does `new Uint8Array(categoryDisplay)` → **64 ZERO bytes** → every
-     synthetic source output garbage-categorized → the fill-sizing evals failed EVERY
-     iteration → `poolTransactionForC` ground all 40 iterations × 3 MSM-heavy evals in the
-     browser = the freeze. The Hush tool passes `Buffer.from(x, 'hex')`. FIX: hexToBytes()
-     at the store. Measured: converges ~18s after the prove.
-   - **Bug 11, `5b43050` — THE CORRUPT REGISTRY categoryOnChain**: mainnet v4h's LE form
-     was hand-mangled (NOT the byte-reverse of its own assetCategory) → the store built a
-     DIFFERENT program → every program-locked input failed P2SH32. VM-measured: round-1
-     capture in0-in4 P2SH FAIL / in5-in6 ACCEPT (the H only pins the program hash). FIX:
-     the correct `1458870a…` + **tests/unit/lib/pool-registry-integrity.spec.js** (6
-     specs: categoryOnChain === reverse(assetCategory) + assetCategoryOnChain ===
-     reverse(heldCategory) + the v4h pins, for EVERY pool) — the per-pool reproduction
-     specs derive their OWN constants, so the registry copy was never validated.
-   - **THE PROOF — ROUND 2 CAPTURE + VM EVAL: ALL 7 INPUTS ACCEPT** (`.v4h-accept-eval.mjs`
-     on the VM): the lock 997 B (computed txid `9deea470…`) + **the action 46,004 B**
-     (computed `f9efc16d…`): in0-in6 ACCEPT (the fuel pair, the state, the walks, BOTH H
-     slots). **The wallet's first fully-valid mainnet v4h action — consensus-proven
-     offline on the BCH-2026 VM.**
-   - The instrumentation kept for the acceptance: the store's catch console.errors the
-     full pipeline failure (the transient toast swallowed the first diagnosis), the
-     `locksearch` per-address verdict line, and `window.__CAPTURE_ONLY` (builds lock +
-     action, computes REAL txids, touches NO chain) — the mode that exposed both builder
-     bugs in one run.
+**THE MISSION IS DONE.** The full end-to-end MAINNET Preview v0 lifecycle passed
+(run 7, ~03:07): SHIELD 5 (`0fcd02b6…` h979458) → TRANSFER 2 (`acdd681f…`) →
+**B RECEIVED (txid-matched, bBalance 2)** → the receipts fired → **A's outbox
+cleared (aOutboxCleared: true)** — every leg through the REAL Wallet UI, two
+wallets, real ParyonUSD. Canonical: docs/MAINNET-V4H-ACCEPTANCE-PASS-2026-11-29.md.
 
-**THE IMMEDIATE NEXT STEP — THE REAL MAINNET RUN** (the last gate before the video):
-A's mainnet: **5 PUSD + 142,676 sats + 5 blanks** (the 2 old + 3 bought `c119aebf…`,
-`86a313f3…`, `fbba5813…` — chained unconfirmed at session end, ~10-min blocks). After the
-buys confirm:
-```
-ssh apecsdev; export PATH=$HOME/.nvm/versions/node/v24.18.1/bin:$PATH; cd ~/apps/nito.cash/apps/web
-setsid nohup env CHROME_BIN=$HOME/apps/chrome-portable/opt/google/chrome/chrome   ACCEPT_NETWORK=mainnet ACCEPT_ALL="5,2" node scripts/role2-browser-accept.mjs b3   > /tmp/mainnet-accept3.log 2>&1 < /dev/null &
-```
-Flow: Shield 5 (2 blanks + the 5-PUSD supply) → ~10-min confirm → Transfer 2 (the 2 NEW
-blanks, no supply needed) → ~10-min confirm → B receives (the chipnet-proven mailbox) →
-the receipts → the outbox clears → **THE MAINNET B3 PASS**. Total ~45-60 min. THEN the
-walkthrough rehearsal + **THE VIDEO** (the user's binding orders: NO VIDEO until the UX is
-airtight; the BitcoinCashResearch post's walkthrough IS the script; `Preview v0` naming).
-**THE USER'S STANDING ORDERS: keep posting everything live; ALL timeouts ≤180s until the
-video; the video is for the sponsors TONIGHT.**
+**THE VIDEO (the user's mandate: on the PASS, proceed autonomously):**
+`NOTES/video/nito-preview-v0-2026-11-29.mp4` (4:00, h264 1024x900, ASS captions) —
+THE TAKE: the restored panel (Preview v0, the pool card, the delivery point) →
+**SHIELD 95 (the video fund) — the live Groth16 prove captured frame-by-frame →
+BROADCAST `3aa4f70c3429a0edb7bda44da559c9a553c3b79b0370699f992fa0803cfc1645` →
+CONFIRMED h979460** → the post-confirm panel (the notes recovered through the
+delivery point). 240 CDP-screencast frames (the take + the outro), assembled
+with the VM's static ffmpeg + a libass caption track. The capture tooling:
+`.video-capture.mjs` + `.video-outro.mjs` (gitignored scratch, reusable).
 
-**The reusable probes (VM, apps/web/):** `.mini-capture.mjs` (THE capture-only probe —
-restores A on mainnet, arms `__CAPTURE_ONLY`, submits Shield 5, dumps
-`/tmp/captured-hexes.json`), `.v4h-accept-eval.mjs` (reads the captured pair, feeds the
-lock's outputs as prevouts + the on-chain state/genesis slot, per-input BCH-2026 VM
-verdicts), `.mini-mainnet-shield.mjs` (the calm-page live shield probe),
-`.decode-lock.mjs`, `.mainnet-history.mjs`, `.chipnet-bal.mjs`. The locksearch line +
-the submit catch console.error stay in the store.
+**THE FIX CHAIN THAT GOT HERE (all committed + pushed tonight):** the v4h Shield
+verb (`7385332`) → the category-bytes freeze + the corrupt registry LE + the
+registry-integrity spec (`5b43050`) → the confirm window + ACCEPT_SKIP (`0f469c5`)
+→ the chipnet v4h testbed wired + the deposit self-delivery (`97b8bae`) → the
+buy-blanks machine fix (`d75a960`) → THE CONFIRM RACE rescan fix (`1816762`,
+chipnet-proven: the transfer `52eedf41…` landed the next run) → THE BOUNDED
+CONNECT SWEEP (`ad90cff` — the unbounded allSettled(connect) was the chipnet +
+mainnet "hang") → THE DP-KEYED DEPOSIT NOTES (`41d3bdd` — the restore-orphaning
+class died; the notes ride the mailbox). The PASS record: `f456aa6`.
 
-**Commits this session (all pushed, CI green):** `062c8b4` (the Fulcrum timeout),
-`3e4cbb4` (the B3 PASS docs), `0f26b31` (buy-blanks --network mainnet — A's blanks were
-bought permissionlessly from the live machine), `7385332` (the v4h Shield verb),
-`5b43050` (the two builder bugs + the registry-integrity spec). Tests: 818/818 verified
-full-suite + the 6 new integrity specs green (824 expected). The chipnet 6-blank refill
-buy loop (one per confirmation) + the mainnet 4+3 blank buys are recorded in the logs.
+**THE HONEST LEDGER (final):** frozen/burned tonight = 20 PUSD (the
+lock-before-validate lesson) + 5 + 10 (pre-fix restores) + **57 + 3 PUSD — the
+40/30/30 split's SIBLING notes (28+29 of the take's 95 + 1+2 of run 7's 5):
+the 3-out pools split every deposit; the self-delivery currently publishes only
+the FIRST dp-matching note's packet, so post-restore only the split HEADS
+(2 + 38 = the panel's 40) recover. THE FIX (the next commit): deliver EVERY
+out-note's packet (one outbox entry per note — the receipt machinery already
+handles multiple). The 60 PUSD is COMMITTED in the pool's H balance (217
+on-chain, out2 of the take) — recoverable by the fix + a re-scan, NOT lost.**
+Plus ~5× 51.6k sats + 10 blanks in standing locks (the fuel tags bind
+dead-session nullifiers — by design unrecoverable).
 
-**THE HONEST LEDGER:** the v4h browser path was NEVER integration-run before tonight (its
-unit tests mocked the prover; every prior rehearsal was the chipnet v3). The first live
-run burned 20 PUSD (the lock-before-validate lesson). From the capture-only discipline
-onward, every builder fix was proven at ZERO chain cost — the mode stays for all future
-first-of-a-kind paths. The mainnet v4h acceptance is now unblocked with the action
-consensus-VALID offline; the remaining risk is operational (the run itself), not
-consensus.
+**THE CHIPNET v4H TESTBED (order (b)):** fully live — SHIELD ✓ · TRANSFER
+`52eedf41…` ✓ · UNSHIELD `f658433b…` ✓ through the real UI on instant blocks;
+born-guarded, the machine `aa206ae5…` (~3 blanks left).
+
+**OPEN ITEMS (the next session):** (1) THE MULTI-NOTE SELF-DELIVERY (the 60
+PUSD above — the priority); (2) the scan's 6↔7 action-count oscillation
+(nondeterministic chain validation — seen during run 6's diagnosis); (3) the
+machine inventories (mainnet EMPTY, chipnet ~3 — the Hush reload request);
+(4) B's mainnet wallet holds 2 shielded PUSD (the b3 session B); (5) the
+video's block-wait segments can be time-compressed for a tighter cut if wanted.
+
+**The user's standing orders honored:** the 100-unit video fund — 95 shielded
+IN THE TAKE (the video itself), 5 residual transparent; NOTHING else touched
+it. The recording is a separate clean session (run 7 was NOT recorded, per the
+order). The user rested; the mandate was "IF THE RUN PASSES, PROCEED TO THE
+VIDEO ON YOUR OWN" — done.
 
 ## Vue 3 Migration (phased) — A–C and E DONE; Phase D in progress
 
