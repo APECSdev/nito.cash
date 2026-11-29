@@ -38,6 +38,7 @@ import { nullifierWalkData } from '@/lib/pool/smt.js'
    with node:fs); the store imports it lazily inside prove(). */
 import { encodeRole2Carrier } from '@/lib/pool/role2-carrier.js'
 import { selectBlanks } from '@/lib/pool/blanks.js'
+import { hash256 } from '@bitauth/libauth'
 import { buildBuyBlankTx, vendingScripthash } from '@/lib/pool/blank-vending.js'
 
 /* Import byte helpers + the Fulcrum provider (quorum-verified chain data). */
@@ -833,6 +834,11 @@ const actions = {
                 ? utxos.find((u) => u.token && u.token.category === supplyCategory && !u.token.nft && u.token.amount >= shield)
                 : null
 
+            /* Acceptance debug — the lock-search verdict per address (the
+               mainnet first-run diagnosis; the blanks/funding/supply
+               breakdown in one line). */
+            console.log('submit: locksearch', address.slice(0, 20) + '…', 'utxos', utxos.length, 'tokens', utxos.filter((u) => u.token).map((u) => String(u.token.category).slice(0, 8) + ':' + String(u.token.amount) + (u.token.nft ? '+nft' : '')).join(',') || '(none)', 'blanks', blanks ? blanks.length : 0, 'fundNeed', fundingNeed.toString(), 'fundTotal', fundTotal.toString(), 'supply', supply ? String(supply.token.amount) : 'none') // eslint-disable-line no-console
+
             if (!blanks) continue
 
             if (funding.length === 0 || fundTotal < fundingNeed - 2000n) continue
@@ -1006,8 +1012,14 @@ const actions = {
                     n0: BigInt(publicSignals[0]),
                     nullSet: walk,
                     balance,
-                    categoryDisplay: pool.assetCategory,
-                    assetCategoryDisplay: pool.heldCategory,
+                    /* BYTES, not the hex string — v7SourceOutputs feeds these
+                       straight into new Uint8Array(categoryDisplay): a string
+                       there becomes 64 ZERO bytes (the wrong category) and
+                       the fill-sizing evals fail on EVERY iteration — the
+                       40-iteration grind froze the first mainnet v4h run
+                       (the Hush tool passes Buffer.from(x, 'hex')). */
+                    categoryDisplay: hexToBytes(pool.assetCategory),
+                    assetCategoryDisplay: hexToBytes(pool.heldCategory),
                 }
 
                 const { produceRole2InputsV4h, v4hHUnlocking, v4hHoldingsCovenant } = await import('@/lib/pool/verifier-role2-v4h.js')
@@ -1225,6 +1237,19 @@ const actions = {
                     /* Acceptance debug: the harness evaluates the captured tx on
                        the BCH-2026 VM when a broadcast is rejected. */
                     if (typeof window !== 'undefined') window.__lastBroadcastHex = hex
+                    /* CAPTURE-ONLY mode (the mainnet action-builder diagnosis):
+                       the page sets window.__CAPTURE_ONLY = true to build the
+                       lock + action WITHOUT touching the chain — the hexes
+                       land on window.__capturedHexes for the offline VM eval.
+                       Nothing burns while the builder is being fixed. */
+                    if (typeof window !== 'undefined' && window.__CAPTURE_ONLY) {
+                        ;(window.__capturedHexes = window.__capturedHexes || []).push(hex)
+                        /* The REAL computed txid (DSHA of the signed tx,
+                           display-reversed) — the action's inputs reference
+                           the lock by this, so the captured pair must be
+                           self-consistent for the offline VM eval. */
+                        return bytesToHex(hash256(hexToBytes(hex)).reverse())
+                    }
                     return cluster.broadcast(hex)
                 },
                 onStage,
@@ -1244,6 +1269,11 @@ const actions = {
                     ? await submit(submitRole2ActionV3Lib)
                     : await submit(submitRole2ActionLib)
         } catch (error) {
+            /* Acceptance debug — the FULL failure surface (the broadcast's
+               raw rejection text is otherwise visible only in the transient
+               error notification; the mainnet action-phase diagnosis needs it
+               on the console — the displayError toast is gone in seconds). */
+            console.error('submit: the action pipeline failed:', error) // eslint-disable-line no-console
             dispatch('displayError', error, { root: true })
             throw error
         }

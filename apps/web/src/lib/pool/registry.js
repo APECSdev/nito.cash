@@ -97,7 +97,12 @@ const POOLS = {
                do NOT own and can never mint; it rides the H-covenant
                holdings pair, never minted by us). */
             assetCategory: '324b1dbfb05c605937f7e68f62210102beacc8b0ece0537e5bde04e90a875814',
-            categoryOnChain: '1487580a9ee0b5e73c50e0eab0c8acbe02012162f8e67f739505cb0fbd412b32',
+            /* The byte-reverse of assetCategory — THE FIRST MAINNET RUN WAS
+               BUILT ON A HAND-MANGLED copy of this field (the program embeds
+               the category bytes; a wrong LE form produces a DIFFERENT
+               program and every program-locked input fails P2SH). The
+               registry-integrity spec now derives + pins this. */
+            categoryOnChain: '1458870ae904de5b7e53e0ecb0c8acbe020121628fe6f73759605cb0bf1d4b32',
             heldCategory: '2469acc5afa4b10cb5b5c04afb89c3a3ffd61c5da9c01e26d00951cae2a02544',
             assetCategoryOnChain: '4425a0e2ca5109d0261ec0a95d1cd6ffa3c389fb4ac0b5b50cb1a4afc5ac6924',
             genesisRootLE: '3e1f1922dfb671d3f912f7ea461e0a88ee848fdde12b6c18ab1ad2c56ae73421',
