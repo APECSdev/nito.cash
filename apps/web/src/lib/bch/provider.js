@@ -152,14 +152,31 @@ export class FulcrumCluster {
      * idempotent `connect()` sweep, and a request where NOTHING answered gets
      * one full reconnect-and-retry before failing.
      */
+    /* THE BOUNDED CONNECT SWEEP: a stalled TCP/WebSocket connect (the VM's
+       ERR_CONNECTION_RESET storm — measured live: the mainnet + chipnet
+       transfer submits hung FOREVER right after their scans because
+       Promise.allSettled(connects) never settles when one server's connect
+       stalls) must never wedge a request. Same 30 s discipline as _dispatch:
+       race the sweep, let the hung socket fail its own dispatch leg (which
+       has its own deadline + force-drop), and the quorum carries on the
+       servers that DID connect. */
+    async _connectSweep() {
+        const CONNECT_TIMEOUT_MS = 30000
+
+        await Promise.race([
+            Promise.allSettled(this.clients.map((client) => client.connect())),
+            new Promise((resolve) => setTimeout(resolve, CONNECT_TIMEOUT_MS)),
+        ])
+    }
+
     async request(method, ...params) {
-        await Promise.allSettled(this.clients.map((client) => client.connect()))
+        await this._connectSweep()
 
         let settled = await this._dispatch(method, params)
 
         const fulfilledCount = () => settled.filter((s) => s.status === 'fulfilled').length
         if (fulfilledCount() === 0) {
-            await Promise.allSettled(this.clients.map((client) => client.connect()))
+            await this._connectSweep()
             settled = await this._dispatch(method, params)
         }
 
@@ -194,7 +211,7 @@ export class FulcrumCluster {
            returned byte-identical JSON when asked directly). Re-asking ALL
            servers keeps the identical-results quorum model intact; re-
            broadcasting the same raw tx is consensus-idempotent (same txid). */
-        await Promise.allSettled(this.clients.map((client) => client.connect()))
+        await this._connectSweep()
         const retrySettled = await this._dispatch(method, params)
 
         for (const { count, value } of tallyOf(retrySettled).tally.values()) {
