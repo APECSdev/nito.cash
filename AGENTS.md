@@ -795,7 +795,7 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-11-28 late night) — THE BIGINT SEAL THROW FIXED; run 36 in flight
+## CURRENT MISSION (2026-11-28, 22:10 EST) — B3 ACCEPTANCE PASS (run 37); next: the MAINNET acceptance
 
 The user's binding orders stand: **Option C** (the video records the v4h pool on MAINNET
 with real PUSD as `Preview v0`), **NO VIDEO until the UX is airtight**, the BitcoinCashResearch
@@ -843,6 +843,19 @@ ACCEPT_ALL="1000,200" node scripts/role2-browser-accept.mjs b3 > /tmp/b3-acceptN
 chipnet Fulcrum had a transient BOTH-SERVERS outage ~18:40 (run 33 died on it) — probe
 `.chipnet-probe.mjs` first if a phase hangs. Expect: B records ALL received notes + the
 receipts fire + A's outbox CLEARS → the B3 PASS.
+
+**THE B3 ACCEPTANCE PASSED — run 37, 22:05 EST (docs/B3-ACCEPTANCE-PASS-2026-11-28.md
+IS THE CANONICAL RECORD).** Shield 1000 confirmed 352242 → Transfer 200 confirmed
+352243 → **B RECEIVED the txid-matched note (13 notes recorded, balance 2,600)** → the
+receipts fired → **A's outbox CLEARED (aOutboxCleared: true)**. The seven-bug chain:
+`002e350` (wrong pool) → `2fd95e0` (stale single-flight) → `9481e24` (empty fetch →
+retry) → `6e23088` (receipt bursts → one-per-session) → `4773f6c` (the param-only hop
+never rescanned → the $route watcher) → `0392059` (THE BIGINT SEAL THROW — the received
+notes were unstorable, killing the record loop AND the receipts; decimal-string fix) →
+`062c8b4` (THE FULCRUM REQUEST TIMEOUT — one hung server wedged quorum-2 requests
+forever; 30 s race + poisoned-socket drop, 5 new specs). Run 36 also exhausted A's
+chipnet blanks → 6 re-bought via the vending script (one per confirmation). Screenshots
++ log: `NOTES/b3-pass37/` (gitignored).
 
 **THE MAINNET ACCEPTANCE IS FUNDED + READY:** the user sent **25 ParyonUSD base units +
 201,000 sats** to A's mainnet address `bitcoincash:qzzu85xnl99u534d9z40yu7c494hknppx5mwwz2gqh`
