@@ -1297,6 +1297,34 @@ const actions = {
             }
         }
 
+        /* B3-RESTORE — a DEPOSIT (the Shield-first verb) SELF-DELIVERS its
+           own notes to the depositor's own delivery point. The deposit's
+           out-notes otherwise live ONLY in the local seal (the on-chain
+           carrier carries commitments, never preimages), so a wallet
+           restore orphaned them forever: the first mainnet resume run
+           restored A fresh and the transfer died on "needs two input notes"
+           while the deposited PUSD sat unspendable in the H slot (the
+           restore-fragility class that burned the first 5). The SAME
+           mailbox path a transfer recipient uses (fetch → trial-decrypt →
+           cm-dedup → record → receipt clears the outbox) now recovers a
+           depositor's notes after ANY restore. Identically guarded: the
+           action is already on-chain; a mailbox failure never fails the
+           submit. */
+        if ((action === 'deposit' || action === 'shield') && result && Array.isArray(result.outNotes) && result.outNotes.length > 0) {
+            try {
+                const ownDeliveryPoint = await deriveDeliveryPoint(deriveSpendKey(hexToBytes(entropyHex)))
+                const delivery = await dispatch('deliverTransferNote', { result, recipientDeliveryPoint: ownDeliveryPoint, network: rootGetters['profile/getNetwork'] })
+
+                dispatch('displayNotification', delivery && delivery.delivered
+                    ? 'Shield complete — your shielded note is backed up to your private delivery point.'
+                    : 'Shield complete — your shielded note delivery is queued.', { root: true })
+            } catch (err) {
+                console.error('note-mailbox self-delivery failed:', err) // eslint-disable-line no-console
+
+                dispatch('displayNotification', 'Shield complete — your note will be re-delivered to your delivery point on your next scan.', { root: true })
+            }
+        }
+
         dispatch('displayNotification', 'Role-2 action broadcast!', { root: true })
         return result
     },

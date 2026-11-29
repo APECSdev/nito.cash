@@ -449,11 +449,14 @@ if (ACTION === 'b3') {
         }
         const transfer = await runAction('Transfer', TRANSFER_AMOUNT, bDp)
 
-        /* A's outbox: exactly one pending packet for the transfer. */
+        /* A's outbox: the transfer packet must be PENDING. With the B3-restore
+           deposit SELF-delivery, A's own deposit packet legitimately sits here
+           too until its own receipt clears it (both clear in the final sweep
+           — the PASS asserts the outbox FULLY clears). */
         const outboxAfter = JSON.parse(await pageA.evaluate(() => JSON.stringify(window.__nito_store_facade__.state.pool.outbox || [])))
         console.log('A outbox →', outboxAfter.map((e) => ({ actionTxid: e.actionTxid, receiptSeen: e.receiptSeen, eventId: e.eventId })))
-        if (outboxAfter.length !== 1 || outboxAfter[0].actionTxid !== transfer.txid) {
-            throw new Error('A outbox does not hold exactly the transfer packet: ' + JSON.stringify(outboxAfter.map((e) => e.actionTxid)))
+        if (!outboxAfter.some((e) => e.actionTxid === transfer.txid)) {
+            throw new Error('A outbox does not hold the transfer packet: ' + JSON.stringify(outboxAfter.map((e) => e.actionTxid)))
         }
 
         /* ── Phase 3 — B: open the wallet → the passive scan → the note. ── */

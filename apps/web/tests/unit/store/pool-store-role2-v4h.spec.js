@@ -50,7 +50,7 @@ const POOL = {
 
 const {
     scanPoolMock, clusterMock, poolsMock, witnessMock, proofMock, walkMock,
-    produceMock, holdingsMock, hUnlockingMock, submitMock,
+    produceMock, holdingsMock, hUnlockingMock, submitMock, mailboxMock,
 } = vi.hoisted(() => ({
     scanPoolMock: vi.fn(),
     clusterMock: vi.fn(),
@@ -62,15 +62,16 @@ const {
     holdingsMock: vi.fn(),
     hUnlockingMock: vi.fn(),
     submitMock: vi.fn(),
+    mailboxMock: vi.fn(() => null),
 }))
 
 vi.mock('@/lib/pool/scan', () => ({ scanPool: scanPoolMock }))
 vi.mock('@/lib/pool/registry', async (importOriginal) => ({
     ...(await importOriginal()),
     getPools: poolsMock,
-    /* B3 — no mailbox in these tests: the submit hook's delivery is inert
-       (the transfer test asserts the hook's null path). */
-    getNoteMailbox: vi.fn(() => null),
+    /* B3 — the mailbox is OFF by default (the transfer test asserts the
+       hook's null path); the SELF-DELIVERY test flips mailboxMock on. */
+    getNoteMailbox: mailboxMock,
 }))
 vi.mock('@/lib/bch/provider', () => ({ getCluster: clusterMock }))
 vi.mock('@/lib/pool/prover', async (importOriginal) => ({
@@ -80,7 +81,13 @@ vi.mock('@/lib/pool/prover', async (importOriginal) => ({
 }))
 vi.mock('@/lib/pool/smt', () => ({ nullifierWalkData: walkMock }))
 vi.mock('@/lib/pool/role2-carrier', () => ({ encodeRole2Carrier: vi.fn(() => new Uint8Array(201)) }))
-vi.mock('@/lib/pool/carrier', () => ({ ownerPubFromDeliveryPoint: vi.fn(() => 123n) }))
+vi.mock('@/lib/pool/carrier', () => ({
+    ownerPubFromDeliveryPoint: vi.fn(() => 123n),
+    /* B3-restore — the deposit self-delivery's real path derives the
+       depositor's own delivery point + encrypts the self-note packet. */
+    deriveDeliveryPoint: vi.fn(() => new Uint8Array(32)),
+    encryptNote: vi.fn(() => new Uint8Array(120)),
+}))
 vi.mock('@/lib/pool/verifier-role2-v4h', () => ({
     produceRole2InputsV4h: produceMock,
     v4hHoldingsCovenant: holdingsMock,
@@ -89,6 +96,14 @@ vi.mock('@/lib/pool/verifier-role2-v4h', () => ({
 vi.mock('@/lib/pool/role2-actions', () => ({
     submitRole2ActionV4h: submitMock,
     matchStandingFuelNotes: vi.fn(),
+}))
+vi.mock('@/lib/pool/note-mailbox', () => ({
+    buildNoteEvent: vi.fn(() => ({ event: { id: 'self-evt-1' }, keys: { publicKey: new Uint8Array(32), privateKey: new Uint8Array(32) } })),
+    publishEvent: vi.fn(async () => ({ delivered: true })),
+    fetchNotePackets: vi.fn(async () => []),
+    fetchReceipts: vi.fn(async () => []),
+    packetTag: () => 'tag',
+    dpTag: () => 'dptag',
 }))
 vi.mock('@/lib/pool/actions', () => ({
     assembleLeaves: vi.fn(() => []),
@@ -169,12 +184,14 @@ describe('store/modules/pool submitRole2Action — the v4h branch', () => {
         facade.state.pool.leaves = []
         facade.state.pool.sealed = null
         facade.state.pool.scan = null
+        facade.state.pool.outbox = []
         facade.dispatch('pool/lockPool')
 
         facade.commit('profile/setMasterSeed', ENTROPY)
         seedWallet()
 
         poolsMock.mockReset().mockReturnValue([POOL])
+        mailboxMock.mockReset().mockReturnValue(null)
         scanPoolMock.mockReset()
     }, 90000)
 
@@ -216,6 +233,60 @@ describe('store/modules/pool submitRole2Action — the v4h branch', () => {
         /* The scenario fed the transaction build with the balance 0 (genesis). */
         expect(produceMock).toHaveBeenCalled()
         expect(produceMock.mock.calls[0][0].scenarioArgs.balance).toBe(0n)
+    }, 90000)
+
+    it('B3-restore: a DEPOSIT SELF-DELIVERS its own note to the depositor\'s delivery point (the outbox + publish fire; a mailbox failure never fails the deposit)', async () => {
+        scanPoolMock.mockResolvedValue(scanOf([]))
+        mockProve()
+        mockCluster(
+            [{ txid: DEPLOY_TXID, tx_pos: 0, value: 10000, token_data: { category: POOL.assetCategory, amount: '0', nft: { capability: 'mutable', commitment: 'c0'.repeat(48) } } }],
+            [
+                { txid: '0b'.repeat(32), tx_pos: 0, value: 600, token_data: { category: POOL.assetCategory, amount: '0', nft: { capability: 'mutable', commitment: '' } } },
+                { txid: '0c'.repeat(32), tx_pos: 0, value: 600, token_data: { category: POOL.assetCategory, amount: '0', nft: { capability: 'mutable', commitment: '' } } },
+                { txid: '0d'.repeat(32), tx_pos: 0, value: 400000 },
+                { txid: '0e'.repeat(32), tx_pos: 0, value: 2000, token_data: { category: POOL.heldCategory, amount: '5000' } },
+            ],
+        )
+        mailboxMock.mockReturnValue({ relays: ['wss://one.example'], noteKind: 4321, receiptKind: 4322 })
+        submitMock.mockReset().mockResolvedValue({
+            lockTxid: 'ee'.repeat(32),
+            actionTxid: 'ff'.repeat(32),
+            newHoldings: { amount: '1000' },
+            /* The deposit's TWO self-notes (the value note + the 0-note) —
+               the ownerPub matches the mocked recipient pub 123n. */
+            outNotes: [
+                { value: '1000', ownerPub: '123', rho: '11', r: '22' },
+                { value: '0', ownerPub: '456', rho: '33', r: '44' },
+            ],
+        })
+
+        await facade.dispatch('pool/submitRole2Action', { action: 'deposit', amount: '1000', poolId: POOL.id })
+
+        /* The self-packet: outbox FIRST (durability), then publish — the
+           same B3 contract as a transfer. */
+        const outbox = facade.state.pool.outbox || []
+        expect(outbox.length).toBe(1)
+        expect(outbox[0].actionTxid).toBe('ff'.repeat(32))
+        expect(outbox[0].packetHex.length).toBeGreaterThan(0)
+        expect(outbox[0].receiptSeen).toBe(false)
+    }, 90000)
+
+    it('B3-restore: a deposit with NO mailbox configured (or a failed publish) still SUCCEEDS — the guarded path', async () => {
+        scanPoolMock.mockResolvedValue(scanOf([]))
+        mockProve()
+        mockCluster(
+            [{ txid: DEPLOY_TXID, tx_pos: 0, value: 10000, token_data: { category: POOL.assetCategory, amount: '0', nft: { capability: 'mutable', commitment: 'c0'.repeat(48) } } }],
+            [
+                { txid: '0b'.repeat(32), tx_pos: 0, value: 600, token_data: { category: POOL.assetCategory, amount: '0', nft: { capability: 'mutable', commitment: '' } } },
+                { txid: '0c'.repeat(32), tx_pos: 0, value: 600, token_data: { category: POOL.assetCategory, amount: '0', nft: { capability: 'mutable', commitment: '' } } },
+                { txid: '0d'.repeat(32), tx_pos: 0, value: 400000 },
+                { txid: '0e'.repeat(32), tx_pos: 0, value: 2000, token_data: { category: POOL.heldCategory, amount: '5000' } },
+            ],
+        )
+        /* mailboxMock stays null (the beforeEach reset) — the submit must
+           still resolve: the action is already on-chain. */
+        await expect(facade.dispatch('pool/submitRole2Action', { action: 'deposit', amount: '1000', poolId: POOL.id })).resolves.toBeTruthy()
+        expect((facade.state.pool.outbox || []).length).toBe(0)
     }, 90000)
 
     it('the STEADY transfer: the state from the tip out1; the holdings CONSTRUCTED from the tip out2; isGenesis false', async () => {

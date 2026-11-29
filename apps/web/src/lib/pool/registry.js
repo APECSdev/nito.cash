@@ -43,7 +43,7 @@ import { binToHex, lockingBytecodeToCashAddress, sha256 } from '@bitauth/libauth
 import { DEPLOYED_PROGRAM, STEP_LOCKINGS, WALLET_PROGRAM, WALLET_STEP_LOCKINGS } from './verifier-program.js'
 import { GENERALIZED_WALLET_PROGRAM, GENERALIZED_WALLET_STEP_LOCKINGS } from './verifier-program-generalized.js'
 import { BENCH_PROGRAM, BENCH_STEP_LOCKINGS } from './verifier-program-bench.js'
-import { ROLE2_GUARD, ROLE2_GUARD_3OUT, ROLE2_GUARD_V3, ROLE2_GUARD_V4H, ROLE2_PROGRAM, ROLE2_PROGRAM_3OUT, ROLE2_PROGRAM_V3, ROLE2_PROGRAM_V4H, ROLE2_VENDING } from './verifier-program-role2.js'
+import { ROLE2_GUARD, ROLE2_GUARD_3OUT, ROLE2_GUARD_V3, ROLE2_GUARD_V4H, ROLE2_GUARD_V4H_CHIPNET, ROLE2_PROGRAM, ROLE2_PROGRAM_3OUT, ROLE2_PROGRAM_V3, ROLE2_PROGRAM_V4H, ROLE2_PROGRAM_V4H_CHIPNET, ROLE2_VENDING } from './verifier-program-role2.js'
 
 import { getNetwork } from '../bch/networks.js'
 
@@ -156,6 +156,63 @@ const POOLS = {
     ],
 
     chipnet: [
+        {
+            id: 'chipnet-role2-pool4-v4h',
+            name: 'Chipnet PUSD pool — v4h (the C-architecture TESTBED that matches the mainnet product)',
+            network: 'chipnet',
+            variant: 'v4h',
+            stageLabel: 'Chipnet Preview v0',
+            /* THE USER'S BINDING ORDER (b): the testbed MUST match the product
+               architecture — this is the chipnet twin of the mainnet Preview
+               v0 pool, deployed 2026-11-29T03:57Z (anchor fe906dd9… = the
+               pool's own fresh valueless category; mint f6ea2959…; deploy
+               a97b754a…; program 8,078 B sha256 fe21acde… — its OWN hash: check
+               6 pins the HELD category, the chipnet embeds the tPUSD stand-in
+               e56c0a85…; born guarded — the guard batch 9606080f… K=16
+               confirmed; SAME three-contribution MPC VK as mainnet). The
+               fast-block rehearsal path for every mainnet-first flow: instant
+               confirms, A funded (tPUSD + sats + blanks), zero re-fund waits.
+               The chipnet vending machine aa206ae5… loaded 16 blanks
+               (load 5f82d7c0…, 1000 sats, operator A's chipnet address). */
+            vending: {
+                lockingBytecode: 'aa206ae5d2b8ed569cbf1ff91f13d58834b1d0c3faf94ffd815de8c553827a49fe6f87',
+                priceSats: 1000,
+                operatorAddress: 'bchtest:qzzu85xnl99u534d9z40yu7c494hknppx5lu29gl8t',
+                loadTxid: '5f82d7c0cb5410565391aa30678c3125e956e9e14d9fe0f56d8c461303617a19',
+            },
+            shape: 'role2-tagged-v4h',
+            lockingBytecode: 'aa203d18395c1640e34a0163598658354280e8171b564075a41cb7cd71ec80ecba4287',
+            /* The pool's OWN fresh valueless category (state NFT + blanks). */
+            assetCategory: 'fe906dd9ee934ff35709fc81b2a43987d3b81a3acd2fd6a1bda9dfd582523642',
+            categoryOnChain: '42365282d5dfa9bda1d62fcd3a1ab8d38739a4b281fc0957f34f93eed96d90fe',
+            /* The HELD asset: the chipnet tPUSD stand-in. */
+            heldCategory: 'e56c0a8583e36092f20e54c9247f6b8e5a6afd391027aa70ae109c3c42377930',
+            assetCategoryOnChain: '307937423c9c10ae70aa271039fd6a5a8e6b7f24c9540ef29260e383850a6ce5',
+            genesisRootLE: '3e1f1922dfb671d3f912f7ea461e0a88ee848fdde12b6c18ab1ad2c56ae73421',
+            genesisLeafCount: 0,
+            genesisStateCommitment: '3e1f1922dfb671d3f912f7ea461e0a88ee848fdde12b6c18ab1ad2c56ae73421e579b9be0b8f58daacc4f66c959ed3ec903884d1914e11e7e0c3bbf2a5627b430000000000000000000000000000000000000000000000000000000000000000',
+            walletProverCompatible: true,
+            status: 'live',
+            deployTxid: 'a97b754a078818215553c7f5dfb4f9f9a2810bece7a6e5053c049db83547a8fc',
+            categoryAnchorTxid: 'fe906dd9ee934ff35709fc81b2a43987d3b81a3acd2fd6a1bda9dfd582523642',
+            mintTxid: 'f6ea2959ee65f9ac128220910253f93140395448b1e99583c706d216176cea12',
+            fundingAddress: 'bchtest:qzzu85xnl99u534d9z40yu7c494hknppx5lu29gl8t',
+            /* THE EMPTY GENESIS TREE — no bootstrap seeds; the first action
+               MUST be a DEPOSIT (the phantom in-note path). */
+            genesisLeaves: [],
+            bootstrapNotes: [],
+            stepLockings: [],
+            program: ROLE2_PROGRAM_V4H_CHIPNET,
+            guard: ROLE2_GUARD_V4H_CHIPNET,
+            txInputCount: 7,
+            outputs: 3,
+            carrierBytes: 201,
+            fuelSats: 23000,
+            walkSats: 2000,
+            holdingsSats: 1000,
+            blanksPerLock: 2,
+            notes: 'THE CHIPNET v4h TESTBED (the mainnet Preview v0 twin — order (b)): same C architecture, same MPC VK (the three-contribution chain de7875e3…/f6b49cc0…), same walk/H scripts; every hash that feeds on the category is its own (program fe21acde…, guard aa203a76…, vending aa206ae5…). THE REHEARSAL PATH for all mainnet-first flows: instant blocks, A funded, the same UX as mainnet.',
+        },
         {
             id: 'chipnet-role2-pool4-v3',
             name: 'Chipnet PUSD pool — role-2 v3 (pool4: the nullifier SMT + the deposit path)',

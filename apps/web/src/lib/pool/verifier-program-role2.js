@@ -156,6 +156,58 @@ export const ROLE2_PROGRAM_V4H = {
     hookChecks: '1–11 + 4w (the walk pins) + the holdings checks (5/9/9h: the 96-B balance chain + out2) + the check-6 ASSET category; the fold check 7 GONE',
 }
 
+/* THE CHIPNET v4h PROGRAM (the testbed that matches the product — the
+   user's binding order (b); deployed 2026-11-29T03:57Z from the SAME tool
+   chain under the SAME three-contribution MPC VK): every pin differs from
+   mainnet where the category feeds the hash — check 6 pins the HELD asset
+   category IN the program bytes, so the chipnet program embeds e56c0a85…
+   (the tPUSD stand-in) and hashes to its OWN codePin fe21acde…/locking
+   aa203d18…. The walk/H covenant SCRIPTS are byte-identical to mainnet's;
+   only their wrap-hash pins differ (the category rides the wraps too).
+   Client-reproduction gate: pool-verifier-role2-v4h-chipnet.spec.js. */
+export const ROLE2_PROGRAM_V4H_CHIPNET = {
+    id: 'role2-v4h-chipnet',
+    lockingBytecode: 'aa203d18395c1640e34a0163598658354280e8171b564075a41cb7cd71ec80ecba4287',
+    programBytes: 8078,
+    codePin: 'fe21acdee541392780be47ac1c7b5119266a2e2ced9715f9f26cc3b0d377e1db',
+    codePieces: [4151, 3927],
+    txInputCount: 7,
+    outputs: 3,
+    carrierBytes: 201,
+    progLockingHash: '637336741a014b2fec2dfe6ea6d74652dfe8b32049184951c64fd8e0099b9da5',
+    /* the commit96 walks (282/295 B) + the wraps + the pins (sha256 of each wrap). */
+    walkLockings: [
+        'aa204f8aa588bb85756e4774c550d31fc1008b3a3afb320586d359d81d9abec6417c87',
+        'aa20edbbbdf47f7174111d944a71107c8931b9d1046d455069d2c47160527515949e87',
+    ],
+    walkPins: [
+        '8f626c0556b412749933046f79ef5514e00121199f3e0f1702899702a137eeb9',
+        '9f1b1f189a80f02e342f7d86de802b2391ae89a7ae80fa020d143cc7c1cec6e5',
+    ],
+    walkSats: 2000,
+    fuelSats: 23000,
+    holdingsSats: 1000,
+    hLockingHex: 'aa20d3f5c9da0036081bf0f17affee6d6b0a4eeafdd6b60fbc90d185d2e21b3bf7ee87',
+    hScriptBytes: 211,
+    /* THE SAME POST-MPC TRIO as mainnet (the MPC chain is category-agnostic:
+     the wasm NEVER changes, the zkey/VK are the three-contribution chain). */
+    vkSha256: 'f6b49cc06c474fd25fe749d5b1cf42947696fe0bfa6eecec2b4c25a1c08b9148',
+    zkeySha256: 'de7875e33fa1625daad812fbeddc82901aef0e6adedd11dbf58c53bfad3844cc',
+    wasmSha256: 'a9b4b03d17c614ba920c45df5c34949e26ce8cdbdeb3d6b145476a2857289395',
+    fixturesSha256: 'e74555dd84811e84c9c18c9a5f71bba0d2742957803d9f2a6e6878f1fb45c9a6',
+    hookChecks: '1–11 + 4w (the walk pins) + the holdings checks (5/9/9h: the 96-B balance chain + out2) + the check-6 ASSET category; the fold check 7 GONE',
+}
+
+/* The chipnet v4h pool's minting guard (born-guarded at the deploy, batch
+   9606080f…: 16 blanks minted + confirmed — the SAME redeem shape (1,359 B),
+   its OWN locking because the guard pins the pool category). */
+export const ROLE2_GUARD_V4H_CHIPNET = {
+    lockingBytecode: 'aa203a7621ba855f28a3fabf523e9ac819277440d1b504acefd6dbeb947eb1fc149187',
+    redeemBytes: 1359,
+    batchSize: 16,
+}
+
+
 /* The mainnet pool's minting guard (born-guarded at the deploy, batch
    48994625…: 16 blanks minted + confirmed — pool-agnostic shape,
    category-pinned). */
