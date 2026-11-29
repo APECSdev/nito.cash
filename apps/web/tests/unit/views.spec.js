@@ -844,6 +844,42 @@ describe('views/Wallet', () => {
         expect(ok).toBe(true)
     })
 
+    it('SHIELD-first on the v4h (Preview v0) pool ALSO dispatches the DEPOSIT plumbing', async () => {
+        getPoolsMock.mockReturnValue([{
+            id: 'mainnet-role2-pool4-v4h', name: 'ParyonUSD shielded pool — Preview v0', variant: 'v4h',
+            shape: 'role2-tagged-v4h', walletProverCompatible: true, stageLabel: 'Preview v0',
+            txInputCount: 7,
+        }])
+
+        /* Same store-action stub — the view's VERB mapping is what is pinned. */
+        const facade = getStoreFacade()
+        const origDispatch = facade.dispatch.bind(facade)
+        const dispatchSpy = vi.spyOn(facade, 'dispatch').mockImplementation(async (type, payload) => {
+            if (type === 'pool/submitRole2Action') return { lockTxid: 'ee'.repeat(32), actionTxid: 'ff'.repeat(32) }
+            return origDispatch(type, payload)
+        })
+
+        const wrapper = mountView(Wallet)
+        await new Promise((r) => setTimeout(r, 60))
+
+        wrapper.vm.toggleAction('Shield')
+        expect(wrapper.vm.activeAction).toBe('Shield')
+        await wrapper.vm.$nextTick()
+
+        wrapper.vm.actionAmount = '20'
+        await wrapper.vm.submitAction()
+        await wrapper.vm.$nextTick()
+
+        /* The v4h shield IS the holdings DEPOSIT (the phantom in-notes path
+           — the store's deposit branch covers BOTH variants); the user
+           still only ever sees 'Shield'. */
+        const call = dispatchSpy.mock.calls.find(([type]) => type === 'pool/submitRole2Action')
+        expect(call).toBeTruthy()
+        expect(call[1].action).toBe('deposit')
+
+        dispatchSpy.mockRestore()
+    })
+
     it('shows the PREVIEW-V0 gate message for a not-yet-compatible pool', async () => {
         getPoolsMock.mockReturnValue([{
             id: 'mainnet-role2-pool4-v4h',

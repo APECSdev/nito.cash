@@ -490,9 +490,11 @@ export default {
 
             try {
                 const result = await this.$store.dispatch('pool/submitRole2Action', {
-                    /* The v3 pools' FT-in plumbing is the DEPOSIT action (the
-                       empty-genesis onboarding); the user sees 'Shield'. */
-                    action: this.activeAction === 'Shield' && this.isV3Pool
+                    /* The v3 + v4h pools' FT-in plumbing is the DEPOSIT action
+                       (the empty-genesis onboarding / the holdings deposit —
+                       the phantom in-notes path; the store's deposit branch
+                       covers BOTH variants); the user sees 'Shield'. */
+                    action: this.activeAction === 'Shield' && (this.isV3Pool || this.role2Pool?.variant === 'v4h')
                         ? 'deposit'
                         : this.activeAction.toLowerCase(),
                     amount,
