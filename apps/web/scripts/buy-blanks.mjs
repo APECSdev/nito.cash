@@ -15,7 +15,8 @@
  * Usage (from apps/web/, node v24):
  *   node scripts/buy-blanks.mjs --count 2
  *     [--mnemonic "<the 24 words>"] (default: the role-2 demo wallet A)
- *     [--network chipnet] (the only loaded machine today)
+ *     [--network chipnet|mainnet] (the loaded machines: the chipnet v3
+ *                                  pilot machine + the MAINNET v4h machine)
  */
 import { ElectrumClient } from '@electrum-cash/network'
 import { binToHex } from '@bitauth/libauth'
@@ -34,9 +35,11 @@ const COUNT = Number(argOf('--count', '2'))
 const NETWORK = argOf('--network', 'chipnet')
 const MNEMONIC = argOf('--mnemonic', 'direct blame later place ready bronze logic race soda toss clerk violin dirt area very color security physical rubber veteran circle grace treat strike')
 
-/* The chipnet v3 machine (the registry entry — the Hush handover fields). */
-const POOL = getPools(NETWORK).find((p) => p.id === 'chipnet-role2-pool4-v3')
-if (!POOL?.vending) throw new Error('no vending machine registered for ' + NETWORK)
+/* The machine per network (the registry entries — the Hush handover fields
+ * for chipnet v3; the G5 mainnet v4h machine for the Preview v0 pool). */
+const POOL_ID = NETWORK === 'mainnet' ? 'mainnet-role2-pool4-v4h' : 'chipnet-role2-pool4-v3'
+const POOL = getPools(NETWORK).find((p) => p.id === POOL_ID)
+if (!POOL?.vending) throw new Error('no vending machine registered for ' + NETWORK + ' (' + POOL_ID + ')')
 
 const ELECTRUM = NETWORK === 'chipnet'
     ? { host: 'chipnet.bch.ninja', port: 50004 }
