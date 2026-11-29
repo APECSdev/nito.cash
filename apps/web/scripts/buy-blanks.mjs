@@ -35,9 +35,12 @@ const COUNT = Number(argOf('--count', '2'))
 const NETWORK = argOf('--network', 'chipnet')
 const MNEMONIC = argOf('--mnemonic', 'direct blame later place ready bronze logic race soda toss clerk violin dirt area very color security physical rubber veteran circle grace treat strike')
 
-/* The machine per network (the registry entries — the Hush handover fields
- * for chipnet v3; the G5 mainnet v4h machine for the Preview v0 pool). */
-const POOL_ID = NETWORK === 'mainnet' ? 'mainnet-role2-pool4-v4h' : 'chipnet-role2-pool4-v3'
+/* The machine per network (the registry entries): BOTH networks now point
+ * at their v4h pools — the chipnet v4h TESTBED (order (b)) + the mainnet
+ * Preview v0 pool. A blank is CATEGORY-pinned: a v3 blank can never fund a
+ * v4h lock (measured: the script bought a v3 blank from the old machine
+ * while the v4h testbed was the mission). */
+const POOL_ID = NETWORK === 'mainnet' ? 'mainnet-role2-pool4-v4h' : 'chipnet-role2-pool4-v4h'
 const POOL = getPools(NETWORK).find((p) => p.id === POOL_ID)
 if (!POOL?.vending) throw new Error('no vending machine registered for ' + NETWORK + ' (' + POOL_ID + ')')
 

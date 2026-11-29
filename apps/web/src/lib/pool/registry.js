@@ -178,6 +178,7 @@ const POOLS = {
                 lockingBytecode: 'aa206ae5d2b8ed569cbf1ff91f13d58834b1d0c3faf94ffd815de8c553827a49fe6f87',
                 priceSats: 1000,
                 operatorAddress: 'bchtest:qzzu85xnl99u534d9z40yu7c494hknppx5lu29gl8t',
+                operatorLockingHex: '76a91485c3d0d3f94bca46ad28aaf273d8a96b7b4c213588ac',
                 loadTxid: '5f82d7c0cb5410565391aa30678c3125e956e9e14d9fe0f56d8c461303617a19',
             },
             shape: 'role2-tagged-v4h',
