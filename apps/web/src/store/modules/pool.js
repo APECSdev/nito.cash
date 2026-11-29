@@ -946,7 +946,18 @@ const actions = {
                transfer : out0 = RECIPIENT (amount)     out1 = SELF (total - amount)
                unshield : out0 = SELF (total - amount)  out1 = SELF 0 */
             const selfNote = async (value) => {
-                const nk = await rnd()
+                /* DP-KEYED (the received-note scheme — scan.js sets a
+                   received note's nk to the wallet's deterministic pool
+                   spend key): the owner pub IS the delivery-point pub, so a
+                   deposit's own notes ride the SAME NP01 packet schema a
+                   transfer recipient gets ({value, ownerPub, rho, r} —
+                   complete: nk re-derives from the seed) and survive ANY
+                   wallet restore through the mailbox. The random per-note
+                   keys orphaned every pre-fix deposit (measured: three frozen
+                   deposits tonight — the notes lived only in the session
+                   seal, and the self-delivery find mismatched the dp pub
+                   with 'no recipient out-note to deliver'). */
+                const nk = BigInt(deriveSpendKey(hexToBytes(entropyHex)))
                 return { value, ownerPub: pubOf(nk), rho: await rnd(), r: await rnd(), nk }
             }
 
