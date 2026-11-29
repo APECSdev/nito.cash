@@ -645,6 +645,40 @@ describe('views/Wallet', () => {
         expect(wrapper.vm.shorten('0123456789abcdef0123456789abcdef')).toContain('…')
     })
 
+    it('CHECK FOR INCOMING: the manual re-scan button dispatches scanPool + reports the result', async () => {
+        getPoolsMock.mockReturnValue([{ id: 'chipnet-pusd-role2', name: 'Role-2 pool', walletProverCompatible: true, vending: { priceSats: 1000, lockingBytecode: 'aa' } }])
+        const facade = getStoreFacade()
+        facade.commit('profile/setMasterSeed', 'ab'.repeat(32))
+
+        let resolveScan
+        const scanDone = new Promise((r) => { resolveScan = r })
+        const origDispatch = facade.dispatch.bind(facade)
+        const dispatchSpy = vi.spyOn(facade, 'dispatch').mockImplementation(async (type, payload) => {
+            if (type === 'pool/scanPool') {
+                resolveScan(payload)
+                return { received: 1, spent: 0, actions: 7, scan: {} }
+            }
+            return origDispatch(type, payload)
+        })
+
+        const wrapper = mountView(Wallet, { walletId: 'nito-cash' })
+        await new Promise((r) => setTimeout(r, 60))
+
+        expect(wrapper.text()).toContain('Check for incoming PUSD')
+
+        await wrapper.vm.checkIncoming()
+        const payload = await scanDone
+
+        /* The manual check scans the SELECTED pool. */
+        expect(payload).toEqual({ poolId: 'chipnet-pusd-role2' })
+        /* The report line: 1 new note + the CURRENT shielded balance in
+           PUSD display units (2 decimals). */
+        expect(wrapper.vm.scanReport).toContain('1 new note received')
+        expect(wrapper.vm.scanReport).toContain('0.00 PUSD')
+
+        dispatchSpy.mockRestore()
+    })
+
     it('re-runs the passive scan when the walletId route param LANDS on nito-cash (the param-only hop reuses the instance — created() never reruns)', async () => {
         const facade = getStoreFacade()
         facade.commit('profile/setMasterSeed', 'ab'.repeat(32))

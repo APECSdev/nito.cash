@@ -70,6 +70,18 @@
                         This is your SHIELDED payment address — share it with the sender to receive
                         private PUSD. It is NOT your BCH address (use Receive for that).
                     </div>
+                    <!-- The manual incoming check: re-runs the passive scan (the
+                         chain walk + the mailbox fetch) on demand — the
+                         recipient does not need to navigate away + back to
+                         see a transfer land. -->
+                    <div v-if="role2Pool" class="mt-[8px]">
+                        <Button :label="scanBusy ? 'Checking…' : 'Check for incoming PUSD'"
+                            :disabled="scanBusy || actionBusy"
+                            @click.native="checkIncoming" />
+                        <div v-if="scanReport" class="mt-[6px] text-[11px] font-medium text-muted">
+                            {{scanReport}}
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Role-2 tagged pools: the SELECTOR, the selected pool's blank
@@ -330,6 +342,12 @@ export default {
             deliveryPointCopied: false,
             poolBlankInfo: null,
             buyBusy: false,
+            /* The manual incoming-note check (the receive-side UX): the
+               passive scan runs on mount + route-arrival, but a wallet SITTING
+               on the panel never re-scans — the recipient would watch a stale
+               balance after a transfer lands. */
+            scanBusy: false,
+            scanReport: null,
             /* The selected role-2 pool id (the pool selector). Initialized
                in created() to the wallet-prover-compatible pool when one
                exists (the accepted 2-out today), else the newest role-2
@@ -513,6 +531,33 @@ export default {
                 console.error('Pool action failed:', err) // eslint-disable-line no-console
             } finally {
                 this.actionBusy = false
+            }
+        },
+
+        /* The manual incoming-note check (the receive-side UX): re-runs the
+           SAME passive scan the mount runs — the chain walk + the mailbox
+           fetch — so a recipient sitting on the panel sees a landed transfer
+           without navigating away + back. The store surfaces any error; the
+           report line is the success feedback. */
+        async checkIncoming() {
+            if (this.scanBusy || !this.role2Pool) return
+
+            this.scanBusy = true
+            this.scanReport = null
+
+            try {
+                const res = await this.$store.dispatch('pool/scanPool', { poolId: this.role2PoolId || undefined })
+
+                if (res && typeof res === 'object') {
+                    this.scanReport = res.received > 0
+                        ? `${res.received} new note${res.received === 1 ? '' : 's'} received — balance ${formatPusd(this.getShieldedBalance)} PUSD`
+                        : `Up to date — no new notes (${res.actions} pool action${res.actions === 1 ? '' : 's'} scanned)`
+                }
+            } catch (err) {
+                /* The scan error was displayed by the store (displayError). */
+                console.error('Incoming check failed:', err) // eslint-disable-line no-console
+            } finally {
+                this.scanBusy = false
             }
         },
 
