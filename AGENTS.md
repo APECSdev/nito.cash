@@ -795,66 +795,68 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-11-28 night) — B3's THREE bugs found + fixed; run 35 in flight
+## CURRENT MISSION (2026-11-28 late night) — THE BIGINT SEAL THROW FIXED; run 36 in flight
 
 The user's binding orders stand: **Option C** (the video records the v4h pool on MAINNET
 with real PUSD as `Preview v0`), **NO VIDEO until the UX is airtight**, the BitcoinCashResearch
 post's walkthrough IS the video script, `commit + push VERY often`.
 
-**The B3 root-cause hunt is COMPLETE — three real, distinct bugs found + fixed this arc
-(each caught by the previous fix's failure, each verified by a targeted probe):**
+**THE COMPLETE B3 FAILURE CHAIN — every layer found + fixed (each by a targeted probe):**
 
 1. `002e350` — the mount-scan scanned the WRONG POOL (the registry default = the old
-   2-out; the packets live in pool4 v3). Fixed: the pool4 v3 entry leads the chipnet
-   array; the mount-scan passes the selected pool.
-2. `2fd95e0` — the single-flight map REUSED a stale in-flight scan across the re-open
-   (its pre-transfer fetch recorded an OLD note). Fixed: the fetchPackets seam (the
-   mailbox fetch runs AFTER the chain walk) + the harness matches THE TRANSFER'S TXID.
-3. `9481e24` — the in-run fetch came back EMPTY under load (same tag: 8 packets one
-   scan, 0 the next; the standalone probes see all events). Fixed: the retrying fetch
-   (3 × 8s + 4s backoffs, stops at the first non-empty).
-4. `6e23088` — the receipt loop re-bursted EVERY historical packet as brand-new events
-   per scan (fresh keys + createdAt per call) — 9 receipts = 27 sockets → nostr.mom
-   429s (measured live). Fixed: `_receiptsSent` — ONE receipt per packet per session;
-   undelivered ones retry.
-5. **`4773f6c` — THE KILLER: the param-only wallet hop NEVER re-scanned.** The calm-page
-   mini-probe (a fresh restore + mount fetches ALL 11 packets, one shot — the fetch, the
-   tag, the relays are all CORRECT) exposed it: `/wallets/naked-cash` → `/wallets/nito-cash`
-   is the SAME route record — Vue Router REUSES the Wallet instance, created() never
-   reruns, no watcher existed → the whole 25-min re-mount loop dispatched ZERO scans.
-   Fixed: the `$route.params.walletId` watcher (landing on nito-cash re-scans) + the
-   harness hops to /dashboard (a true unmount). View spec + carrier stub included.
+   2-out). Fixed: pool4 v3 leads the chipnet array; the mount-scan passes the selected pool.
+2. `2fd95e0` — the single-flight REUSED a stale in-flight scan across the re-open. Fixed:
+   the fetchPackets seam (the mailbox fetch runs AFTER the chain walk) + the harness matches
+   THE TRANSFER'S TXID (never a same-value old note).
+3. `9481e24` — the in-run fetch came back EMPTY under load (8 packets one scan, 0 the next).
+   Fixed: the retrying fetch (3 × 8s + 4s backoffs, stops at the first non-empty).
+4. `6e23088` — the receipt loop re-bursted EVERY historical packet as brand-new events per
+   scan → nostr.mom 429s (measured live). Fixed: `_receiptsSent` — ONE receipt per packet
+   per session; undelivered ones retry.
+5. `4773f6c` — THE PARAM-ONLY HOP NEVER RESCANNED (the killer): `/wallets/naked-cash` →
+   `/wallets/nito-cash` is the SAME route record — created() never reruns, no watcher → the
+   whole 25-min loop dispatched ZERO scans. Fixed: the `$route.params.walletId` watcher + the
+   harness hops to /dashboard. The calm-page mini-probe (.mini-b3-probe2.mjs on the VM) proved
+   the fetch correct (ALL 12 packets, one scan, run-35's transfer included).
+6. **`0392059` — THE BIGINT SEAL THROW (the LAST bug): the received notes were UNSTORABLE.**
+   decryptPacket's fromBEBytes fields (value, ownerPub, rho, r, cm) + the scan's own nf/nk
+   were raw BigInts; `recordNote → reseal → sealJSON → JSON.stringify` THREW on the FIRST
+   note — ONE note lands in memory, the record loop dies, the scan aborts, and THE RECEIPT
+   BLOCK (AFTER the loop) NEVER RUNS — B published no receipts, A's outbox never cleared.
+   This also explains run 35's `leafIndex undefined` (puppeteer's JSON drops BigInt fields).
+   FIX: every received-note field is stored in the note store's decimal-STRING convention
+   (the registry bootstrapNotes' own shape); every consumer already coerces (selectInNotes/
+   getShieldedBalance/merkle = BigInt(x); poseidonHash maps BigInt(x); prover S() =
+   BigInt(x).toString(10); detectSpent compares decimal strings). No persisted store ever
+   held a BigInt note (the seal threw before any blob updated) — no migration needed.
 
-**THE MAINNET MODE IS ALSO READY** (`25c6f92`): `ACCEPT_NETWORK=mainnet` — no network
-switch, the mainnet Fulcrum for confirm polls, the post-MPC trio staged from the GitHub
-`role2-proving-assets-v3-v1` release (its `pool4_final.zkey` IS the MPC zkey de7875e3…
-per its own SHA256SUMS; staged under the mirror name `pool4mpc_final.zkey`; the wasm
-a9b4b03d… is the unchanged circuit). Verified live: the mainnet machine holds 14 blanks
-(load `5bd64412…` h979287); the v4h pool history 19 txs (tip h979305). **A + B's
-mainnet addresses are EMPTY — the mainnet acceptance needs the user to fund A
-(`bitcoincash:qzzu85xnl99u534d9z40yu7c494hknppx5mwwz2gqh`): ~$2-3 of real ParyonUSD
-(category 2469acc5…) + ~200,000 sats (covers 3 actions' fuel + blanks + fees).**
+**RUN 35's RESULT (the proof the receive works):** `B RECEIVED THE TRANSFER ✓ — value 200
+txid e4b0424b…` — the txid-matched receive PASSED in the harness; the run's only failure
+was A's outbox sweep (the BigInt throw killed B's receipts — now fixed).
 
-**RUN 35 (the first with every fix) IS IN FLIGHT** (`/tmp/b3-accept35.log`): A's Shield
-`e4b0a91e…` confirmed h352104 + Transfer `e4b0424b…` confirmed h352107; B's txid-match
-loop was at cycle 5/≈12 at last poll. If it fails: the remaining suspect is the per-IP
-relay rate-limit under the two-page load — the lever is pacing the receipt publishes
-(a 2-3s gap in the store's receipt loop) — but the calm-page fetch evidence says the
-current fixes should suffice. Recipe: faucet-claim → 45s → `setsid nohup env
+**RUN 36 IS IN FLIGHT** (`/tmp/b3-accept36.log`, setsid-detached): the FIRST run with the
+complete fix set. Recipe: faucet-claim → 45s → `setsid nohup env
 CHROME_BIN=$HOME/apps/chrome-portable/opt/google/chrome/chrome ACCEPT_POOL="v4"
 ACCEPT_ALL="1000,200" node scripts/role2-browser-accept.mjs b3 > /tmp/b3-acceptNN.log
-2>&1 < /dev/null &` (the staging re-fetches the 120 MB zkey ONCE per vite build — allow
-~8 min before the phases start; chipnet Fulcrum had a transient BOTH-SERVERS outage
-2026-11-28 ~18:40 — run 33 died on it; probe `.chipnet-probe.mjs` first if in doubt).
+2>&1 < /dev/null &` — NOTE: `vite build` empties dist-vite → the harness re-stages the
+120 MB zkey from GitHub (~8 min) BEFORE the phases; the run is ~45-60 min total.
+chipnet Fulcrum had a transient BOTH-SERVERS outage ~18:40 (run 33 died on it) — probe
+`.chipnet-probe.mjs` first if a phase hangs. Expect: B records ALL received notes + the
+receipts fire + A's outbox CLEARS → the B3 PASS.
 
-**Mini-probe tooling** (on the VM, `apps/web/.mini-b3-probe.mjs`): a calm-page B receive
-replica — restore B, mount, re-mount cycle, full page console live; it PROVED the fetch
-correct + caught the no-scan bug in one run. Reuse it before touching the store again.
+**THE MAINNET ACCEPTANCE IS FUNDED + READY:** the user sent **25 ParyonUSD base units +
+201,000 sats** to A's mainnet address `bitcoincash:qzzu85xnl99u534d9z40yu7c494hknppx5mwwz2gqh`
+(verified on-chain, 2 plain UTXOs + the PUSD token UTXO, category 2469acc5…). The mainnet
+machine holds 14 live blanks (load 5bd64412… h979287). The harness mainnet mode:
+`ACCEPT_NETWORK=mainnet` (commit `25c6f92`) — no switch, mainnet Fulcrum, the post-MPC trio
+staged from the GitHub `role2-proving-assets-v3-v1` release (its pool4_final.zkey IS the
+MPC zkey de7875e3…, staged as `pool4mpc_final.zkey`; wasm a9b4b03d… unchanged). The
+amounts must fit 25 base units: SHIELD 20 / TRANSFER 5 (or SHIELD 25 — the user's call).
 
-**The chain from here:** run 35 (or 36) = the B3 PASS → the PASS record committed → the
-mainnet funding ask → the mainnet browser acceptance → the walkthrough rehearsal → the
+**The chain from here:** run 36 = the B3 PASS → commit the PASS record → the MAINNET
+acceptance (`ACCEPT_NETWORK=mainnet` + scaled amounts) → the walkthrough rehearsal → the
 video. Tests: **812/812** (85 files). Commits this arc: `25c6f92`, `9481e24`, `6e23088`,
-`4773f6c` (+ the doc commits) — all pushed, CI green.
+`4773f6c`, `0392059` + docs — all pushed, CI green.
 
 ## Vue 3 Migration (phased) — A–C and E DONE; Phase D in progress
 
