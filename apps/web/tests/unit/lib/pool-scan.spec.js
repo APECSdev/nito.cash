@@ -354,17 +354,21 @@ describe('pool note-detection scan', () => {
 
         const note = received[0]
 
-        expect(note.cm).toEqual(deliveredCm)
-        expect(note.value).toEqual(deliveredNote.value)
-        expect(note.rho).toEqual(deliveredNote.rho)
-        expect(note.r).toEqual(deliveredNote.r)
-        expect(note.ownerPub).toEqual(deliveredNote.ownerPub)
+        /* The DECIMAL-STRING note store convention (the seal cannot
+           serialize BigInts; every consumer coerces with BigInt()). */
+        expect(note.cm).toEqual(deliveredCm.toString(10))
+        expect(note.value).toEqual(deliveredNote.value.toString(10))
+        expect(note.rho).toEqual(deliveredNote.rho.toString(10))
+        expect(note.r).toEqual(deliveredNote.r.toString(10))
+        expect(note.ownerPub).toEqual(deliveredNote.ownerPub.toString(10))
         /* cm0 of action B = global leaf 4 (genesis 2 + action A's 2). */
         expect(note.leafIndex).toEqual(4)
         expect(note.txid).toEqual(TXID_B)
 
-        /* The nullifier key model: nf matches nullifier(spendKey, rho). */
-        expect(note.nf).toEqual(deliveredNf)
+        /* The nullifier key model: nf matches nullifier(spendKey, rho) —
+           in the store's decimal-string form (detectSpent compares
+           decimals). */
+        expect(note.nf).toEqual(deliveredNf.toString(10))
     })
 
     it('detects the on-chain spend of the received note', async () => {
@@ -435,10 +439,10 @@ describe('pool note-detection scan', () => {
         })
 
         expect(good.received).toHaveLength(1)
-        expect(good.received[0].cm).toEqual(deliveredCm)
-        expect(good.received[0].value).toEqual(100n)
+        expect(good.received[0].cm).toEqual(deliveredCm.toString(10))
+        expect(good.received[0].value).toEqual('100')
         expect(good.received[0].leafIndex).toEqual(4)
-        expect(good.received[0].nf).toEqual(deliveredNf)
+        expect(good.received[0].nf).toEqual(deliveredNf.toString(10))
 
         /* The WRONG action txid: the packet is not attached -> the scan
            sees no delivery (the recipient's later re-scan of the SAME event
@@ -698,7 +702,7 @@ describe('pool scan edge + guard paths', () => {
         const received = await detectReceived({ actions, spendKey: recipientKey2, genesisLeafCount: 2 })
 
         expect(received.length).toEqual(1)
-        expect(received[0].cm).toEqual(cm2)
+        expect(received[0].cm).toEqual(cm2.toString(10))
         expect(received[0].leafIndex).toEqual(3) /* base 2 + cm1 offset 1 */
     })
 

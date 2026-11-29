@@ -375,14 +375,23 @@ export async function detectReceived({ actions, spendKey, genesisLeafCount = 0 }
             /* Local index (0 = cm0, 1 = cm1) -> global leaf position. */
             const leafIndex = (action.leafIndexBase ?? 0) + (note.leafIndex === 2 ? 2 : note.leafIndex === 1 ? 1 : 0)
 
+            /* Every field is stored as its DECIMAL-STRING form — the note
+             * store's convention (the registry's bootstrapNotes, the seal,
+             * the persisted state): JSON.stringify cannot serialize BigInt
+             * (the raw BigInts from decryptPacket THREW inside reseal's
+             * sealJSON — killing the record loop, the receipts and A's outbox
+             * sweep in the same stroke), and EVERY consumer already coerces
+             * (selectInNotes/getShieldedBalance/merkle do BigInt(x);
+             * poseidonHash maps BigInt(x); the nf comparisons are
+             * decimal-string equality — detectSpent's own form). */
             received.push({
-                value: note.value,
-                ownerPub: note.ownerPub,
-                rho: note.rho,
-                r: note.r,
-                cm: note.cm,
-                nf: await nullifier(spendKey, note.rho),
-                nk: BigInt(spendKey),
+                value: note.value.toString(10),
+                ownerPub: note.ownerPub.toString(10),
+                rho: note.rho.toString(10),
+                r: note.r.toString(10),
+                cm: note.cm.toString(10),
+                nf: (await nullifier(spendKey, note.rho)).toString(10),
+                nk: BigInt(spendKey).toString(10),
                 leafIndex,
                 txid: action.txid,
                 height: action.height,
