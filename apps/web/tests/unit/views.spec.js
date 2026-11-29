@@ -52,6 +52,15 @@ const { proverPoolMock, submitPoolActionMock, getPoolsMock, submitRole2ActionMoc
     submitRole2ActionMock: vi.fn(),
 }))
 
+/* B3 — the Wallet view's created() derives the delivery point with the REAL
+   babyjub call when a seed is present; jsdom cannot load that wasm. The scan
+   watcher spec sets a seed, so stub the derivation (the pool-store specs'
+   pattern). */
+vi.mock('@/lib/pool/carrier', async (importOriginal) => ({
+    ...(await importOriginal()),
+    deriveDeliveryPoint: vi.fn(async () => new Uint8Array(32).fill(0x5d)),
+}))
+
 vi.mock('@/lib/pool/registry.js', async (importOriginal) => ({
     ...(await importOriginal()),
     getProverPool: proverPoolMock,
@@ -633,6 +642,39 @@ describe('views/Wallet', () => {
         await new Promise((r) => setTimeout(r, 60))
 
         expect(wrapper.vm.shorten('0123456789abcdef0123456789abcdef')).toContain('…')
+    })
+
+    it('re-runs the passive scan when the walletId route param LANDS on nito-cash (the param-only hop reuses the instance — created() never reruns)', async () => {
+        const facade = getStoreFacade()
+        facade.commit('profile/setMasterSeed', 'ab'.repeat(32))
+
+        const scanDispatches = []
+        const origDispatch = facade.dispatch.bind(facade)
+        const dispatchSpy = vi.spyOn(facade, 'dispatch').mockImplementation(async (type, payload) => {
+            if (type === 'pool/scanPool') scanDispatches.push(payload)
+            return origDispatch(type, payload)
+        })
+
+        const wrapper = mountView(Wallet)
+        await new Promise((r) => setTimeout(r, 100))
+
+        /* created()'s mount-scan fired. */
+        const mountScans = scanDispatches.length
+        expect(mountScans).toBeGreaterThan(0)
+
+        /* The naked-cash -> nito-cash param hop: the watcher fires a FRESH
+           scan (measured live: the acceptance loop dispatched ZERO scans
+           without it). */
+        wrapper.vm.$options.watch['$route.params.walletId'].handler.call(wrapper.vm, 'nito-cash')
+        await new Promise((r) => setTimeout(r, 40))
+        expect(scanDispatches.length).toBe(mountScans + 1)
+
+        /* A hop to ANOTHER wallet never scans. */
+        wrapper.vm.$options.watch['$route.params.walletId'].handler.call(wrapper.vm, 'naked-cash')
+        await new Promise((r) => setTimeout(r, 40))
+        expect(scanDispatches.length).toBe(mountScans + 1)
+
+        dispatchSpy.mockRestore()
     })
 
     it('toggles the action scaffold', async () => {

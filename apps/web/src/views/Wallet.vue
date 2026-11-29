@@ -599,6 +599,24 @@ export default {
                 })
             }
         },
+        /* B3 — THE WALLET-PARAM watcher: navigating naked-cash → nito-cash
+           (or any other wallet → nito-cash) is the SAME route record
+           (`/wallets/:walletId?`), so Vue Router REUSES this component
+           instance and created() NEVER RERUNS — the passive receive scan
+           would silently never run for the arriving wallet (measured: the
+           acceptance harness's whole re-mount loop dispatched ZERO scans).
+           Landing ON nito-cash re-runs the scan; the single-flight map
+           dedupes a mid-scan arrival. */
+        '$route.params.walletId': {
+            handler(now) {
+                if (this.wallet && this.wallet.id === 'nito-cash' && this.getMasterSeed && now === 'nito-cash') {
+                    this.refreshPoolBlankInfo()
+                    this.$store.dispatch('pool/scanPool', { poolId: this.role2PoolId || undefined }).catch((err) => {
+                        console.error('Passive pool scan failed:', err) // eslint-disable-line no-console
+                    })
+                }
+            },
+        },
     },
     created: async function () {
         /* Default the pool selector to the wallet-prover-compatible pool

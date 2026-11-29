@@ -473,7 +473,10 @@ if (ACTION === 'b3') {
             transferNote = await bNoteOfTransfer()
             if (transferNote) break
             console.log('B: the transfer note not recorded yet — re-mounting (a fresh scan re-fetches the mailbox after its chain walk)…')
-            await gotoHash('/wallets/naked-cash', pageB)
+            /* The hop goes to /dashboard — a DIFFERENT route record: the
+               /wallets/:walletId param-only change REUSES the Wallet
+               component instance (created() never reruns — measured). */
+            await gotoHash('/dashboard', pageB)
             await gotoHash('/wallets/nito-cash', pageB)
         }
         if (!transferNote) throw new Error('B never recorded the note for THIS transfer (' + transfer.txid + ')')
@@ -518,7 +521,9 @@ if (ACTION === 'b3') {
                 break
             } catch {
                 console.log('A: outbox still pending — re-mounting for a fresh sweep…')
-                await gotoHash('/wallets/naked-cash', pageA)
+                /* A DIFFERENT route record — the param-only hop reuses the
+                   Wallet instance (created() never reruns; measured). */
+                await gotoHash('/dashboard', pageA)
                 await gotoHash('/wallets/nito-cash', pageA)
             }
         }
