@@ -160,7 +160,9 @@ describe('views/Wallet (action scaffolds)', () => {
         const wrapper = mountView(Wallet, { walletId: 'naked-cash' })
         await new Promise((r) => setTimeout(r, 80))
 
-        expect(wrapper.vm.pusdNote).toContain('decimals TBD')
+        /* PUSD renders in its 2-decimal display units (1 PUSD = 100 raw
+           base) — pusd.js is the only conversion edge. */
+        expect(wrapper.vm.pusdNote).toContain('2 decimals')
         expect(wrapper.vm.shieldedBalance).toBeTruthy()
     })
 })

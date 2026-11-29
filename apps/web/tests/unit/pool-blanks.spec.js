@@ -97,8 +97,8 @@ describe('lib/pool/registry — the role-2 tagged pool', () => {
     const pools = getPools('chipnet')
     const role2 = pools.find((pool) => pool.id === 'chipnet-pusd-role2')
 
-    it("is a chipnet pool and carries the handoff facts (the registry's first entry is now the CURRENT pool4 v3 — getDefaultPool + getProverPool resolve to it; the 2-out tagged original sits behind it)", () => {
-        expect(pools[0].id).toBe('chipnet-role2-pool4-v3')
+    it("is a chipnet pool and carries the handoff facts (the registry's first entry is now the chipnet v4h TESTBED — the mainnet Preview v0 twin, order (b); the pool4 v3 + the 2-out tagged original sit behind it)", () => {
+        expect(pools[0].id).toBe('chipnet-role2-pool4-v4h')
         expect(role2).toBeTruthy()
         expect(role2.assetCategory).toBe(CATEGORY)
         expect(role2.lockingBytecode).toBe(ROLE2_PROGRAM.lockingBytecode)
@@ -119,11 +119,12 @@ describe('lib/pool/registry — the role-2 tagged pool', () => {
         /* The browser SHIELD -> TRANSFER -> UNSHIELD passed on chipnet
            (1ca58773... -> 50644d00... -> f52008f4...) — the flag flips.
            getProverPool returns the FIRST compatible pool — the registry's
-           head — which is now the pool4 v3 (the current generation); the
-           2-out tagged original remains compatible behind it. */
+           head — which is now the chipnet v4h TESTBED (the order-(b) mainnet
+           twin, added 2026-11-29: instant blocks, the rehearsal path); the
+           pool4 v3 + the 2-out tagged original remain compatible behind it. */
         expect(role2.walletProverCompatible).toBe(true)
         expect(role2.status).toBe('live')
-        expect(getProverPool('chipnet').id).toBe('chipnet-role2-pool4-v3')
+        expect(getProverPool('chipnet').id).toBe('chipnet-role2-pool4-v4h')
         /* M2 (2026-11-28): the mainnet v4h Preview v0 pool is the mainnet
            prover pool — the POST-MPC trio mirrored + the store wiring done. */
         expect(getProverPool('mainnet').id).toBe('mainnet-role2-pool4-v4h')
