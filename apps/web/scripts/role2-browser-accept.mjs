@@ -81,6 +81,15 @@ const POOL_LABEL = process.env.ACCEPT_POOL || ''
  * the selector does not render (role2Pools.length === 1). */
 const NETWORK = (process.env.ACCEPT_NETWORK || 'chipnet').toLowerCase()
 if (!['chipnet', 'mainnet'].includes(NETWORK)) throw new Error('ACCEPT_NETWORK must be chipnet|mainnet')
+/* Mainnet blocks run ~10 min; the chipnet-sized 5-min window abandoned the
+   FIRST mainnet run's shield AFTER it broadcast (the action confirmed at
+   h979442 two minutes past the deadline). Three blocks of headroom. */
+const CONFIRM_TIMEOUT_MS = NETWORK === 'mainnet' ? 1800000 : 300000
+/* ACCEPT_SKIP — resume an interrupted run whose earlier phases are ALREADY
+   CONFIRMED on-chain (never re-broadcast them: a re-shield would double-
+   spend the supply, a re-lock burns the fuel). Comma-separated labels,
+   currently only 'shield'. */
+const SKIP = (process.env.ACCEPT_SKIP || '').split(',').filter(Boolean)
 const ELECTRUM_HOST = NETWORK === 'mainnet' ? 'bch.imaginary.cash' : 'chipnet.bch.ninja'
 const NOTES_FILE = process.env.ACCEPT_NOTES || ''
 if (ALL_ACTIONS.some((a) => a.label === 'Transfer' && !/^[0-9a-fA-F]{64}$/.test(a.recipient || ''))) throw new Error('transfer needs a 64-hex delivery point')
@@ -193,7 +202,7 @@ async function restoreOn(pg, mnemonic) {
 }
 
 /* The wait-confirmed poll (Electrum, page-free) — shared with the b3 mode. */
-async function waitConfirmed(txid, timeoutMs = 300000) {
+async function waitConfirmed(txid, timeoutMs = CONFIRM_TIMEOUT_MS) {
     const client = new ElectrumClient('nito.cash', '1.5', ELECTRUM_HOST, { port: 50004, encrypted: true })
     await client.connect()
     const start = Date.now()
@@ -433,7 +442,11 @@ if (ACTION === 'b3') {
             return state
         }
 
-        await runAction('Shield', SHIELD_AMOUNT)
+        if (SKIP.includes('shield')) {
+            console.log('A: shield SKIPPED (ACCEPT_SKIP=shield) — resuming from the transfer against the confirmed pool state')
+        } else {
+            await runAction('Shield', SHIELD_AMOUNT)
+        }
         const transfer = await runAction('Transfer', TRANSFER_AMOUNT, bDp)
 
         /* A's outbox: exactly one pending packet for the transfer. */
