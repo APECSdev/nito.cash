@@ -624,7 +624,7 @@ const actions = {
            witness tree all come from the scan, so a 3-out submission must
            never scan the (2-out) default pool. */
         console.log('submit: the pre-action scan starting…') // eslint-disable-line no-console
-        const scanned = await dispatch('scanPool', { poolId: pool.id })
+        let scanned = await dispatch('scanPool', { poolId: pool.id })
         console.log('submit: the scan done —', scanned?.scan?.actions?.length ?? '?', 'actions') // eslint-disable-line no-console
 
         if (!scanned || !scanned.scan) {
@@ -694,11 +694,36 @@ const actions = {
 
         /* The state UTXO is the tip action's out1 (the new state NFT); at
            TRUE genesis (no actions yet) it is the DEPLOY's out1 (the seeded
-           state — the very first action spends it). */
-        const tip = scanned.scan.actions[scanned.scan.actions.length - 1]
-        const stateUtxo = tip
-            ? poolUtxos.find((u) => u.txid === tip.txid && u.vout === 1)
-            : poolUtxos.find((u) => u.txid === pool.deployTxid && u.vout === 0) || null
+           state — the very first action spends it). RETRIED: the pool UTXO
+           fetch rides electrum-cash listunspent, whose {}-empty shape flake
+           (measured across the mainnet + chipnet probes) would otherwise fail
+           the FIRST transfer after a just-confirmed shield with "state UTXO
+           not found" — a transient, never a real miss (the tip's out1 is
+           deterministic). */
+        let tip = scanned.scan.actions[scanned.scan.actions.length - 1]
+        let stateUtxo = null
+        /* THE CONFIRM RACE (measured live, twice): a back-to-back action's
+           scan can run while the user's PREVIOUS action is still in the
+           mempool — the scan's tip is then the PRIOR action whose state
+           output the pending tx already spends (electrum listunspent drops
+           mempool-spent UTXOs) and the state lookup misses. The retry RE-SCANS
+           (the tip advances once the pending action confirms); re-fetching
+           UTXOs against the stale tip can never recover. */
+        for (let attempt = 0; attempt < 4 && !stateUtxo?.token?.nft?.commitment; attempt += 1) {
+            const utxosNow = attempt === 0 ? poolUtxos : (await cluster.getUtxosWithTokens(scanned.scan.address)).map(normalize)
+            stateUtxo = tip
+                ? utxosNow.find((u) => u.txid === tip.txid && u.vout === 1)
+                : utxosNow.find((u) => u.txid === pool.deployTxid && u.vout === 0) || null
+            if (!stateUtxo?.token?.nft?.commitment) {
+                await new Promise((r) => setTimeout(r, 4000))
+                const rescanned = await dispatch('scanPool', { poolId: pool.id })
+                if (rescanned?.scan) {
+                    scanned = rescanned
+                    tip = scanned.scan.actions[scanned.scan.actions.length - 1]
+                    console.log('submit: the state miss — rescanned,', scanned.scan.actions.length, 'actions') // eslint-disable-line no-console
+                }
+            }
+        }
 
         /* v4h — the holdings line (in5): the PRIOR action's out2 (the H-locked
            FT carrying the committed balance — the scan already validated
@@ -1312,7 +1337,11 @@ const actions = {
            submit. */
         if ((action === 'deposit' || action === 'shield') && result && Array.isArray(result.outNotes) && result.outNotes.length > 0) {
             try {
-                const ownDeliveryPoint = await deriveDeliveryPoint(deriveSpendKey(hexToBytes(entropyHex)))
+                const ownDeliveryPointBytes = await deriveDeliveryPoint(deriveSpendKey(hexToBytes(entropyHex)))
+                /* deliverTransferNote takes the 64-hex DELIVERY POINT STRING
+                   (parseDeliveryPoint validates the hex — the bytes form
+                   failed the parse; measured on the first chipnet v4h run). */
+                const ownDeliveryPoint = Array.from(ownDeliveryPointBytes, (b) => b.toString(16).padStart(2, '0')).join('')
                 const delivery = await dispatch('deliverTransferNote', { result, recipientDeliveryPoint: ownDeliveryPoint, network: rootGetters['profile/getNetwork'] })
 
                 dispatch('displayNotification', delivery && delivery.delivered

@@ -96,7 +96,7 @@ const evalInput = (prog, unlockings, walkW, walkLocks, i, scenario, { sc, balanc
 };
 
 /* stock sizeFills's growth formula, replicated verbatim from pool-tx.mjs */
-const nextFills = (runs, fills, unlockings, margin) => runs.map((x, i) => {
+export const nextFills = (runs, fills, unlockings, margin) => runs.map((x, i) => {
     const base = unlockings[i].length - fills[i] - (fills[i] >= 256 ? 3 : fills[i] >= 76 ? 2 : 1) + 1;
     let need = Math.ceil(x.opCost / ((1 - margin) * 800)) - 41;
     let f = Math.max(0, need - base);
@@ -184,7 +184,7 @@ export const v7Inputs = (unlockings, walkW, hScript) => [
 ];
 
 /* evaluate one input of the 7-input C shape (standard mode) */
-const evalInputC = (prog, unlockings, walkW, hScript, walkLocks, hLocking, i, scenario, args) => {
+export const evalInputC = (prog, unlockings, walkW, hScript, walkLocks, hLocking, i, scenario, args) => {
     const lock = p2sh32(prog.R);
     const inputs = v7Inputs(unlockings, walkW, hScript);
     const sourceOutputs = v7SourceOutputs(lock, walkLocks, hLocking, scenario, args);
