@@ -103,12 +103,42 @@ export class FulcrumCluster {
     }
 
     /* Per-client dispatch; ElectrumClient resolves with `Error | result`,
-       normalized to a throw. */
-    async _dispatch(method, params) {
+       normalized to a throw.
+
+       REQUEST TIMEOUT: the electrum client has NO deadline of its own — a
+       server that accepts the TCP connection but never replies (observed
+       live on chipnet, 2 servers / quorum 2: ONE unresponsive server wedged
+       every request — the quorum can never reach 2 — and stalled a pool
+       scan for 45+ minutes mid-acceptance) hangs Promise.allSettled
+       FOREVER. Race every request; on timeout, force-drop the poisoned
+       socket (subscriptions retained, so a later reconnect re-subscribes)
+       so the retry sweep's connect() builds a fresh connection. */
+    async _dispatch(method, params, timeoutMs = 30000) {
         return Promise.allSettled(this.clients.map(async (client) => {
-            const result = await client.request(method, ...params)
-            if (result instanceof Error) throw result
-            return result
+            /* The underlying promise outlives the race when it loses — mark
+               its (late) rejection handled so it cannot become an unhandled
+               rejection after the allSettled settles. */
+            const underlying = client.request(method, ...params)
+            underlying.catch(() => {})
+
+            let timer = 0
+            try {
+                const result = await Promise.race([
+                    underlying,
+                    new Promise((_resolve, reject) => {
+                        timer = setTimeout(() => {
+                            client.disconnect(true, true).catch(() => {})
+                            reject(new Error(
+                                `Fulcrum[${this.networkId}]: ${method} timed out after ${timeoutMs} ms (server unresponsive)`,
+                            ))
+                        }, timeoutMs)
+                    }),
+                ])
+                if (result instanceof Error) throw result
+                return result
+            } finally {
+                clearTimeout(timer)
+            }
         }))
     }
 
