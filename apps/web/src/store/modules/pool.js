@@ -356,47 +356,67 @@ const actions = {
             return null
         }
 
-        /* The RECIPIENT'S out-note: the one whose ownerPub is the delivery
-           point's BabyJub public key (every transfer shape puts it at index
-           0 — find it properly anyway). */
+        /* The RECIPIENT'S out-note(s): EVERY out-note whose ownerPub is
+           the delivery point's BabyJub public key. A transfer to a third
+           party has ONE (the recipient's); the SENDER's own self-delivery
+           (the deposit path, or a transfer's change pair) can have SEVERAL
+           (the 3-out 40/30/30 split + the transfer change notes) — deliver
+           EVERY one, or the un-delivered siblings live only in the local
+           seal and orphan on any wallet restore (measured: the 57-PUSD
+           split siblings, 2026-11-29). */
         const recipientOwnerPub = await ownerPubFromDeliveryPoint(parseDeliveryPoint(recipientDeliveryPoint))
 
-        const outNote = (result.outNotes || []).find((n) => BigInt(n.ownerPub) === recipientOwnerPub)
+        const outNoteList = (result.outNotes || []).filter((n) => BigInt(n.ownerPub) === recipientOwnerPub)
 
-        if (!outNote) {
+        if (outNoteList.length === 0) {
             throw new Error('The transfer produced no recipient out-note to deliver.')
         }
 
-        /* The NP01 packet (encrypted to the recipient's delivery point). */
-        const packet = await encryptNote({
-            value: BigInt(outNote.value),
-            ownerPub: recipientOwnerPub,
-            rho: BigInt(outNote.rho),
-            r: BigInt(outNote.r),
-        }, parseDeliveryPoint(recipientDeliveryPoint))
+        /* Build EVERY matching packet FIRST (the outbox owns durability),
+           persist them all in ONE commit, THEN publish. */
+        const pendingEvents = []
+        const outbox = [...(state.outbox || [])]
 
-        /* Build + persist FIRST (the outbox owns durability), then publish. */
-        const { event, keys } = buildNoteEvent({ mailbox, recipientDeliveryPoint, packet, actionTxid: result.actionTxid })
+        for (const outNote of outNoteList) {
+            /* The NP01 packet (encrypted to the recipient's delivery point). */
+            const packet = await encryptNote({
+                value: BigInt(outNote.value),
+                ownerPub: recipientOwnerPub,
+                rho: BigInt(outNote.rho),
+                r: BigInt(outNote.r),
+            }, parseDeliveryPoint(recipientDeliveryPoint))
 
-        commit('SET_OUTBOX', { outbox: [...(state.outbox || []), {
-            packetHex: bytesToHex(packet),
-            actionTxid: result.actionTxid,
-            dpTag: dpTag(parseDeliveryPoint(recipientDeliveryPoint)),
-            eventId: event.id,
-            event: JSON.stringify(event),
-            eventKeys: {
-                publicKey: bytesToHex(keys.publicKey),
-                privateKey: bytesToHex(keys.privateKey),
-            },
-            receiptSeen: false,
-            publishedAt: Date.now(),
-        }] })
+            const { event, keys } = buildNoteEvent({ mailbox, recipientDeliveryPoint, packet, actionTxid: result.actionTxid })
+
+            outbox.push({
+                packetHex: bytesToHex(packet),
+                actionTxid: result.actionTxid,
+                dpTag: dpTag(parseDeliveryPoint(recipientDeliveryPoint)),
+                eventId: event.id,
+                event: JSON.stringify(event),
+                eventKeys: {
+                    publicKey: bytesToHex(keys.publicKey),
+                    privateKey: bytesToHex(keys.privateKey),
+                },
+                receiptSeen: false,
+                publishedAt: Date.now(),
+            })
+
+            pendingEvents.push(event)
+        }
+
+        commit('SET_OUTBOX', { outbox })
 
         /* Publish (the sweep re-publishes on failure — a rejection here
            must not fail the transfer, which is already on-chain). */
-        const { delivered } = await publishEvent({ mailbox, event })
+        const deliveries = []
 
-        return { eventId: event.id, delivered }
+        for (const event of pendingEvents) {
+            const { delivered } = await publishEvent({ mailbox, event })
+            deliveries.push({ eventId: event.id, delivered })
+        }
+
+        return { eventId: deliveries[0].eventId, delivered: deliveries.some((d) => d.delivered) }
     },
 
     /*

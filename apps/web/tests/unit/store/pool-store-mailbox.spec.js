@@ -131,6 +131,47 @@ describe('store/modules/pool deliverTransferNote + republishOutbox (B3)', () => 
         expect(publishEventMock).toHaveBeenCalledTimes(1)
     })
 
+    it('delivers EVERY matching out-note (the 3-out split siblings — no orphan on restore)', async () => {
+        const facade = getStoreFacade()
+
+        /* The deposit self-delivery shape: the 3-out 40/30/30 split mints
+           THREE notes to the depositor's own dp — the single-note delivery
+           orphaned the 30%/30% siblings on any wallet restore (measured:
+           the 57-PUSD mainnet split siblings, 2026-11-29). EVERY matching
+           out-note must get its own packet + outbox entry. */
+        const { recipientSpendKey, recipientHex } = await recipientPoint()
+        const recipientOwnerPub = await ownerPubFromDeliveryPoint(parseDeliveryPoint(recipientHex))
+
+        const result = {
+            actionTxid: 'ab'.repeat(32),
+            outNotes: [
+                { value: 38n, ownerPub: recipientOwnerPub, rho: 11n, r: 12n },
+                { value: 28n, ownerPub: recipientOwnerPub, rho: 21n, r: 22n },
+                { value: 29n, ownerPub: recipientOwnerPub, rho: 31n, r: 32n },
+                { value: 0n, ownerPub: 999n, rho: 1n, r: 2n },
+            ],
+        }
+
+        const delivery = await facade.dispatch('pool/deliverTransferNote', { result, recipientDeliveryPoint: recipientHex, network: 'mainnet' })
+
+        expect(delivery.delivered).toBe(true)
+
+        /* THREE outbox entries (one per matching note), each a REAL NP01
+           packet that decrypts back to ITS OWN note. */
+        expect(facade.state.pool.outbox).toHaveLength(3)
+        expect(buildNoteEventMock).toHaveBeenCalledTimes(3)
+        expect(publishEventMock).toHaveBeenCalledTimes(3)
+
+        const expected = [38n, 28n, 29n]
+
+        for (const [index, entry] of facade.state.pool.outbox.entries()) {
+            const cm = await noteCommitment(expected[index], recipientOwnerPub, BigInt(result.outNotes[index].rho), BigInt(result.outNotes[index].r))
+            const note = await decryptPacket(hexToBytes(entry.packetHex), recipientSpendKey, [cm.toString(10)])
+
+            expect(note.value).toBe(expected[index])
+        }
+    })
+
     it('throws when the transfer produced no recipient out-note (the ownerPub match)', async () => {
         const facade = getStoreFacade()
 
