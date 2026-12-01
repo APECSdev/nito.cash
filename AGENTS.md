@@ -795,62 +795,74 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-11-29 ~03:30 EST) — THE MAINNET v4H ACCEPTANCE **PASS** + THE VIDEO RECORDED
+## CURRENT MISSION (2026-12-01) — THE PUSD DISPLAY/UX PASS + THE LIVE RECOVERY (COMPLETE)
 
-**THE MISSION IS DONE.** The full end-to-end MAINNET Preview v0 lifecycle passed
-(run 7, ~03:07): SHIELD 5 (`0fcd02b6…` h979458) → TRANSFER 2 (`acdd681f…`) →
-**B RECEIVED (txid-matched, bBalance 2)** → the receipts fired → **A's outbox
-cleared (aOutboxCleared: true)** — every leg through the REAL Wallet UI, two
-wallets, real ParyonUSD. Canonical: docs/MAINNET-V4H-ACCEPTANCE-PASS-2026-11-29.md.
+**THE 2-DECIMAL PUSD DISPLAY IS LIVE** (the user's order: PUSD is a 2-decimal
+stablecoin, 1 PUSD = 100 raw base units). NEW `src/lib/pusd.js` is the ONLY
+conversion edge: `formatPusd` (base → "0.95", locale-grouped, exactly 2
+decimals) + `parsePusd` ("12.5" → 1250n; rejects >2 decimals/garbage/zero).
+Every surface renders through it — Wallet.vue (shieldedBalance, the note list,
+both pusdBalance sites, the form: 'Amount (PUSD)', inputmode decimal,
+validation 'up to 2 decimals', pusdNote 'ParyonUSD - 2 decimals'), both
+Dashboard tiles. The store + pool math stay in RAW BigInt base units
+end-to-end. Commit `1c72213`.
 
-**THE VIDEO (the user's mandate: on the PASS, proceed autonomously):**
-`NOTES/video/nito-preview-v0-2026-11-29.mp4` (4:00, h264 1024x900, ASS captions) —
-THE TAKE: the restored panel (Preview v0, the pool card, the delivery point) →
-**SHIELD 95 (the video fund) — the live Groth16 prove captured frame-by-frame →
-BROADCAST `3aa4f70c3429a0edb7bda44da559c9a553c3b79b0370699f992fa0803cfc1645` →
-CONFIRMED h979460** → the post-confirm panel (the notes recovered through the
-delivery point). 240 CDP-screencast frames (the take + the outro), assembled
-with the VM's static ffmpeg + a libass caption track. The capture tooling:
-`.video-capture.mjs` + `.video-outro.mjs` (gitignored scratch, reusable).
+**THE MULTI-NOTE SELF-DELIVERY IS LIVE** (`5f27d2f`): deliverTransferNote was
+`.find` (the FIRST dp-matching out-note) — the 3-out pools mint SEVERAL notes
+to one dp (the deposit 40/30/30 split, a transfer's change pair) and the
+un-delivered siblings orphaned on any wallet restore (the 57-PUSD split
+siblings). Now `.filter` — one packet + outbox entry per matching note, all
+committed first, then published.
 
-**THE FIX CHAIN THAT GOT HERE (all committed + pushed tonight):** the v4h Shield
-verb (`7385332`) → the category-bytes freeze + the corrupt registry LE + the
-registry-integrity spec (`5b43050`) → the confirm window + ACCEPT_SKIP (`0f469c5`)
-→ the chipnet v4h testbed wired + the deposit self-delivery (`97b8bae`) → the
-buy-blanks machine fix (`d75a960`) → THE CONFIRM RACE rescan fix (`1816762`,
-chipnet-proven: the transfer `52eedf41…` landed the next run) → THE BOUNDED
-CONNECT SWEEP (`ad90cff` — the unbounded allSettled(connect) was the chipnet +
-mainnet "hang") → THE DP-KEYED DEPOSIT NOTES (`41d3bdd` — the restore-orphaning
-class died; the notes ride the mailbox). The PASS record: `f456aa6`.
+**THE "Check for incoming PUSD" BUTTON IS LIVE** (`e07c8b9`): the passive scan
+only ran on mount/route-arrival; a recipient sitting on the panel never
+re-scanned. The button re-dispatches the same single-flight pool/scanPool with
+a busy state + a one-line report.
 
-**THE HONEST LEDGER (final):** frozen/burned tonight = 20 PUSD (the
-lock-before-validate lesson) + 5 + 10 (pre-fix restores) + **57 + 3 PUSD — the
-40/30/30 split's SIBLING notes (28+29 of the take's 95 + 1+2 of run 7's 5):
-the 3-out pools split every deposit; the self-delivery currently publishes only
-the FIRST dp-matching note's packet, so post-restore only the split HEADS
-(2 + 38 = the panel's 40) recover. THE FIX (the next commit): deliver EVERY
-out-note's packet (one outbox entry per note — the receipt machinery already
-handles multiple). The 60 PUSD is COMMITTED in the pool's H balance (217
-on-chain, out2 of the take) — recoverable by the fix + a re-scan, NOT lost.**
-Plus ~5× 51.6k sats + 10 blanks in standing locks (the fuel tags bind
-dead-session nullifiers — by design unrecoverable).
+**THE FRESH-RESTORE SPENT-NOTE FIX IS LIVE** (`6bfc3d3` — the replay trap):
+detectSpent ran on state.notes ONLY — EMPTY on a fresh restore's first scan
+(the mailbox notes record only AFTER the lib scan) — so every received note
+entered the store unspent, including notes a later on-chain action had spent.
+Measured live: A's run-7 "2" note (spent by the run-7 transfer acdd681f, its
+nf1) surfaced UNSPENT post-restore and the unshield died at the walk: "pool
+smt: walk B does not fold to midRoot — the key is already spent (replay)".
+The merged check (notes + received) fixes it on the FIRST scan —
+state-dump-verified live on production (the "2" now records spent:true).
 
-**THE CHIPNET v4H TESTBED (order (b)):** fully live — SHIELD ✓ · TRANSFER
-`52eedf41…` ✓ · UNSHIELD `f658433b…` ✓ through the real UI on instant blocks;
-born-guarded, the machine `aa206ae5…` (~3 blanks left).
+**THE MAINNET MACHINE RESTOCKED** (we operate the mainnet v4h pool —
+state `~/cov/role2-pool4-state.mainnet-v4h.json`, operator key
+`~/.secrets/mainnet-demo-cycle.json` on the VM): the guarded batch
+`6471fb0f…` (16 blanks THROUGH the guard, h979528) + the load `57243890f…`
+(16 into `aa2073ad…`). A bought 4 total (2 for the deposit+unshield chain,
+`67f6bd98…`/`a52e14fe…`/`efdf670c…`/`0e58d911…`); ~12 remain.
 
-**OPEN ITEMS (the next session):** (1) THE MULTI-NOTE SELF-DELIVERY (the 60
-PUSD above — the priority); (2) the scan's 6↔7 action-count oscillation
-(nondeterministic chain validation — seen during run 6's diagnosis); (3) the
-machine inventories (mainnet EMPTY, chipnet ~3 — the Hush reload request);
-(4) B's mainnet wallet holds 2 shielded PUSD (the b3 session B); (5) the
-video's block-wait segments can be time-compressed for a tighter cut if wanted.
+**THE LIVE RECOVERY (the user's swap request) — COMPLETE, ALL CONFIRMED:**
+A's spendable post-fix = ONE note (38) — the pool needs TWO in-notes, so:
+(1) DEPOSIT 0.05 `255ff64f…` h979822 (phantom in-notes; creates [2,1,2],
+all three delivered — the multi-note fix's first live proof);
+(2) UNSHIELD 0.40 `e38356d6…` h979824 (in-notes [38,2] — THE WALK ACCEPTED
+with the spent-note fix; out3 = the 40-FT payout; the pool H balance
+217 → 222 → 182 exactly);
+(3) the plain send `b14e443a…` h979830: **0.40 PUSD + 60,000 sats gas → the
+user's address** (out0 locking byte-verified; 23,598 sats change to A).
+THE HONEST LEDGER: recovered 0.40 of the ~1.45 arc total; ~0.95 permanently
+lost (dead-session note secrets — the pre-fix deposits + the un-published
+split siblings); B's 0.02 left in the pool (recovery costs more in sats than
+it is worth); A keeps 0.03 shielded dust (notes [1,2] of the deposit).
 
-**The user's standing orders honored:** the 100-unit video fund — 95 shielded
-IN THE TAKE (the video itself), 5 residual transparent; NOTHING else touched
-it. The recording is a separate clean session (run 7 was NOT recorded, per the
-order). The user rested; the mandate was "IF THE RUN PASSES, PROCEED TO THE
-VIDEO ON YOUR OWN" — done.
+**THE FRESH-WALLET RECEIVE WALKTHROUGH: STAGED, AWAITING THE USER.** They now
+HOLD the PUSD + gas at their own address — the natural next step is THEIR OWN
+shield (Buy 2 blanks from the panel → Shield) + a cross-wallet transfer.
+The send tooling for any future plain sends: `.send-pusd.mjs` (gitignored
+scratch — the byte-order lesson: electrum txid hex is DISPLAY order,
+`hexToBin(u.tx_hash)` needs NO `.reverse()` for libauth outpoints; the token
+input's sourceOutput MUST carry the token prefix or the input NULLFAILs).
+
+**Commit chain this session:** `1c72213` (decimals) → `5f27d2f` (multi-note)
+→ `0b93b21` (the stale registry/display pins — master had been red since the
+v4h wiring) → `939408f` (the unhandled-rejection CI killer — attach the
+rejection handler BEFORE `runAllTimersAsync`) → `e07c8b9` (the check-incoming
+button) → `6bfc3d3` (the spent-note fix). All CI-green + deployed.
 
 ## Vue 3 Migration (phased) — A–C and E DONE; Phase D in progress
 
