@@ -395,6 +395,14 @@ describe('pool note-detection scan', () => {
         expect(result.received.length).toEqual(1)
         expect(result.received[0].leafIndex).toEqual(4)
         expect(result.actions.length).toEqual(3)
+
+        /* THE FRESH-RESTORE SPENT CHECK: state.notes is EMPTY on a first
+           scan (the mailbox notes are only recorded AFTER the lib scan), so
+           detectSpent-on-the-old-notes marked NOTHING and a note a later
+           action already spent entered the store unspent (measured live: A's
+           run-7 "2" note vs the unshield walk's replay rejection). The
+           merged check covers the JUST-RECEIVED notes too. */
+        expect(result.spent).toEqual([deliveredNf.toString(10)])
     })
 
     it('B3 — the note-mailbox seam: an off-chain packet delivers the IDENTICAL note', async () => {

@@ -491,7 +491,15 @@ export async function scanPool({ cluster, pool, networkId, spendKey, notes = [],
         genesisLeafCount: pool.genesisLeafCount,
     })
 
-    const spent = await detectSpent({ actions: scan.actions, notes })
+    /* Spent-detection covers the notes ALREADY IN the store AND the ones
+       this scan just received: a FRESH RESTORE starts with an empty
+       state.notes, so detectSpent-on-the-old-notes alone marks NOTHING and
+       every mailbox note enters the store unspent — including notes a later
+       action already spent on-chain (measured live: A's run-7 "2" note,
+       spent by the run-7 transfer, surfaced unspent after the restore and
+       the unshield's walk rejected it as replay). The received notes carry
+       nk + rho + nf, so the merged list is a complete spent-check input. */
+    const spent = await detectSpent({ actions: scan.actions, notes: [...notes, ...received] })
 
     return { ...scan, received, spent }
 }
