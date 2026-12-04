@@ -265,8 +265,18 @@ body {
     justify-content: center;
 }
 
+/* The mount node sits BETWEEN body (the centering flex row) and the `.app`
+   shell. body's flex makes #app a flex ITEM, whose auto width is CONTENT-BASED
+   (shrink-to-fit): `.app`'s width:100% then resolved against that content-
+   sized box (circular → max-content), so the shell rendered at the current
+   view's INTRINSIC width instead of the viewport / the --max-width cap —
+   History (~316px) read as squeezed next to Dashboard (~414px). width:100%
+   breaks the circle: #app takes the definite body width, .app follows, and
+   its max-w clamp restores the desktop frame. (height:100% is the older fix
+   for the vertical twin of this bug.) */
 #app {
     height: 100%;
+    width: 100%;
 }
 
 @media only screen and (max-height: 680px) {
