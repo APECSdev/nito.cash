@@ -157,7 +157,6 @@
                 </p>
                 <div class="flex flex-wrap items-center gap-4">
                     <a href="https://nito.cash" class="hover:text-paper">nito.cash</a>
-                    <a href="https://blaze.nito.cash" class="hover:text-paper">Shielded-pool evidence</a>
                     <a href="https://github.com/APECSdev/nito.cash" class="hover:text-paper">GitHub</a>
                     <span>MIT</span>
                 </div>
@@ -170,7 +169,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 
 import { CHAPTERS } from './lib/tour'
-import { clickText, closeBlaze, dismissNotification, go, reset, scrollToRound, scrollTop, seed, sleep, waitForApp } from './lib/demo'
+import { clickText, dismissNotification, go, reset, scrollToRound, scrollTop, seed, sleep, waitForApp } from './lib/demo'
 
 const frame = ref(null)
 const ready = ref(false)
@@ -276,10 +275,6 @@ async function enter(i, auto = false) {
         }
 
         go(win, item.route)
-
-        /* Splash / Setup / Dashboard each mount their own BlazeBanner with
-           `open: true`; close it once the dashboard is on screen. */
-        if (item.route === '/dashboard') closeBlaze(win).catch(() => {})
 
         if (item.action) {
             item.action({

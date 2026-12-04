@@ -62,7 +62,6 @@ const router = { push: vi.fn(), replace: vi.fn(), back: vi.fn() }
 
 const stubs = {
     Animation: true,
-    BlazeBanner: true,
     /* The real Button renders its `label` PROP (not slot content). */
     Button: { props: ['label'], template: '<button @click="$emit(\'click\')">{{ label }}<slot /></button>' },
     Footer: { template: '<footer><slot /></footer>' },

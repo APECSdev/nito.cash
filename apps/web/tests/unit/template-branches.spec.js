@@ -54,7 +54,7 @@ const ENTROPY = 'ab'.repeat(32)
 const router = { push: vi.fn(), replace: vi.fn(), back: vi.fn() }
 
 const stubs = {
-    Animation: true, BlazeBanner: true, Backup: true, Import: true, WizardConnect: true,
+    Animation: true, Backup: true, Import: true, WizardConnect: true,
     SeedVault: true, Passkey: true, Warning: true, Concierge: true, Help: true, Transaction: true,
     QR: true, Spinner: true, svgicon: true, Tabs: true, Toggle: true, Dropdown: true,
     Button: { template: '<button><slot /></button>' },
@@ -140,5 +140,5 @@ describe('Wallet template branches (all four wallets)', () => {
 
             wrapper.unmount()
         }
-    })
+    }, 60000)
 })

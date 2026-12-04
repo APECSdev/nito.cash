@@ -7,9 +7,8 @@
 #      artifact for the deploy job.
 #   2. deploy     — runs ONLY after build-test succeeds (on master). Uploads the
 #      pre-built, pre-tested `dist/` to Cloudflare Pages (`nitocash`) via Wrangler
-#      Direct Upload, plus the static BLAZE submission page (`nitocash-blaze`,
-#      served at blaze.nito.cash) and the demo portal (`nitocash-demo`, served
-#      at demo.nito.cash). Cloudflare does NOT build from git — it only ever
+#      Direct Upload, plus the demo portal (`nitocash-demo`, served at
+#      demo.nito.cash). Cloudflare does NOT build from git — it only ever
 #      receives a tested artifact.
 #
 # Mirrors the "Build & Verify" steps in AGENTS.md.
@@ -72,16 +71,6 @@ jobs:
           # Only needed by the immediately-following deploy job in this run.
           retention-days: 1
 
-      - name: Upload blaze artifact (blaze-dist)
-        uses: actions/upload-artifact@v4
-        with:
-          name: blaze-dist
-          # Static files, no build step (see apps/blaze/README.md).
-          path: |
-            apps/blaze/*.html
-            apps/blaze/*.pdf
-          retention-days: 1
-
       - name: Upload demo artifact (demo-dist)
         uses: actions/upload-artifact@v4
         with:
@@ -113,19 +102,6 @@ jobs:
       # The docs site (nito-cash-docs / docs.nito.cash) was DEPRECATED 2026-11-13:
       # the Pages project was deleted on the CF side and apps/docs was removed
       # from the repo (content survives in git history). No docs steps below.
-      - name: Download blaze artifact (blaze-dist)
-        uses: actions/download-artifact@v4
-        with:
-          name: blaze-dist
-          path: blaze-dist
-
-      - name: Deploy BLAZE page to Cloudflare Pages (nitocash-blaze)
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: 38907316ed118886fa8035039f92056d
-          command: pages deploy blaze-dist --project-name=nitocash-blaze
-
       - name: Download demo artifact (demo-dist)
         uses: actions/download-artifact@v4
         with:

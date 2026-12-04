@@ -49,7 +49,7 @@ present after `build` (or after copying `apps/web/dist-vite` into
 `pnpm build` (root) builds the wallet first; CI then builds the demo and
 uploads `apps/demo/dist` as `demo-dist`. The deploy job pushes it to the
 Cloudflare Pages project **`nitocash-demo`** (Direct Upload, same as
-`nitocash` / `nitocash-blaze`).
+`nitocash`).
 
 Project `nitocash-demo` was created 2026-11-25 (account
 `38907316ed118886fa8035039f92056d`); the first deployment is live at

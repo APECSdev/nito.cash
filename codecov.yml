@@ -34,7 +34,6 @@ ignore:
   - 'apps/web/src/plugins/**'
   - 'apps/web/src/main.js'
   - 'apps/web/tests/**'
-  - 'apps/blaze/**'
   - 'workers/**'
 
 comment:

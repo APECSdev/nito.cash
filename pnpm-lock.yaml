@@ -8,8 +8,6 @@ importers:
 
   .: {}
 
-  apps/blaze: {}
-
   apps/demo:
     dependencies:
       vue:

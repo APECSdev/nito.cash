@@ -53,7 +53,7 @@ const ACCOUNTS = { BCH: { 0: { s: 'a', u: {} } }, ETH: { 0: { s: 'a' } }, SLP: {
 const router = { push: vi.fn(), replace: vi.fn(), back: vi.fn() }
 
 const stubs = {
-    Animation: true, BlazeBanner: true, Backup: true, Import: true, WizardConnect: true,
+    Animation: true, Backup: true, Import: true, WizardConnect: true,
     SeedVault: true, Passkey: true, Warning: true, Concierge: true, Help: true, Transaction: true,
     QR: true, Spinner: true, svgicon: true,
     Button: { template: '<button @click="$emit(\'click\')"><slot /></button>' },

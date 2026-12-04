@@ -11,7 +11,7 @@ privacy-focused wallet, built as a client-side **Single Page Application (SPA)**
 backend server — the app runs entirely in the browser and talks to the BCH network directly.
 
 - **Repository:** `git@github.com:APECSdev/nito.cash.git`
-- **Owner / context:** Submission for the BCH Blaze 2026 hackathon (`https://dorahacks.io/hackathon/bchblaze2026`).
+- **Owner / context:** Sansbank / APECSdev.
 - **Runtime:** Node `v24.18.1` (development/build only; the shipped app is static).
 
 ## Tech Stack (current state)
@@ -110,8 +110,6 @@ apps/
     tests/unit/         Vitest unit tests (41 suites / 373 tests)
     vitest.config.js    Vitest config (jsdom, `@` alias, v8 coverage -> coverage/lcov.info)
     package.json  vite.config.js  vitest.config.js  eslint.config.js
-  blaze/                @nito.cash/blaze — the BCH BLAZE 2026 submission page (static
-                        index.html + mock deck.html), deployed to Cloudflare Pages as `blaze.nito.cash`.
 workers/
   prover/               @nito.cash/prover — Halo 2 / Orchard ZK prover, a Cloudflare Worker
                         (Rust→WASM). Vendored from the Sansbank `wasm-prover` project (history
@@ -169,14 +167,6 @@ The **prover Worker** (`workers/prover`) is deployed separately/manually via the
 The **docs site** (`apps/docs`, VitePress, `docs.nito.cash`) was **DEPRECATED 2026-11-13** — the
 `nito-cash-docs` Pages project was deleted on the CF side and `apps/docs` was removed from the
 repo (content survives in git history); the docs build/deploy CI steps are gone.
-
-The **BLAZE submission page** (`apps/blaze`, static `index.html` + mock `deck.html`) is deployed
-the same Direct-Upload way to Pages project **`nitocash-blaze`** (custom domain `blaze.nito.cash` —
-the domain binding is a one-time Cloudflare-dashboard step; the Pages domain API rejects `.cash`
-with "invalid TLD" and the apecsdev zone token lacks DNS:Edit, so it cannot be done via API).
-First deployed manually from the `apecsdev` VM on 2026-11-13 (project created via wrangler with
-`CLOUDFLARE_ACCOUNT_ID` set — the VM's zone-scoped token otherwise trips wrangler's /memberships
-preflight). It is wired into the CI `deploy` job alongside the web wallet and docs.
 
 ### Routes (apps/web/src/router/index.js)
 
@@ -263,8 +253,7 @@ is planned as the next workstream. Until then, layouts target a single-column mo
 
 ## Product Roadmap (post-hackathon)
 
-Items on the **immediate roadmap** (informed by a feature-parity review of the Selene wallet and
-the BCH Blaze 2026 submission):
+Items on the **immediate roadmap** (informed by a feature-parity review of the Selene wallet):
 
 - **Stablecoin mode** — hold incoming BCH as a USD stablecoin (PUSD, and later MUSD) and pay out
   as plain BCH. Builds directly on the shielded-pool work below.
@@ -276,7 +265,7 @@ the BCH Blaze 2026 submission):
   coherence (same chain / same CashTokens standard as PUSD); fUSD (Zano) is the "exploring"
   cross-chain alternative. **Decision pending.**
 
-### Nito Cash — Private Payments (BCH Blaze 2026 submission)
+### Nito Cash — Private Payments (the flagship feature)
 
 The flagship new feature: the **first shielded pool for ParyonUSD (PUSD) on BCH Chipnet** —
 sender, receiver, and amount are all masked. Design decisions locked:
@@ -1065,17 +1054,18 @@ rsync the tree → `npx vitest run --coverage` (841) → `npx vite build` →
 `scripts/visual-baseline.mjs capture|compare` (CHROME_BIN= the portable
 Chrome). The scratch probe is `apps/web/.m3-probe.mjs` (gitignored).
 
-## BLAZE 2026 Submission — State (as of 2026-11-14)
+## 2026-11-14 UI/Infra Session Record (post-hackathon history)
 
-**Submitted to DoraHacks on 2026-11-14.** Judging 11-23→27, winners 11-28.
-Live artifacts verified at submission: nito.cash · blaze.nito.cash (+/deck,
-/deck.pdf) · nitocash-blaze.pages.dev. Full session history in
-`NOTES/blaze2026.md` (gitignored) — read it before touching WC code.
+**The 2026 hackathon submission was fully RETIRED from the repo + infra on
+2026-12-01** (the user's order — the event is over): the submission package,
+its CI deploy steps, the banner component and its Pages project +
+custom domain are all GONE (the exact names survive in git history). The
+record below is kept for the NON-submission engineering history
+(WizardConnect, Lottie, Fulcrum, the screen review).
 
 **Shipped in the 2026-11-14 sessions (all pushed, CI green, prod verified):**
 - UI facelift batch: contrast overhaul (WCAG-audited, tokens `--fg-muted`/
-  `--warning-text`, dark `--primary` darkened), BlazeBanner → floating
-  bottom-right overlay (`.blaze-layer`, z-900, under modal), Splash →
+  `--warning-text`, dark `--primary` darkened), Splash →
   animated Lottie rocketman (faithful SVG conversion via
   `apps/web/scripts/convert-rocketman.mjs` — 0.64% pixel diff vs the
   original SVG; Setup hero uses the same animation), `.app` scrollable

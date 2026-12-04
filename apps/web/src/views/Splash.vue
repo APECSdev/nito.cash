@@ -2,8 +2,6 @@
     <!-- Fixed branded navy canvas: the light text stack below stays >=10:1
        against it in BOTH themes (bg-primary flips too light in dark mode). -->
     <main class="relative flex flex-col items-center min-h-full bg-[#111418] text-primary-fg px-0 pb-[36px] overflow-x-hidden">
-        <BlazeBanner />
-
         <!-- Decorative background: soft radial glows (pure CSS, GPU-cheap). -->
         <div class="absolute w-[340px] h-[340px] -left-[120px] top-[10%] rounded-full blur-[60px] opacity-20 bg-[radial-gradient(circle,#83d2ff_0%,transparent_70%)] animate-drift pointer-events-none" aria-hidden="true"></div>
         <div class="absolute w-[300px] h-[300px] -right-[110px] bottom-[6%] rounded-full blur-[60px] opacity-20 bg-[radial-gradient(circle,#dfe2ff_0%,transparent_70%)] animate-drift-reverse pointer-events-none" aria-hidden="true"></div>
@@ -53,7 +51,6 @@
 
 <script>
 /* Import components. */
-import BlazeBanner from '@/components/BlazeBanner.vue'
 import { Animation } from '@/components'
 
 /* Import icons. */
@@ -61,7 +58,6 @@ import '@/compiled-icons/carnival'
 
 export default {
     components: {
-        BlazeBanner,
         Animation,
     },
     data: () => {

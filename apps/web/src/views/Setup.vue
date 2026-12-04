@@ -1,7 +1,5 @@
 <template>
     <main class="flex-1 flex flex-col items-center justify-between h-full short:pt-[40px] px-0 overflow-y-auto">
-        <BlazeBanner />
-
         <div class="w-full max-w-[560px] md:max-w-[720px] flex-1 flex flex-col items-center justify-center px-[12px] py-[28px] md:px-[24px]">
             <!-- Hero mark (animated Rocketman Lottie — same artwork as Splash) -->
             <div class="relative h-[180px] w-[180px] [&_svg]:h-auto">
@@ -55,7 +53,7 @@
 import { mapActions, mapGetters, mapState } from 'vuex'
 
 /* Import components. */
-import { BlazeBanner, Button } from '@/components'
+import { Button } from '@/components'
 
 /* Import icons. */
 import '@/compiled-icons/alarm'
@@ -63,7 +61,6 @@ import Animation from '@/components/Animation.vue'
 
 export default {
     components: {
-        BlazeBanner,
         Button,
         Animation,
     },

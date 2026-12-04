@@ -26,8 +26,6 @@
             @close-wizard-connect="showWizardConnect = false"
         />
 
-        <BlazeBanner />
-
         <div class="w-full max-w-[680px] w-full mx-auto px-[16px] md:px-[24px] flex-1 flex flex-col">
             <header class="flex items-center justify-between pt-[14px] pb-[6px]">
                 <span class="text-[11px] font-medium tracking-[0.5px] uppercase text-fg-muted">Dashboard</span>
@@ -125,7 +123,7 @@ import { getTokenCategory } from '@/lib/bch/networks'
 import { formatPusd } from '@/lib/pusd'
 
 /* Import components. */
-import { BlazeBanner, Backup, Button, Footer, Import, SeedVault, WizardConnect } from '@/components'
+import { Backup, Button, Footer, Import, SeedVault, WizardConnect } from '@/components'
 
 /* Import icons. */
 import '@/compiled-icons/cog'
@@ -133,7 +131,6 @@ import '@/compiled-icons/fire'
 
 export default {
     components: {
-        BlazeBanner,
         Backup,
         Button,
         Footer,

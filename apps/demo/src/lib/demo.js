@@ -117,24 +117,6 @@ export function waitForApp(win) {
     return waitFor(() => win.__nito_store_facade__)
 }
 
-/** Close the app's floating BLAZE banner (it opens expanded by default and
- *  covers the phone's lower half; the small pill stays visible). The banner
- *  mounts after the store, so retry briefly instead of clicking once. */
-export async function closeBlaze(win, duration = 2500) {
-    const end = Date.now() + duration
-
-    /* Keep watching across the route change: Splash, Setup and Dashboard each
-       mount their OWN banner (open by default), so one click is not enough. */
-    while (Date.now() < end) {
-        const toggle = [...win.document.querySelectorAll('button')]
-            .find((b) => /BLAZE 2026/.test(b.textContent || ''))
-
-        if (toggle && (toggle.textContent || '').includes('▾')) toggle.click()
-
-        await sleep(150)
-    }
-}
-
 /** Seed the fixed test wallet + install the mock chain. */
 export async function seed(win) {
     installMock(win)

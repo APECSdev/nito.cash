@@ -2,7 +2,7 @@
  *
  * The walkthrough script. Each chapter drives the framed wallet by route and
  * (optionally) by clicking one of its own controls. Copy is transcribed from
- * the app itself and the BCH BLAZE 2026 submission page — nothing here claims
+ * the app itself — nothing here claims
  * a capability the repo does not ship.
  *
  * `hold` is the autoplay dwell in milliseconds. `hint` is shown in Try mode.

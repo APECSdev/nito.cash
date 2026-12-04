@@ -141,9 +141,8 @@ const browser = await puppeteer.launch({
 })
 
 const page = await browser.newPage()
-/* The BlazeBanner polls the EMBER2026 donation address on every screen it
-   appears on (splash/setup/dashboard). Seed an empty-token cluster for the
-   NON-seeded routes so the badge renders "0" instead of touching the network
+/* Seed an empty-token cluster for the NON-seeded routes so any component
+   that scans for token UTXOs renders empty instead of touching the network
    (the seeded routes overwrite this with the full wallet mock below). */
 await page.evaluateOnNewDocument(() => {
     window.__NITO_MOCK_CLUSTER__ = {
