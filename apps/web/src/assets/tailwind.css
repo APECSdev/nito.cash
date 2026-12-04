@@ -1,27 +1,38 @@
 /* apps/web/src/assets/tailwind.css
  *
- * Tailwind v4 entry point. Imported FIRST in src/main.js (before App.vue) so
- * its preflight lands in `@layer base` ahead of App.vue's global styles. App.vue
- * wraps its own globals in `@layer base` too, so source order breaks specificity
- * ties in App.vue's favour (e.g. the global `h6` keeps its font-size/weight over
- * preflight) while the utility layer (`@layer utilities`) still overrides them.
+ * Tailwind v4 entry point — THE MATERIAL DESIGN 3 (M3) FOUNDATION.
+ * Imported FIRST in src/main.js (before App.vue). See m3.material.io.
  *
- * Phase D: components' scoped CSS is being converted to Tailwind utilities
- * component-by-component. The app themes via CSS custom properties that are
- * REDEFINED under `.app.dark` (see src/App.vue), so a naive conversion to
- * static Tailwind colors (bg-blue-500) would break dark mode. The `@theme
- * inline` block below maps each design token to its `var(--*)` reference, so
- * utilities like `bg-primary` / `text-fg` / `border-input-border` resolve
- * through the CSS variables and keep the runtime light/dark switch working.
+ * ARCHITECTURE (the "Tailwind ONLY" order — no native/hand-rolled CSS for
+ * any component or view):
+ *   · `@theme inline` — design-token -> utility mappings. The app themes via
+ *     CSS custom properties REDEFINED under `.app.dark`, so every color maps
+ *     to its `var(--*)` reference (inline substitutes the reference, keeping
+ *     the runtime light/dark switch alive for bg-* / text-* / border-* …).
+ *   · `@theme` — the M3 TYPE SCALE (display/headline/title/body/label) and
+ *     the app's MOTION tokens (`--animate-*` + `@keyframes`, the sanctioned
+ *     home for animations under Tailwind-only).
+ *   · `@layer base` — TOKEN INFRASTRUCTURE ONLY: @font-face, the universal
+ *     reset, document chrome (html/body/#app), the `.app` / `.app.dark`
+ *     token blocks (the M3 palette), a few element-level typography
+ *     defaults (h6/label/button — the app's "preflight plus"), and the
+ *     desktop token re-scope. NO component styling lives here.
+ *   · `@layer components` — the single shared `.input-base` (built with
+ *     `@apply`), used by the four input consumers.
+ * ALL visual styling for components/views is Tailwind utilities in the
+ * templates.
  *
- * NOTE: `--color-*` tokens generate the color utilities (bg-*, text-*,
- *       border-*, ring-*, etc.). `@theme inline` substitutes the var()
- *       reference directly (instead of copying a resolved value), which is
- *       required for the values to follow `.app` / `.app.dark` redefinition.
+ * The palette is a proper M3 scheme built from the brand blue (#0B57D0
+ * family): primary/secondary/tertiary + neutral surfaces with the standard
+ * M3 tone relationships (light: P40/90/10 + N98 surfaces; dark: P80/30/90 +
+ * N6 surfaces), error roles per the M3 baseline, and the full set of
+ * surface-container levels. Contrast pairs verified: onPrimary/primary 6.3:1,
+ * onSurface/surface 15.7:1, onSurfaceVariant/surface 8.9:1, error pairs 7:1.
  */
 @import "tailwindcss";
 
 @theme inline {
+    /* ── Legacy app tokens (kept: every existing utility keeps resolving) ── */
     /* Surfaces / chrome */
     --color-bg: var(--bg);
     --color-fg: var(--fg);
@@ -54,6 +65,7 @@
     --color-warning-hover: var(--warning-hover);
     --color-warning-text: var(--warning-text);
     --color-success: var(--success);
+    --color-success-fg: var(--success-fg);
 
     /* Inputs */
     --color-input-bg: var(--input-bg);
@@ -79,11 +91,38 @@
     --color-pending-header: var(--pending-header);
     --color-pending-dark: var(--pending-dark);
 
-    /* Chrome (modern shell — translucent header, tab rail, focus ring). */
+    /* Chrome */
     --color-header-bg: var(--header-bg);
     --color-tab-bg: var(--tab-bg);
     --color-frame-border: var(--frame-border);
     --color-ring: var(--ring);
+
+    /* ── M3 roles (the new palette's first-class citizens) ── */
+    --color-primary-container: var(--m3-primary-container);
+    --color-on-primary-container: var(--m3-on-primary-container);
+    --color-secondary-container: var(--m3-secondary-container);
+    --color-on-secondary-container: var(--m3-on-secondary-container);
+    --color-tertiary: var(--m3-tertiary);
+    --color-on-tertiary: var(--m3-on-tertiary);
+    --color-tertiary-container: var(--m3-tertiary-container);
+    --color-on-tertiary-container: var(--m3-on-tertiary-container);
+    --color-error: var(--m3-error);
+    --color-on-error: var(--m3-on-error);
+    --color-error-container: var(--m3-error-container);
+    --color-on-error-container: var(--m3-on-error-container);
+    --color-surface-container-lowest: var(--m3-surface-container-lowest);
+    --color-surface-container-low: var(--m3-surface-container-low);
+    --color-surface-container: var(--m3-surface-container);
+    --color-surface-container-high: var(--m3-surface-container-high);
+    --color-surface-container-highest: var(--m3-surface-container-highest);
+    --color-surface-variant: var(--m3-surface-variant);
+    --color-on-surface-variant: var(--m3-on-surface-variant);
+    --color-outline: var(--m3-outline);
+    --color-outline-variant: var(--m3-outline-variant);
+    --color-inverse-surface: var(--m3-inverse-surface);
+    --color-inverse-on-surface: var(--m3-inverse-on-surface);
+    --color-inverse-primary: var(--m3-inverse-primary);
+    --color-scrim: var(--m3-scrim);
 
     /* Layout sizing (referenced as spacing/dimension utilities). */
     --spacing-max-width: var(--max-width);
@@ -94,47 +133,359 @@
     --spacing-ipad-height-fix: var(--ipad-height-fix);
 }
 
-/*
- * Phase D (batch 5): the global ELEMENT rules relocated from App.vue's
- * `@layer base` (footer/h6/label/label span/svg/button + footer.tooltip).
- * Selector bodies are byte-for-byte identical (1:1 parity). They live here in
- * `@layer base` AFTER the @theme block, which — because tailwind.css is
- * imported first in main.js — places them after preflight but before App.vue's
- * remaining base rules, reproducing the original specificity outcome for
- * ties. The two `footer` media-query overrides (`max-height: 600px`) are kept
- * inline with their base rules, exactly as in App.vue.
- */
+@theme {
+    /* ── The M3 type scale (m3.material.io/styles/typography).
+       `--text-*--font-weight`/`--letter-spacing` make each role a complete
+       utility (text-title-medium = 16/24, 0.15px, 500). Type roles are
+       font-agnostic in M3 — the app keeps its Poppins brand face and applies
+       the SYSTEM. ── */
+    --text-display-large: 57px;  --text-display-large--line-height: 64px;  --text-display-large--letter-spacing: -0.25px;
+    --text-display-medium: 45px; --text-display-medium--line-height: 52px; --text-display-medium--letter-spacing: 0px;
+    --text-display-small: 36px;  --text-display-small--line-height: 44px;  --text-display-small--letter-spacing: 0px;
+    --text-headline-large: 32px; --text-headline-large--line-height: 40px; --text-headline-large--letter-spacing: 0px;
+    --text-headline-medium: 28px; --text-headline-medium--line-height: 36px; --text-headline-medium--letter-spacing: 0px;
+    --text-headline-small: 24px; --text-headline-small--line-height: 32px; --text-headline-small--letter-spacing: 0px;
+    --text-title-large: 22px;  --text-title-large--line-height: 28px;  --text-title-large--letter-spacing: 0px;
+    --text-title-medium: 16px; --text-title-medium--line-height: 24px; --text-title-medium--letter-spacing: 0.15px; --text-title-medium--font-weight: 500;
+    --text-title-small: 14px; --text-title-small--line-height: 20px; --text-title-small--letter-spacing: 0.1px; --text-title-small--font-weight: 500;
+    --text-body-large: 16px;   --text-body-large--line-height: 24px;   --text-body-large--letter-spacing: 0.5px;
+    --text-body-medium: 14px;  --text-body-medium--line-height: 20px;  --text-body-medium--letter-spacing: 0.25px;
+    --text-body-small: 12px;   --text-body-small--line-height: 16px;   --text-body-small--letter-spacing: 0.4px;
+    --text-label-large: 14px;  --text-label-large--line-height: 20px;  --text-label-large--letter-spacing: 0.1px;  --text-label-large--font-weight: 500;
+    --text-label-medium: 12px; --text-label-medium--line-height: 16px; --text-label-medium--letter-spacing: 0.5px; --text-label-medium--font-weight: 500;
+    --text-label-small: 11px;  --text-label-small--line-height: 16px;  --text-label-small--letter-spacing: 0.5px;  --text-label-small--font-weight: 500;
+
+    /* ── Motion (M3 emphasized easing: cubic-bezier(0.2, 0, 0, 1)) ── */
+    --animate-rise: rise 0.55s cubic-bezier(0.2, 0, 0, 1) both;
+    --animate-slide-in: slideIn 0.3s cubic-bezier(0.2, 0, 0, 1) both;
+    --animate-drift: drift 9s ease-in-out infinite alternate;
+    --animate-drift-reverse: drift 11s ease-in-out infinite alternate-reverse;
+    --animate-wc-pulse: wcPulse 2s ease-in-out infinite;
+
+    @keyframes wcPulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.45; }
+    }
+
+    @keyframes rise {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes slideIn {
+        from { transform: translate(0, 3%); }
+        to { transform: translate(0, 0); }
+    }
+
+    @keyframes drift {
+        from { transform: translate(0, 0) scale(1); }
+        to { transform: translate(26px, -20px) scale(1.08); }
+    }
+}
+
+/* Custom variants for the app's repeated media-query breakpoints.
+   `short:` matches the 10×-reused `max-height: 600px` "short screen"
+   override; `xs-mobile:` matches the 2×-reused `max-width: 520px` rule.
+   The desktop frame uses Tailwind's own `lg:` (= 1024px). */
+@custom-variant short (@media only screen and (max-height: 600px));
+@custom-variant xs-mobile (@media (max-width: 520px));
+/* The app themes via the `.app.dark` class (see the isDarkMode watcher in
+   App.vue) — rebind Tailwind's `dark:` variant to that class so M3 dark-
+   specific utilities (dark:*) work everywhere. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
 
+/* Fonts (brand face — M3 type roles are font-agnostic). */
+@font-face {
+    font-family: 'Poppins';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: local('Poppins Regular'), local('Poppins-Regular'), url('./fonts/poppins-regular.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Poppins';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: local('Poppins Medium'), local('Poppins-Medium'), url('./fonts/poppins-medium.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Poppins';
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: local('Poppins SemiBold'), local('Poppins-SemiBold'), url('./fonts/poppins-semibold.woff2') format('woff2');
+}
+
+/* Universal reset (preflight-era app reset — kept for parity). */
+*, *:after, *:before {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-weight: 400;
+    box-sizing: border-box;
+    outline: none;
+}
+
+/* Tailwind preflight styles `hr { border-top-width: 1px; border-style:
+   solid }`; the universal reset above suppresses it only at `*` specificity,
+   so reset the element explicitly (the app renders <hr> dividers as
+   background bars). */
+hr {
+    border: 0;
+}
+
+/* Browser normalization: hide the number-input spinners (was Amount.vue's
+   scoped rule — an engine reset, not styling). */
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+/* Document chrome — a clean M3 backdrop (surface-container high) so the
+   desktop "app frame" (surface) reads as an elevated sheet. */
+html, body {
+    width: 100vw;
+    height: 100%; /* iOS bug with vh */
+    overflow: hidden;
+    background-color: var(--backdrop);
+    font-family: 'Poppins', sans-serif;
+    font-weight: 400;
+    transition: background-color 0.25s;
+}
+
+body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#app {
+    height: 100%;
+}
+
+@media only screen and (max-height: 680px) {
+    body {
+        display: block;
+    }
+}
+
+/* Element-level typography defaults (the app's "preflight plus" — M3 type
+   roles; every consumer may override with utilities). */
 button {
     font-family: 'Poppins', sans-serif;
     cursor: pointer;
     color: var(--fg);
 }
 
+/* h6 = the M3 "overline"-style section header (label-small, uppercase). */
 h6 {
-    color: var(--warning);
-    font-size: 14px;
+    color: var(--m3-on-surface-variant);
+    font-size: 11px;
+    line-height: 16px;
     text-transform: uppercase;
-    font-weight: 600;
+    font-weight: 500;
+    letter-spacing: 0.5px;
     margin-bottom: 9px;
 }
 
 label {
     display: block;
-    font-weight: 600;
-    margin-bottom: 7px;
+    color: var(--m3-on-surface-variant);
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0.1px;
+    font-weight: 400;
+    margin-bottom: 12px;
 }
 
 label span {
-    font-weight: 600;
+    font-weight: 400;
 }
 
 svg {
     overflow: visible;
 }
 
-/* Footer */
+/*
+ * ── THE M3 LIGHT SCHEME ────────────────────────────────────────────
+     * Source color: brand blue (#0B57D0 family). Standard M3 tone
+     * relationships: primary P40, primaryContainer P90, onPrimaryContainer
+     * P10; secondary S40/90/10; tertiary T40/90/10; error baseline
+     * #B3261E/#F9DEDC; neutral surfaces N98-family + the five
+     * surface-container levels.
+     * ──────────────────────────────────────────────────────────────────
+     */
+body {
+    --bg: #f8f9fc;              /* surface */
+    --fg: #191c22;              /* onSurface */
+    --fg-muted: #43474e;        /* onSurfaceVariant */
+    --fg-hover: #191c22;        /* onSurface (hover = full emphasis) */
+    --fg-link: #0b57d0;         /* primary */
+    --primary: #0b57d0;         /* primary P40 */
+    --primary-fg: #ffffff;      /* onPrimary */
+    --primary-hover: #1d5ed4;   /* primary + 8% onPrimary state layer */
+    --secondary: #dfe2ff;        /* secondaryContainer (tonal buttons) */
+    --secondary-fg: #101443;     /* onSecondaryContainer */
+    --secondary-hover: #d2d7fa; /* container + 8% on-color */
+    --secondary-disabled: #e7e9f4;
+    --secondary-dark: #3a3f64;  /* dark accent text on light containers */
+    --trinary: #cce5ff;         /* tertiaryContainer */
+    --trinary-fg: #001e30;       /* onTertiaryContainer */
+    --trinary-dark: #334756;    /* dark tertiary text accent */
+    --light: #c4c6d0;           /* neutral-variant light */
+    --dark: #43474e;            /* neutral-variant dark */
+    --warning: #b3261e;          /* error */
+    --warning-fg: #ffffff;      /* onError */
+    --warning-hover: #c03a32;   /* error + 8% onError state layer */
+    --warning-text: #b3261e;     /* text-grade error (light: the error role IS text-safe) */
+    --success: #146c2e;          /* custom success (M3 green tone 40) */
+    --success-fg: #ffffff;       /* on-success (white on the green role) */
+    --input-bg: #ffffff;         /* surface (outlined-field fill) */
+    --input-border: #74777f;     /* outline */
+    --input-placeholder: #43474e; /* onSurfaceVariant */
+    --input-carret: #0b57d0;    /* primary */
+    --input-active: #0b57d0;    /* primary */
+    --popup-bg: rgba(0, 0, 0, 0.32); /* the M3 scrim */
+    --chart-bg: #e9f1fc;
+    --chart-fg: #0b57d0;
+    --chart-title: #5c6d8d;
+    --chart-button-fg: #ffffff;
+    --chart-button-bg: #0b57d0;
+    --box-bg: #ffffff;           /* elevated card = white on surface */
+    --list-bg: #ffffff;
+    --hr: #c4c6d0;              /* outlineVariant (M3 divider) */
+    --spinner: #74777f;         /* outline */
+    --pending: #e5e9f0;         /* surfaceContainerHigh */
+    --pending-header: #dfe4ed;  /* surfaceContainerHighest */
+    --pending-dark: #2e3037;
+    --dropdown-active: #dfe2ff; /* secondaryContainer (selected item) */
+    --dropdown-hover: #eff1f7;  /* surfaceContainerHigh-ish (hover item) */
+    --header-bg: rgba(248, 249, 252, 0.85);
+    --tab-bg: #e5e9f0;          /* surfaceContainerHigh (segmented rail) */
+    --frame-border: #c4c6d0;    /* outlineVariant */
+    --ring: rgba(11, 87, 208, 0.22); /* primary-tinted focus halo */
+    --backdrop: #e5e9f0;        /* body behind the desktop frame */
+
+    /* ── M3 role tokens (first-class) ── */
+    --m3-primary-container: #d3e3fd;
+    --m3-on-primary-container: #041e49;
+    --m3-secondary-container: #dfe2ff;
+    --m3-on-secondary-container: #101443;
+    --m3-tertiary: #006397;
+    --m3-on-tertiary: #ffffff;
+    --m3-tertiary-container: #cce5ff;
+    --m3-on-tertiary-container: #001e30;
+    --m3-error: #b3261e;
+    --m3-on-error: #ffffff;
+    --m3-error-container: #f9dedc;
+    --m3-on-error-container: #410e0b;
+    --m3-surface-container-lowest: #ffffff;
+    --m3-surface-container-low: #f1f3f9;
+    --m3-surface-container: #ebeef4;
+    --m3-surface-container-high: #e5e9f0;
+    --m3-surface-container-highest: #dfe4ed;
+    --m3-surface-variant: #e1e2ec;
+    --m3-on-surface-variant: #43474e;
+    --m3-outline: #74777f;
+    --m3-outline-variant: #c4c6d0;
+    --m3-inverse-surface: #2e3036;
+    --m3-inverse-on-surface: #f0f0f7;
+    --m3-inverse-primary: #a8c7fa;
+    --m3-scrim: #000000;
+}
+
+body.dark {
+    /*
+     * ── THE M3 DARK SCHEME ─────────────────────────────────────────────
+     * primary P80 / primaryContainer P30 / onPrimaryContainer P90;
+     * surfaces N6-family; error dark roles per the M3 baseline.
+     * ──────────────────────────────────────────────────────────────────
+     */
+    --bg: #111418;              /* surface */
+    --fg: #e3e6eb;              /* onSurface */
+    --fg-muted: #c4c6d0;        /* onSurfaceVariant */
+    --fg-hover: #ffffff;
+    --fg-link: #a8c7fa;         /* primary (dark) */
+    --primary: #a8c7fa;         /* primary P80 */
+    --primary-fg: #062e6f;      /* onPrimary */
+    --primary-hover: #9bbcf4;   /* primary + 8% onPrimary state layer */
+    --secondary: #3a4374;       /* secondaryContainer */
+    --secondary-fg: #dfe2ff;     /* onSecondaryContainer */
+    --secondary-hover: #454f80;
+    --secondary-disabled: #242941;
+    --secondary-dark: #b9c3ea;  /* light accent text on dark containers */
+    --trinary: #004b6e;         /* tertiaryContainer */
+    --trinary-fg: #cce5ff;      /* onTertiaryContainer */
+    --trinary-dark: #99c4e8;
+    --light: #c4c6d0;
+    --dark: #31353c;
+    --warning: #f2b8b5;         /* error (dark) */
+    --warning-fg: #601410;      /* onError (dark) */
+    --warning-hover: #e7aaa9;   /* error + 8% onError state layer */
+    --warning-text: #f2b8b5;    /* text-grade error */
+    --success: #6dd58c;         /* custom success (M3 green tone 80) */
+    --success-fg: #04150c;       /* on-success (deep green-black on the light-green role) */
+    --input-bg: #1c2025;        /* surfaceContainer */
+    --input-border: #8e9099;    /* outline */
+    --input-placeholder: #c4c6d0;
+    --input-carret: #a8c7fa;   /* primary */
+    --input-active: #a8c7fa;
+    --popup-bg: rgba(0, 0, 0, 0.32);
+    --chart-bg: #1c2025;
+    --chart-fg: #a8c7fa;
+    --chart-title: #99a0b5;
+    --chart-button-fg: #062e6f;
+    --chart-button-bg: #a8c7fa;
+    --box-bg: #1c2025;          /* surfaceContainer (elevated cards) */
+    --list-bg: #1c2025;
+    --hr: #44474e;              /* outlineVariant (dark) */
+    --spinner: #8e9099;
+    --pending: #262b31;         /* surfaceContainerHigh */
+    --pending-header: #31353c;  /* surfaceContainerHighest */
+    --pending-dark: #e3e6eb;
+    --dropdown-active: #3a4374;
+    --dropdown-hover: #262b31;
+    --header-bg: rgba(17, 20, 24, 0.85);
+    --tab-bg: #262b31;
+    --frame-border: #31353c;
+    --ring: rgba(168, 199, 250, 0.25);
+    --backdrop: #0c0e12;        /* body behind the desktop frame */
+
+    --m3-primary-container: #0842a0;
+    --m3-on-primary-container: #d3e3fd;
+    --m3-secondary-container: #3a4374;
+    --m3-on-secondary-container: #dfe2ff;
+    --m3-tertiary: #83d2ff;
+    --m3-on-tertiary: #00344d;
+    --m3-tertiary-container: #004b6e;
+    --m3-on-tertiary-container: #cce5ff;
+    --m3-error: #f2b8b5;
+    --m3-on-error: #601410;
+    --m3-error-container: #8c1d18;
+    --m3-on-error-container: #f9dedc;
+    --m3-surface-container-lowest: #0c0e12;
+    --m3-surface-container-low: #191c21;
+    --m3-surface-container: #1c2025;
+    --m3-surface-container-high: #262b31;
+    --m3-surface-container-highest: #31353c;
+    --m3-surface-variant: #474a52;
+    --m3-on-surface-variant: #c4c6d0;
+    --m3-outline: #8e9099;
+    --m3-outline-variant: #44474e;
+    --m3-inverse-surface: #e3e6eb;
+    --m3-inverse-on-surface: #2f3036;
+    --m3-inverse-primary: #0b57d0;
+    --m3-scrim: #000000;
+}
+
+
+/* Footer rows (popup action rows rely on this flex default). */
 footer {
     display: flex;
     width: 100%;
@@ -147,53 +498,42 @@ footer {
     }
 }
 
-footer.tooltip {
-    display: block;
-    background: var(--box-bg);
-    border-radius: 20px 20px 0 0;
-    width: 100%;
-    margin: 0;
-    font-size: 12px;
+/* ── The app shell's layout tokens ── */
+.app {
+    --max-width: 100vw;
+    --max-height: 100%;
+
+    --header-height: 58px;
+    --tabs-height: 65px;
+    --iphone-height-fix: 115px;
+    --ipad-height-fix: 55px;
+}
+
+/* Desktop — re-scope the frame caps so popups (which read the same vars)
+   follow the shell. The VISUAL frame styling is `lg:` utilities in App.vue. */
+@media only screen and (min-width: 1024px) {
+    .app {
+        --max-width: 768px;
+        --max-height: 860px;
+    }
 }
 
 }
-
-/* Custom variants for the app's repeated media-query breakpoints (Phase D).
-   `short:` matches the 10×-reused `max-height: 600px` "short screen" override;
-   `xs-mobile:` matches the 2×-reused `max-width: 520px` rule. One-off device
-   queries (iPhone X etc.) are handled per-component with arbitrary variants. */
-@custom-variant short (@media only screen and (max-height: 600px));
-@custom-variant xs-mobile (@media (max-width: 520px));
 
 /*
- * `.input-base` — the former App.vue global `input, textarea` element-selector
- * rule, relocated here as a named component class in `@layer components`
- * (Phase D batch 4a). App.vue's global stylesheet is being dismantled; this
- * base is shared by exactly four consumers (Amount, Address, Send:note-input,
- * Spend:payment-textarea), so it is extracted once rather than repeated as
- * ~25 utilities per element. `@layer components` sits between `base` and
- * `utilities`, so each consumer's per-instance utility overrides (height,
- * padding, …) still win — exactly as the original scoped CSS overrode the
- * global rule. Declarations are byte-for-byte the original global rule (plain
- * CSS, zero translation risk); the bare-global `::placeholder` is scoped to
- * `.input-base::placeholder`, which is equivalent because only these four
- * inputs carry a placeholder.
+ * `.input-base` — the shared M3 OUTLINED text field (label-above adapted:
+ * the DOM keeps its external labels, so the notched/floating-label field
+ * anatomy is simplified to the outlined container). Built with `@apply` per
+ * the Tailwind-only order; consumers override per-instance with utilities
+ * (height, padding …). `@layer components` sits between `base` and
+ * `utilities`, so those overrides still win.
  */
 @layer components {
     .input-base {
-        margin-bottom: 18px;
-        padding: 0 14px;
-        background: var(--input-bg);
-        border-radius: 12px;
-        border: 1px solid var(--input-border);
-        font-family: 'Poppins', sans-serif;
-        -webkit-appearance: none;
-        color: var(--fg);
-        font-size: 16px;
-        width: 100%;
-        height: 52px;
-        resize: none;
-        transition: border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+        @apply mb-[18px] px-[14px] bg-input-bg rounded-[12px] border border-solid border-input-border
+            font-[Poppins,sans-serif] text-fg text-[16px] leading-[20px] w-full h-[52px] resize-none
+            [-webkit-appearance:none] transition-[border-color,box-shadow]
+            duration-150 ease-[cubic-bezier(0.2,0,0,1)];
     }
 
     .input-base::-ms-clear {
@@ -202,22 +542,19 @@ footer.tooltip {
         height: 0;
     }
 
+    /* M3 outlined-field focus: 2px primary outline + the soft halo. */
     .input-base:focus {
-        border-color: var(--input-active);
-        /* Modern focus treatment: soft token-colored halo. */
-        box-shadow: 0 0 0 3px var(--ring);
+        @apply border-input-active shadow-[inset_0_0_0_1px_input-active,0_0_0_3px_ring];
+        outline: none;
     }
 
     .input-base::placeholder {
-        color: var(--input-placeholder);
-        font-weight: 600;
-        font-size: 13px;
+        @apply text-input-placeholder font-medium text-[13px];
     }
 
     @media only screen and (max-height: 600px) {
         .input-base {
-            margin-bottom: 16px;
-            height: 44px;
+            @apply mb-[16px] h-[44px];
         }
 
         .input-base::placeholder {

@@ -919,7 +919,7 @@ section below).
 > (`~/.nvm/versions/node/v24.18.1/bin`) + `node ~/.local/pnpm11-dist/package/bin/pnpm.cjs`.
 > CI/Cloudflare have working IPv6/IPv4 and are unaffected.
 
-## Phase D — CSS → Tailwind (IN PROGRESS)
+## Phase D — CSS → Tailwind (COMPLETE — superseded by the M3 MAKEOVER below)
 
 Component-by-component conversion of scoped/global CSS to Tailwind utilities. **Verified
 pixel-perfect after every batch** with the visual harness (below); **1:1 logic parity required**
@@ -980,6 +980,90 @@ conditional) converted. Interactive states not exercised by the harness (Dropdow
 knob) were verified with a computed-style probe. **Still open:** App.vue's global `input, textarea`
 base rule (4 consumers: Amount, Address, Send, Spend) + `Amount.vue` + the views/popups — deferred to
 a dedicated follow-up that converts all consumers together.
+
+## THE M3 MAKEOVER (2026-12-01) — COMPLETE, LIVE
+
+**The user's order: a FULL Material Design 3 (m3.material.io) makeover of the
+entire app + "TAILWIND ONLY, NO NATIVE CSS" (a standing order — same as the
+dashusd project).** All 33 component/view files converted; 841/841 tests;
+coverage 89.43% stmts / 91.26% lines (above the 89 floor); VM build clean;
+14/14 computed-style M3 assertions + ZERO pageerrors; the visual baseline
+RE-CAPTURED (deterministic, compare 0.000%). Net −1,332 lines (2,287 lines
+of scoped CSS deleted).
+
+**The foundation (`src/assets/tailwind.css`) — the ONLY CSS file:**
+- `@theme inline`: every legacy token keeps its `--color-*` utility mapping;
+  the full M3 role set added (primary/secondary/tertiary containers, error
+  roles, the five surface-container levels, outline/outlineVariant,
+  inverseSurface, scrim).
+- `@theme`: the COMPLETE M3 type scale as `--text-*` tokens
+  (display/headline/title/body/label × L/M/S with per-role line-height +
+  letter-spacing + the 500 weights) and the motion tokens (`--animate-rise`,
+  `--animate-slide-in`, `--animate-drift[-reverse]`, `--animate-wc-pulse`)
+  with their `@keyframes` INSIDE `@theme` (the sanctioned keyframes home).
+- `@layer base` = TOKEN INFRASTRUCTURE ONLY: @font-face, the universal reset,
+  html/body/#app chrome, element-level typography defaults (h6 = the M3
+  label-small overline — note it is NO LONGER red; bare `h6` call sites that
+  need emphasis now use `text-fg`), the `.app` LAYOUT tokens
+  (--max-width/--header-height/…), and the desktop re-scope.
+- `@layer components`: the ONE shared `.input-base` (M3 outlined field,
+  12dp corners), built with `@apply` — plus the WizardConnect Vue-transition
+  class pair (Vue applies those dynamically; @apply-only is the sanctioned
+  exception).
+- **THE COLOR TOKENS LIVE ON `body` / `body.dark`** (NOT `.app`!):
+  WizardConnect TELEPORTS to <body>, outside `.app` — token utilities on
+  teleported content resolve to NOTHING if the vars live on `.app` (that is
+  why the old WizardConnect used hardcoded colors). The App.vue watcher
+  already toggles `document.body.classList.toggle('dark')` app-wide, so
+  `body.dark` re-defines the whole palette for BOTH the shell and any
+  teleported layer. NEVER move the color tokens back onto `.app`.
+- The M3 palette: brand blue #0B57D0 family (light: P40/90/10 + N98
+  surfaces; dark: P80/30/90 + N6); error = the M3 baseline #B3261E/#F9DEDC;
+  `--secondary` now = secondaryContainer (the Button `secondary` prop is the
+  M3 TONAL button); `--trinary` = tertiaryContainer; `--success` gained
+  `--success-fg` (white light / deep-green dark). Contrast pairs verified.
+- `@custom-variant dark (&:where(.dark, .dark *))` — Tailwind's `dark:`
+  variant is rebound to the app's `.dark` class mechanism; `short:` and
+  `xs-mobile:` custom variants unchanged.
+
+**Component map (all utilities, zero scoped CSS):** Button = the 4 canonical
+variants (filled/tonal/outlined/error) with state layers (the precomputed
+`*-hover` tokens = the 8% on-color overlays; outlined uses `bg-primary/8`),
+M3 disabled (bg-fg/12 + text-fg/40), elevation-1 ON HOVER ONLY (filled rest
+FLAT — the colored halos are gone), label-large type. Toggle = the true M3
+switch (52×32 track, 24/16px thumb, outline unchecked / primary checked,
+38% disabled). Tabs = the M3 segmented rail (surfaceContainerHigh pill +
+secondaryContainer selected segment). Header = the M3 center-aligned top
+app bar (65px — the Modal calc dependency; 48px icon buttons with the
+fg/8 state layers; `[&_svg]:fill-current` replaces the `:deep(svg *)`
+scoped rule; the hairline divider is DROPPED per M3). Spinner = the M3
+circular progress arc (the 8-dot Load-Awesome choreography is retired).
+Notification = the role-paired banners (success/error). Popup = the M3
+scrim (32% black + blur). ALL popups = M3 dialogs (28dp corners,
+surfaceContainerHigh shadow, PLAIN headline headers — the colored bands are
+gone; Warning/Concierge use the icon-in-error-container pattern).
+WizardConnect = full token theming (light sheet in both themes — it was
+dark-only). Dashboard = the solid-primary hero (28dp, onPrimary display
+figure) + glass stat chips (the `stat-tile`/`tile-label` marker classes are
+KEPT — views.spec asserts them) + the tonal WizardConnect card + filled
+action cards. Setup/Restore = primaryContainer onboarding cards. History =
+M3 list rows (the tonal icon chip via `before:` utilities + group-hover).
+Settings/Advanced = M3 list/section styling. The i18n'd Concierge hub needs
+NO template changes — it inherits the palette through the tokens.
+
+**Marker classes kept for specs:** `stat-tile`, `tile-label`, `tooltip`,
+`active` (Tabs/Toggle/Popup/History items), `knob`, `disabled`, `error`,
+`note`(+`success`/`error`), `seed-warning`/`seed-words`, `date`, `item`,
+`incoming`, `pending`, `wc-card`, `.popup .solid`. The invalid-utility bug
+`text-muted` (no such token — it generated NOTHING) was fixed app-wide to
+`text-fg-muted`, and Wallet's active switcher sub-line white→`text-primary-fg/90`
+(white was unreadable on the dark-mode light-blue primary).
+
+**Verification recipe (all on the apecsdev VM — NEVER the dev host):**
+rsync the tree → `npx vitest run --coverage` (841) → `npx vite build` →
+`node .m3-probe.mjs dist-vite` (14 computed-style assertions) →
+`scripts/visual-baseline.mjs capture|compare` (CHROME_BIN= the portable
+Chrome). The scratch probe is `apps/web/.m3-probe.mjs` (gitignored).
 
 ## BLAZE 2026 Submission — State (as of 2026-11-14)
 

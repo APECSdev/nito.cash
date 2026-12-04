@@ -5,9 +5,9 @@
             v-on:confirm="destroy"
             v-on:cancel="showWarning = false"
         >
-            <h5>Destroy wallet?</h5>
+            <h5 class="text-[24px] leading-[32px] font-normal text-fg mb-[16px]">Destroy wallet?</h5>
 
-            <p>
+            <p class="text-[14px] leading-[20px] tracking-[0.25px] text-fg-muted">
                 Your transaction history will be cleared. If you have not backed up, you will permanently lose the tokens in your wallet.
             </p>
         </Warning>
@@ -15,11 +15,11 @@
         <Modal :label="$t('concierge-spend-advanced-view.title')" secondary>
             <Tabs :tabs="tabs" :tab="tab" v-on:tab-change="updateTab" />
 
-            <div class="settings">
-                <section v-if="tab === 'Active'">
+            <div class="settings flex-1 flex flex-col">
+                <section class="flex-1 px-[20px] py-[28px]" v-if="tab === 'Active'">
                     <label>Language</label>
 
-                    <p>Visual theme optimised for night time use</p>
+                    <p class="text-[13px] leading-[18px] text-fg-muted">Visual theme optimised for night time use</p>
 
                     <hr />
 
@@ -28,13 +28,13 @@
                 </section>
 
                 <div v-if="tab === 'Locked'">
-                    <section>
-                        <article>
-                            <svgicon icon="vault" width="54" height="54" :fill="false" :original="true"></svgicon>
+                    <section class="flex-1 px-[20px] py-[28px]">
+                        <article class="flex pt-[12px] pr-[15px] pb-[24px]">
+                            <svgicon class="w-[110px] text-center shrink-0" icon="vault" width="54" height="54" :fill="false" :original="true"></svgicon>
 
-                            <div>
-                                <h6 class="dark">MANAGE YOUR SPENDABLES</h6>
-                                <p>
+                            <div class="pl-[28px]">
+                                <h6>MANAGE YOUR SPENDABLES</h6>
+                                <p class="text-[12px] leading-[18px] text-fg-muted">
                                     You can unlock spendables that have been previously locked.
                                     Their value will then be added back to your total balance; which you can then freely spend.
                                 </p>
@@ -154,67 +154,9 @@ export default {
 </script>
 
 <style scoped>
-.settings {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-}
-.settings > p {
-    font-size: 12px;
-    margin-bottom: 24px;
-}
-
-section {
-    flex: 1;
-    padding: 28px 20px;
-}
-
-hr {
-    display: block;
-    width: calc(100% + 40px);
-    height: 1px;
-    margin: 0 0 20px -20px;
-    background: var(--hr);
-}
-
-p + hr {
-    margin-top: 20px;
-}
-
-label.inline {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-article {
-    display: flex;
-    padding: 12px 15px 24px;
-}
-
-article icon {
-    width: 110px;
-    text-align: center;
-}
-
-article div {
-    padding-left: 28px;
-}
-
-article p {
-    font-size: 12px;
-    line-height: 18px;
-}
-h5 {
-    font-size: 14px;
-    font-weight: 600;
-    margin-bottom: 22px;
-}
-p {
-    line-height: 18px;
-}
-
-h6.dark {
-    color: var(--fg);
-}
+/*
+ * M3 REDESIGN (Tailwind-only): mirrors the Settings.vue conversion —
+ * sections, dividers, the icon-row article and the Warning slot are
+ * template utilities; no scoped CSS remains.
+ */
 </style>

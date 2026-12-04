@@ -1,17 +1,19 @@
 <template>
     <Popup :active="active">
-        <section>
-            <header>
-                <svgicon icon="alarm" width="54" height="54" :fill="false" :original="true"></svgicon>
+        <section class="animate-slide-in absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-[calc(var(--max-width)-48px)] bg-list-bg rounded-[28px] overflow-hidden shadow-[0_12px_40px_rgba(0,0,0,0.25)]">
+            <header class="pt-[28px] flex justify-center">
+                <span class="flex items-center justify-center w-[64px] h-[64px] rounded-full bg-error-container [&_svg]:fill-on-error-container">
+                    <svgicon icon="alarm" width="34" height="34" :fill="false" :original="true"></svgicon>
+                </span>
             </header>
 
             <section />
 
-            <article>
+            <article class="px-[24px] py-[36px]">
                 <slot />
             </article>
 
-            <footer>
+            <footer class="flex flex-col h-[158px] justify-between p-0 px-[24px] pt-[24px] pb-[12px]">
                 <Button
                     @click.native="$emit('confirm')"
                     label="Accept recommendation"
@@ -56,34 +58,8 @@ export default {
 </script>
 
 <style scoped>
-section {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 100%;
-    max-width: calc(var(--max-width) - 48px);
-    transform: translate(-50%, -50%);
-    background: var(--list-bg);
-    border-radius: 10px;
-    animation: slideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-header {
-    padding: 20px 0;
-    background: var(--warning);
-    text-align: center;
-    border-radius: 10px 10px 0 0;
-}
-
-article {
-    padding: 36px 24px;
-}
-
-footer {
-    display: flex;
-    height: 158px;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 24px 24px 12px;
-}
+/*
+ * M3 REDESIGN (Tailwind-only): mirrors Warning.vue — icon-in-container
+ * dialog; card/spacing/footer are template utilities; no scoped CSS.
+ */
 </style>

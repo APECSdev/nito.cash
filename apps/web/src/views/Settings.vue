@@ -5,9 +5,9 @@
             v-on:confirm="destroy"
             v-on:cancel="showWarning = false"
         >
-            <h5>Destroy wallet?</h5>
+            <h5 class="text-[24px] leading-[32px] font-normal text-fg mb-[16px]">Destroy wallet?</h5>
 
-            <p>
+            <p class="text-[14px] leading-[20px] tracking-[0.25px] text-fg-muted">
                 Your transaction history will be cleared. If you have not backed up, you will permanently lose the tokens in your wallet.
             </p>
         </Warning>
@@ -27,8 +27,8 @@
         <Modal :label="$t('settings-view.title')" secondary>
             <Tabs :tabs="tabs" :tab="tab" v-on:tab-change="updateTab" />
 
-            <div class="settings">
-                <section v-if="tab === 'Basic'">
+            <div class="settings flex-1 flex flex-col">
+                <section class="flex-1 px-[20px] py-[28px]" v-if="tab === 'Basic'">
                     <label>Language</label>
 
                     <Dropdown value="United States" flag="United States" disabled />
@@ -42,9 +42,9 @@
                         :items="currencies"
                         @select="changeCurrency" />
 
-                    <hr />
+                    <hr class="block w-[calc(100%+40px)] h-px mb-[20px] -ml-[20px] bg-hr" />
 
-                    <label class="inline">
+                    <label class="inline flex items-center justify-between">
                         <span>Dark mode</span>
                         <span>
                             <Toggle :on="darkMode" @toggle="toggleDarkMode" />
@@ -53,9 +53,9 @@
 
                     <p>Visual theme optimised for night time use</p>
 
-                    <hr />
+                    <hr class="block w-[calc(100%+40px)] h-px mb-[20px] -ml-[20px] bg-hr" />
 
-                    <label class="inline">
+                    <label class="inline flex items-center justify-between">
                         <span>Notifications</span>
                         <span>
                             <Toggle :disabled="disabledNotifications" :on="showNotifications" @toggle="toggleNotifications" />
@@ -65,28 +65,28 @@
                     <p v-if="disabledNotifications">Notifications are blocked by your browser. Enable them in the browser settings and restart Nito Cash.</p>
                     <p v-else>Show new and confirmed payment notifications (also outside the app, while the tab is hidden)</p>
 
-                    <hr />
+                    <hr class="block w-[calc(100%+40px)] h-px mb-[20px] -ml-[20px] bg-hr" />
 
-                    <label class="inline">
+                    <label class="inline flex items-center justify-between">
                         <span>Chipnet (testnet)</span>
                         <span>
                             <Toggle :on="isChipnet" @toggle="toggleNetwork" />
                         </span>
                     </label>
 
-                    <p>Experimental test network for development — claim free coins from the Chipnet faucet. Your wallet reloads when you switch.</p>
+                    <p class="text-[13px] leading-[18px] text-fg-muted">Experimental test network for development — claim free coins from the Chipnet faucet. Your wallet reloads when you switch.</p>
 
-                    <hr />
+                    <hr class="block w-[calc(100%+40px)] h-px mt-[20px] mb-[20px] -ml-[20px] bg-hr" />
                 </section>
 
                 <div v-if="tab === 'Wallet'">
-                    <section>
-                        <article>
-                            <svgicon icon="vault" width="54" height="54" :fill="false" :original="true"></svgicon>
+                    <section class="flex-1 px-[20px] py-[28px]">
+                        <article class="flex pt-[12px] pr-[15px] pb-[24px]">
+                            <svgicon class="w-[110px] text-center shrink-0" icon="vault" width="54" height="54" :fill="false" :original="true"></svgicon>
 
-                            <div>
-                                <h6 class="dark">BACK UP WITH SEEDVAULT</h6>
-                                <p>
+                            <div class="pl-[28px]">
+                                <h6>BACK UP WITH SEEDVAULT</h6>
+                                <p class="text-[12px] leading-[18px] text-fg-muted">
                                     You can backup this wallet by exporting its SeedVault — the wallet's BIP39 recovery
                                     phrase. It can be imported into any BIP39-compatible wallet.
                                 </p>
@@ -99,13 +99,13 @@
                             label="Create SeedVault" />
                     </section>
 
-                    <section>
-                        <article>
+                    <section class="flex-1 px-[20px] py-[28px]">
+                        <article class="flex pt-[12px] pr-[15px] pb-[24px]">
                             <svgicon icon="alarm" width="54" height="54" :fill="false" :original="true"></svgicon>
 
-                            <div>
-                                <h6 class="dark">PASSKEY ASSISTANT</h6>
-                                <p>
+                            <div class="pl-[28px]">
+                                <h6>PASSKEY ASSISTANT</h6>
+                                <p class="text-[12px] leading-[18px] text-fg-muted">
                                     Save the wallet's recovery phrase to a passkey. The phrase is encrypted
                                     with a key derived from your passkey (WebAuthn PRF extension) — the key
                                     never leaves your authenticator and nothing is sent to a server.
@@ -118,13 +118,13 @@
                             label="Open Passkey assistant" />
                     </section>
 
-                    <section>
-                        <article>
+                    <section class="flex-1 px-[20px] py-[28px]">
+                        <article class="flex pt-[12px] pr-[15px] pb-[24px]">
                             <svgicon icon="carnival" width="54" height="54" :fill="false" :original="true"></svgicon>
 
-                            <div>
-                                <h6 class="dark">CONNECT A DIFFERENT WALLET</h6>
-                                <p>
+                            <div class="pl-[28px]">
+                                <h6>CONNECT A DIFFERENT WALLET</h6>
+                                <p class="text-[12px] leading-[18px] text-fg-muted">
                                     Connect an existing wallet to this app using its BIP39 seed phrase
                                     (12–24 words). Connecting REPLACES the wallet currently in this app —
                                     back it up first.
@@ -139,12 +139,12 @@
                     </section>
 
                     <Footer tooltip>
-                        <article>
-                            <svgicon icon="alarm" width="54" height="54" :fill="false" :original="true"></svgicon>
+                        <article class="flex pt-[12px] pr-[15px] pb-[24px]">
+                            <svgicon class="w-[110px] text-center shrink-0" icon="alarm" width="54" height="54" :fill="false" :original="true"></svgicon>
 
-                            <div>
-                                <h6>BURN YOUR WALLET</h6>
-                                <p>
+                            <div class="pl-[28px]">
+                                <h6 class="text-warning-text">BURN YOUR WALLET</h6>
+                                <p class="text-[12px] leading-[18px] text-fg-muted">
                                     You can destroy this wallet, but you will lose access to your tokens and transaction history.
                                     <br />
                                     Be sure to back up your wallet before proceeding, otherwise your tokens will be unrecoverable.
@@ -489,67 +489,11 @@ export default {
 </script>
 
 <style scoped>
-.settings {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-}
-.settings > p {
-    font-size: 12px;
-    margin-bottom: 24px;
-}
-
-section {
-    flex: 1;
-    padding: 28px 20px;
-}
-
-hr {
-    display: block;
-    width: calc(100% + 40px);
-    height: 1px;
-    margin: 0 0 20px -20px;
-    background: var(--hr);
-}
-
-p + hr {
-    margin-top: 20px;
-}
-
-label.inline {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-article {
-    display: flex;
-    padding: 12px 15px 24px;
-}
-
-article icon {
-    width: 110px;
-    text-align: center;
-}
-
-article div {
-    padding-left: 28px;
-}
-
-article p {
-    font-size: 12px;
-    line-height: 18px;
-}
-h5 {
-    font-size: 14px;
-    font-weight: 600;
-    margin-bottom: 22px;
-}
-p {
-    line-height: 18px;
-}
-
-h6.dark {
-    color: var(--fg);
-}
+/*
+ * M3 REDESIGN (Tailwind-only): the sections, full-bleed outlineVariant
+ * dividers, the icon-row articles (M3 list items), the inline-toggle rows
+ * and the Warning dialog slot (headline-small + body-medium) are template
+ * utilities; h6 keeps the global M3 overline base (the `.dark` h6 sites
+ * drop the obsolete modifier). No scoped CSS remains.
+ */
 </style>

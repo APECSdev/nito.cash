@@ -4,36 +4,36 @@
 
         <div class="w-full max-w-[560px] md:max-w-[720px] flex-1 flex flex-col items-center justify-center px-[12px] py-[28px] md:px-[24px]">
             <!-- Hero mark (animated Rocketman Lottie — same artwork as Splash) -->
-            <div class="relative h-[180px] w-[180px]">
-                <div class="absolute inset-0 rounded-full bg-[#38bdf8]/20 blur-2xl" aria-hidden="true"></div>
+            <div class="relative h-[180px] w-[180px] [&_svg]:h-auto">
+                <div class="absolute inset-0 rounded-full bg-primary/25 blur-2xl" aria-hidden="true"></div>
                 <Animation type="rocketman" />
             </div>
 
             <!-- Onboarding card (dark surface: readable in light AND dark theme) -->
-            <div class="w-full mt-[20px] rounded-2xl border border-white/10 shadow-[0_18px_50px_-12px_rgba(20,40,80,0.45)] p-[22px] md:p-[36px] entrance setup-card">
+            <div class="w-full mt-[20px] rounded-[28px] bg-primary-container border-0 shadow-[0_3px_14px_rgba(0,0,0,0.18)] p-[22px] md:p-[36px] animate-rise">
                 <div class="flex items-center gap-[12px]">
-                    <span class="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full bg-secondary text-[#4a3410] text-[20px] font-semibold shrink-0">!</span>
-                    <h2 class="text-[22px] md:text-[28px] font-semibold text-white">Before you start</h2>
+                    <span class="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full bg-secondary text-secondary-fg text-[20px] font-medium shrink-0">!</span>
+                    <h2 class="text-[22px] md:text-[28px] font-medium text-on-primary-container">Before you start</h2>
                 </div>
 
-                <p class="text-[15px] leading-[22px] md:text-[17px] md:leading-[25px] mt-[14px] text-white/95">
-                    Nito.cash is a low-security wallet built for the <strong class="font-semibold">CONVENIENCE</strong>
+                <p class="text-[16px] leading-[24px] mt-[14px] text-on-primary-container/90">
+                    Nito.cash is a low-security wallet built for the <strong class="font-medium">CONVENIENCE</strong>
                     and <strong class="font-semibold">EDUCATION</strong> of newcomers to the Wonderful World of Crypto.
                 </p>
 
-                <p class="text-[15px] leading-[22px] md:text-[17px] md:leading-[25px] mt-[10px] text-white/95">
-                    We highly recommend that you <strong class="font-semibold">ONLY</strong> send &amp; receive
+                <p class="text-[16px] leading-[24px] mt-[10px] text-on-primary-container/90">
+                    We highly recommend that you <strong class="font-medium">ONLY</strong> send &amp; receive
                     small amounts of crypto(currency).
                 </p>
 
                 <ul class="mt-[16px] grid grid-cols-1 sm:grid-cols-3 gap-[10px]">
-                    <li class="rounded-xl bg-white/10 px-[13px] py-[12px] text-[13px] leading-[18px] text-white/95">
+                    <li class="rounded-[16px] bg-primary/12 px-[13px] py-[12px] text-[13px] leading-[18px] text-on-primary-container/90">
                         🔐 Your keys stay on this device — encrypted, never uploaded
                     </li>
-                    <li class="rounded-xl bg-white/10 px-[13px] py-[12px] text-[13px] leading-[18px] text-white/95">
+                    <li class="rounded-[16px] bg-primary/12 px-[13px] py-[12px] text-[13px] leading-[18px] text-on-primary-container/90">
                         🕶️ Shield stablecoins in the private pool — sender, receiver &amp; amount hidden
                     </li>
-                    <li class="rounded-xl bg-white/10 px-[13px] py-[12px] text-[13px] leading-[18px] text-white/95">
+                    <li class="rounded-[16px] bg-primary/12 px-[13px] py-[12px] text-[13px] leading-[18px] text-on-primary-container/90">
                         ⚡ Payments verify with zero-knowledge proofs, right in your browser
                     </li>
                 </ul>
@@ -186,24 +186,10 @@ export default {
 </script>
 
 <style scoped>
-.entrance {
-    animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-@keyframes rise {
-    from { opacity: 0; transform: translateY(16px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-/* Onboarding card surface: fixed dark gradient (independent of the light/dark
-   theme so the white text is ALWAYS readable). */
-.setup-card {
-    background: linear-gradient(170deg, #121b30 0%, #0a1020 100%);
-}
-
-/* Scoped child-root rule: styles the svgicon's root <svg> (a child component's
-   root receives this scope's data attribute). */
-main > div > div > svg {
-    height: auto;
-}
+/*
+ * M3 REDESIGN (Tailwind-only): the onboarding card is a primaryContainer
+ * tonal card (onPrimaryContainer text — readable in BOTH themes, replacing
+ * the fixed dark gradient); the entrance is the shared --animate-rise
+ * token; the hero svg sizing is a child variant. No scoped CSS remains.
+ */
 </style>

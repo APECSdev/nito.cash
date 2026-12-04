@@ -2,14 +2,14 @@
     <main>
         <!-- transition:fly={{ x: 20, duration: 200, opacity: 0, easing: quintOut }} -->
         <p v-if="notification"  @:click="notification = null"
-            class="cursor-pointer absolute top-[65px] left-0 w-full h-[55px] leading-[55px] text-center font-medium text-primary-fg bg-success z-10">
+            class="cursor-pointer absolute top-[65px] left-0 w-full h-[55px] leading-[55px] text-center font-medium text-[14px] tracking-[0.1px] text-success-fg bg-success z-10">
             {{notification}}
         </p>
 
         <!-- transition:fly={{ x: 20, duration: 200, opacity: 0, easing: quintOut }} -->
         <p
             v-if="error"
-            class="error cursor-pointer absolute top-[65px] left-0 w-full h-[55px] leading-[55px] text-center font-medium text-warning-fg bg-warning z-10"
+            class="error cursor-pointer absolute top-[65px] left-0 w-full h-[55px] leading-[55px] text-center font-medium text-[14px] tracking-[0.1px] text-warning-fg bg-warning z-10"
 
             @click="error = null">
             {{error}}
@@ -46,11 +46,10 @@ export default {
 
 <style scoped>
 /*
- * Phase D: the base `p` banner and its `p.error` variant are converted to
- * Tailwind utilities on the template above (the error banner swaps
- * `text-primary-fg`/`bg-success` for `text-warning-fg`/`bg-warning`). The
- * `error` class is kept as a state hook, now carrying no scoped CSS. The
- * banners render only when a notification/error is set (v-if), so this change
- * is invisible in the default state; parity verified by computed-style probe.
+ * M3 REDESIGN (Tailwind-only): the banners keep their full-width top-slot
+ * layout (their prominence is functional) and gain the M3 label-large type +
+ * the role-paired colors: success -> bg-success/text-success-fg (the M3
+ * green role), error -> bg-warning/text-warning-fg (the M3 error role —
+ * both theme-aware via the tokens). The `error` marker class is kept.
  */
 </style>

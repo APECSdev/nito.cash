@@ -1,38 +1,43 @@
 <template>
     <Popup :active="active">
         <div v-if="tx">
-            <section>
-                <header :class="{ incoming: tx.incoming, pending: !tx.persistence }">
-                    <h2>
-                        <strong v-if="tx.persistence">You {{ tx.incoming ? 'received' : 'sent' }} {{tx.value.value}}</strong>
-                        <strong v-else>{{ tx.incoming ? 'Receiving' : 'Sending' }} {{tx.value.value}}</strong>
+            <!-- M3 DIALOG: the amount is the headline (headline-small scale),
+                 the unit + fiat are supporting captions. The old
+                 amber/cyan/pending header BANDS are gone — M3 dialogs keep a
+                 plain surface; the `incoming`/`pending` marker classes are
+                 kept on the header (state hooks). -->
+            <section class="w-full max-w-[calc(var(--max-width)-48px)] animate-slide-in bg-list-bg rounded-[28px] overflow-hidden shadow-[0_12px_40px_rgba(0,0,0,0.25)]">
+                <header class="pt-[28px] px-[24px] text-center text-fg" :class="{ incoming: tx.incoming, pending: !tx.persistence }">
+                    <h2 class="flex items-baseline justify-center gap-[4px] font-medium">
+                        <strong v-if="tx.persistence" class="text-[28px] leading-[36px] font-medium">You {{ tx.incoming ? 'received' : 'sent' }} {{tx.value.value}}</strong>
+                        <strong v-else class="text-[28px] leading-[36px] font-medium">{{ tx.incoming ? 'Receiving' : 'Sending' }} {{tx.value.value}}</strong>
 
-                        <small>{{tx.value.unit}}</small>
+                        <small class="text-[14px] leading-[20px] text-fg-muted">{{tx.value.unit}}</small>
                     </h2>
 
-                    <small>{{tx.value.fiat}}</small>
+                    <small class="block mt-[2px] text-[14px] leading-[20px] text-fg-muted">{{tx.value.fiat}}</small>
                 </header>
 
-                <article>
-                    <div class="date">{{ formatDate(tx.timestamp, 'long') }}</div>
+                <article class="p-[24px] select-text bg-list-bg">
+                    <div class="block text-[11px] font-semibold opacity-50 mb-[18px]">{{ formatDate(tx.timestamp, 'long') }}</div>
 
-                    <h5>Transaction Hash</h5>
+                    <h5 class="text-[14px] font-semibold mt-[10px] mb-[2px]">Transaction Hash</h5>
 
-                    <a :href="explorerUrl" target="_blank">
+                    <a class="block text-[16px] font-normal mb-[18px] text-fg-link cursor-pointer hover:text-fg-hover" :href="explorerUrl" target="_blank">
                         {{ tx.hash.slice(0, 10) }} ... {{ tx.hash.slice(-10) }}
                     </a>
 
                     <div v-if="tx.receiver">
-                        <h5>Recipient</h5>
-                        <p>{{tx.receiver}}</p>
+                        <h5 class="text-[14px] font-semibold mt-[10px] mb-[2px]">Recipient</h5>
+                        <p class="block text-[16px] font-normal mb-[18px]">{{tx.receiver}}</p>
                     </div>
 
                     <div v-if="tx.reference">
-                        <h5>Reference</h5>
-                        <p>{{tx.reference}}</p>
+                        <h5 class="text-[14px] font-semibold mt-[10px] mb-[2px]">Reference</h5>
+                        <p class="block text-[16px] font-normal mb-[18px]">{{tx.reference}}</p>
                     </div>
 
-                    <footer>
+                    <footer class="pt-[10px]">
                         <Button
                             @click.native="close"
                             label="Done" />
@@ -156,104 +161,11 @@ export default {
 </script>
 
 <style scoped>
-@keyframes slideIn {
-    from {
-        transform: translate(0, 3%);
-    }
-    to {
-        transform: translate(0, 0);
-    }
-}
-
-section {
-    width: 100%;
-    max-width: calc(var(--max-width) - 48px);
-    animation: slideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    border-radius: 10px;
-    box-shadow: 0px 4px 30px rgba(0, 0, 0, 0.25);
-}
-
-header {
-    padding: 27px 0 26px;
-    background: var(--secondary);
-    color: var(--secondary-dark);
-    border-radius: 10px 10px 0 0;
-}
-
-header.incoming {
-    background: var(--trinary);
-    color: var(--trinary-dark);
-}
-
-header.pending {
-    background: var(--pending-header);
-    color: var(--pending-dark);
-}
-
-header h2 {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 8px;
-}
-
-header h2 strong {
-    font-weight: 600;
-    font-size: 20px;
-    line-height: 20px;
-}
-
-header h2 small {
-    font-size: 11px;
-    float: left;
-    line-height: 11px;
-    margin: 1px 0 0 2px;
-}
-
-header > small {
-    font-size: 11px;
-    display: block;
-    text-align: center;
-}
-
-article {
-    padding: 24px;
-    user-select: text;
-    background: var(--list-bg);
-    border-radius: 0 0 10px 10px;
-}
-
-article div .date {
-    display: block;
-    font-size: 11px;
-    font-weight: 600;
-    opacity: 0.5;
-    margin-bottom: 18px;
-}
-
-h5 {
-    font-size: 14px;
-    font-weight: 600;
-    margin-top: 10px;
-    margin-bottom: 2px;
-}
-
-p,
-a {
-    display: block;
-    font-size: 16px;
-    font-weight: 400;
-    margin-bottom: 18px;
-}
-a {
-    color: var(--fg-link);
-    cursor: pointer;
-}
-
-a:hover {
-    color: var(--fg-hover);
-}
-
-footer {
-    padding-top: 10px;
-}
+/*
+ * M3 REDESIGN (Tailwind-only): the dialog card, the amount-hero header,
+ * the article spacing and the old slideIn entrance (now the shared
+ * --animate-slide-in motion token) are template utilities; the
+ * `incoming`/`pending` marker classes are kept as state hooks; no scoped
+ * CSS remains.
+ */
 </style>

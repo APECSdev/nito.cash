@@ -56,26 +56,44 @@ export default {
          * relationship that cannot be expressed per-instance in utilities).
          */
         buttonClasses: function () {
-            /* Modern base: pill, semibold, gentle lift + halo on hover,
-               visible focus ring, pressed scale. (Marker classes for the
-               variants still live in `classObject`.) */
+            /* M3 BUTTONS (m3.material.io/components/buttons): the four
+               canonical variants mapped onto the existing props —
+                 filled  (default)   : primary / onPrimary
+                 tonal   (`secondary`): secondaryContainer / onSecondaryContainer
+                 outlined(`blank`)    : primary text + outline border
+                 error   (`warning`)  : error / onError
+               Full-pill shape, label-large type (medium weight), the M3
+               state-layer hovers (via the precomputed `*-hover` tokens /
+               8%-on-color overlays), M3 elevation-1 ON HOVER ONLY (filled
+               buttons rest FLAT), the M3 disabled treatment (container
+               onSurface@12%, content onSurface@38%), and the emphasized
+               motion curve. Marker classes for the variants still live in
+               `classObject`. */
             const c = [
                 'block',
                 'w-full',
-                'font-semibold',
+                'rounded-full',
+                'font-medium',
                 'tracking-[0.01em]',
-                'transition-[transform,box-shadow,filter,opacity]',
-                'duration-150',
-                'ease-out',
+                'transition-[background-color,box-shadow,transform,opacity]',
+                'duration-200',
+                'ease-[cubic-bezier(0.2,0,0,1)]',
                 'active:scale-[0.985]',
                 'focus-visible:ring-2',
                 'focus-visible:ring-ring',
             ]
 
-            /* Background + foreground (mutually exclusive variants). */
-            if (this.blank) {
-                /* `background: none` kept literal for exact parity. */
-                c.push('[background:none]', 'border', 'border-solid', 'border-fg', 'text-fg')
+            /* Background + foreground (mutually exclusive; disabled wins —
+               the M3 disabled treatment replaces the variant colors). */
+            if (this.disabled) {
+                if (this.blank) {
+                    c.push('bg-transparent', 'border', 'border-solid', 'border-fg/12', 'text-fg/40')
+                } else {
+                    c.push('bg-fg/12', 'text-fg/40')
+                }
+            } else if (this.blank) {
+                c.push('bg-transparent', 'border', 'border-solid', 'border-outline', 'text-primary',
+                    'hover:bg-primary/8', 'active:bg-primary/12')
             } else if (this.secondary) {
                 c.push('bg-secondary', 'text-secondary-fg', 'hover:bg-secondary-hover')
             } else if (this.warning) {
@@ -84,40 +102,25 @@ export default {
                 c.push('bg-primary', 'text-primary-fg', 'hover:bg-primary-hover')
             }
 
-            /* Font-size + height (`small` always 45px/13px, else 58px/15px with
+            /* Font-size + height (`small` always 45px/13px, else 58px/14px with
                the max-height:600px -> 52px override via the `short` variant).
                (Enlarged from 54px/14px — the full-bleed phone/tablet shell
                made the CTAs read small on modern devices.) */
             if (this.small) {
                 c.push('text-[13px]', 'h-[45px]')
             } else {
-                c.push('text-[15px]', 'h-[58px]', 'short:h-[52px]')
+                c.push('text-[14px]', 'h-[58px]', 'short:h-[52px]')
             }
 
-            /* Elevation (per variant, so the halo color matches the surface). */
-            if (this.blank || this.disabled) {
-                /* Flat — no halo for outline/disabled states. */
-            } else if (this.secondary) {
-                c.push('shadow-[0_10px_26px_-12px_rgba(255,197,85,0.65)]')
-            } else if (this.warning) {
-                c.push('shadow-[0_10px_26px_-12px_rgba(211,63,73,0.6)]')
-            } else {
-                c.push('shadow-[0_10px_26px_-12px_rgba(47,102,224,0.55)]')
+            /* Elevation: M3 filled/tonal/error buttons rest FLAT and gain
+               elevation level 1 on hover only. Outlined never elevates. */
+            if (!this.disabled && !this.loading && !this.blank) {
+                c.push('hover:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_1px_3px_1px_rgba(0,0,0,0.15)]')
             }
-
-            if (!this.disabled && !this.loading) {
-                c.push('hover:-translate-y-[1px]', 'hover:brightness-110')
-            }
-
-            /* Border-radius. NOTE: `double` is now a fully-rounded pill too —
-               the old flush-halves join (0-radius inner corners + a 1px
-               --bg divider, “buttons touching”) read as cramped; the pair
-               now gets its spacing from the Footer gap (below). */
-            c.push('rounded-[30px]')
 
             /* State. */
             if (this.loading) c.push('pointer-events-none')
-            if (this.disabled) c.push('pointer-events-none', 'opacity-50')
+            if (this.disabled) c.push('pointer-events-none')
 
             return c
         }

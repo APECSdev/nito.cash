@@ -1,23 +1,23 @@
 <template>
     <Popup active>
-        <section>
-            <header>Backup your wallet</header>
+        <section class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-48px)] max-w-[calc(var(--max-width)-48px)] bg-list-bg rounded-[28px] overflow-hidden shadow-[0_12px_40px_rgba(0,0,0,0.25)]">
+            <header class="pt-[24px] px-[24px] text-center text-[24px] leading-[32px] font-normal text-fg">Backup your wallet</header>
 
-            <article>
-                <div class="animation">
+            <article class="px-[24px] pt-[20px]">
+                <div class="block h-[140px] mb-[30px]">
                     <Animation type="president" />
                 </div>
 
-                <p>
+                <p class="text-center mb-[20px] text-[14px] leading-[20px] tracking-[0.25px] text-fg">
                     If you use your browser in Incognito mode, or your browser cache is reset, you can lose your funds.
                 </p>
 
-                <p>
+                <p class="text-center mb-[20px] text-[14px] leading-[20px] tracking-[0.25px] text-fg">
                     <strong>Would you like to backup your wallet now?</strong>
                 </p>
             </article>
 
-            <footer>
+            <footer class="flex p-0 px-[24px] pb-[24px]">
                 <Button @click.native="deny" label="Not now" double />
                 <Button @click.native="confirm" label="Show my backup" double />
             </footer>
@@ -75,49 +75,10 @@ export default {
 </script>
 
 <style scoped>
-section {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: calc(100% - 48px);
-    max-width: calc(var(--max-width) - 48px);
-    transform: translate(-50%, -50%);
-    background: var(--list-bg);
-    border-radius: 10px;
-}
-
-header {
-    padding: 20px 0;
-    background: var(--warning);
-    color: var(--warning-fg);
-    text-align: center;
-    border-radius: 10px 10px 0 0;
-    font-size: 16px;
-    font-weight: 600;
-    text-transform: uppercase;
-}
-
-.animation {
-    display: block;
-    height: 140px;
-    margin-bottom: 30px;
-}
-
-article {
-    padding: 36px 24px 0;
-}
-
-p {
-    text-align: center;
-    margin-bottom: 20px;
-}
-
-p strong {
-    font-weight: 600;
-}
-
-footer {
-    display: flex;
-    padding: 0 24px 24px;
-}
+/*
+ * M3 REDESIGN (Tailwind-only): the dialog card (28dp corners, surface,
+ * elevation shadow), the headline header (no colored band — M3 dialogs keep
+ * plain surface) and the article/footer spacing are utilities on the
+ * template; no scoped CSS remains.
+ */
 </style>

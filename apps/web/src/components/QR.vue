@@ -1,9 +1,9 @@
 <template>
-    <main class="qr">
+    <main class="qr block relative w-[300px] h-[300px] mx-auto">
         <!-- placeholder for QRCode -->
         <!-- NOTE (Vue 3): `v-html` overrides element children, so this div must
              stay empty (the old inner comment tripped the Vue 3 compiler). -->
-        <div v-html="qr"></div>
+        <div v-html="qr" class="absolute top-[7px] left-[7px] [&_svg]:absolute [&_svg]:top-0 [&_svg]:left-0 [&_svg_path]:fill-bg"></div>
 
         <!-- <svg width="204" height="204" xmlns="http://www.w3.org/2000/svg">
             <path
@@ -70,35 +70,9 @@ export default {
 </script>
 
 <style scoped>
-main {
-    display: block;
-    /* background: var(--box-bg); */
-    width: 100%;
-    padding: 30px 0;
-    border-radius: 10px;
-}
-
-.qr {
-    display: block;
-    position: relative;
-    width: 300px;
-    height: 300px;
-    margin: 0 auto;
-}
-
-svg,
-div {
-    position: absolute;
-    top: 0px;
-    left: 0px;
-}
-
-div {
-    top: 7px;
-    left: 7px;
-}
-
-svg path {
-    fill: var(--bg);
-}
+/*
+ * M3 REDESIGN (Tailwind-only): the layout (block/relative/300x300/mx-auto,
+ * the child offsets, the module tint) is utilities on the template above via
+ * arbitrary child variants; no scoped CSS remains.
+ */
 </style>

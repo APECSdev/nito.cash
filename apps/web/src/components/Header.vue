@@ -1,35 +1,50 @@
 <template>
-    <header class="shrink-0">
-        <button @click="loadDashboard">
-            <svgicon v-if="!secondary" icon="back" width="24" height="24" :fill="false" :original="true"></svgicon>
-
-            <span v-if="!secondary">{{label}}</span>
-            <span class="secondary" v-if="secondary">{{label}}</span>
+    <!-- M3 center-aligned TOP APP BAR (m3.material.io/components/app-bars):
+         translucent surface + blur, 65px tall (the Modal slot calc depends
+         on it), icon buttons with the 8%/12% state layers, the title in
+         title-large type. NO divider hairline (M3 bars separate by surface
+         tint alone). All styling is Tailwind utilities. -->
+    <header class="relative flex items-center w-full h-[65px] shrink-0 bg-header-bg backdrop-blur-[14px] backdrop-saturate-150">
+        <button
+            v-if="!secondary"
+            @click="loadDashboard"
+            aria-label="Back"
+            class="ml-[8px] flex items-center justify-center w-[48px] h-[48px] rounded-full text-fg transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-fg/8 active:bg-fg/12 [&_svg]:fill-current">
+            <svgicon icon="back" width="24" height="24" :fill="false" :original="true"></svgicon>
         </button>
 
-        <button v-if="secondary" class="right" @click="goBack">
-            <svg width="15" height="15" xmlns="http://www.w3.org/2000/svg">
-                <path
-                    d="M6.279 7.339L.53 1.59a.75.75 0 111.06-1.06L7.34 6.277 13.087.53a.75.75 0 011.06 1.06L8.4 7.34l5.75
-                    5.75a.75.75 0 11-1.06 1.06L7.34 8.4l-5.75 5.75a.75.75 0 01-1.061-1.06l5.75-5.75z"
-                    fill="#FFF"
-                    fill-rule="nonzero" />
-            </svg>
-        </button>
+        <span class="absolute inset-x-0 text-center pointer-events-none text-fg text-[22px] leading-[28px] font-normal">
+            {{label}}
+        </span>
 
-        <div v-if="help">
+        <div v-if="help" class="absolute right-[8px]">
             <button
                 @click="showHelp = true"
-                class="right">
+                aria-label="Help"
+                class="flex items-center justify-center w-[48px] h-[48px] rounded-full text-fg transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-fg/8 active:bg-fg/12">
                 <svg width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <circle cx="9" cy="9" r="8" stroke="#fff" stroke-width="2" />
-                    <path fill="#fff" d="M8 8h2v5H8z" />
-                    <circle cx="9" cy="6" r="1" fill="#fff" />
+                    <circle cx="9" cy="9" r="8" stroke="currentColor" stroke-width="2" />
+                    <path fill="currentColor" d="M8 8h2v5H8z" />
+                    <circle cx="9" cy="6" r="1" fill="currentColor" />
                 </svg>
             </button>
 
             <!-- <Help :active="showHelp" /> -->
         </div>
+
+        <button
+            v-if="secondary"
+            @click="goBack"
+            aria-label="Close"
+            class="absolute right-[8px] flex items-center justify-center w-[48px] h-[48px] rounded-full text-fg transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-fg/8 active:bg-fg/12">
+            <svg width="15" height="15" xmlns="http://www.w3.org/2000/svg">
+                <path
+                    d="M6.279 7.339L.53 1.59a.75.75 0 111.06-1.06L7.34 6.277 13.087.53a.75.75 0 011.06 1.06L8.4 7.34l5.75
+                    5.75a.75.75 0 11-1.06 1.06L7.34 8.4l-5.75 5.75a.75.75 0 01-1.061-1.06l5.75-5.75z"
+                    fill="currentColor"
+                    fill-rule="nonzero" />
+            </svg>
+        </button>
     </header>
 </template>
 
@@ -75,67 +90,11 @@ export default {
 </script>
 
 <style scoped>
-/* REDESIGN: the old primary-gradient banner is replaced by a minimal,
-   translucent, blurred bar with a hairline divider. Height stays 65px
-   (Modal's slot calc(100% - 65px) and several views depend on it). */
-header {
-    display: flex;
-    position: relative;
-    width: 100%;
-    background: var(--header-bg);
-    -webkit-backdrop-filter: blur(14px) saturate(1.4);
-    backdrop-filter: blur(14px) saturate(1.4);
-}
-
-header::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 1px;
-    background: var(--hr);
-}
-
-button:first-of-type {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    height: 65px;
-    background: none;
-    color: var(--fg);
-    padding: 0 20px;
-    font-size: 16px;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-}
-
-/* Theme-aware icons: CSS `fill` beats the SVGs' presentation attributes
-   (the inline help/close glyphs hardcode #FFF; the compiled back icon
-   defaults to black) — both now follow the button color. */
-header button svg,
-header button :deep(svg *) {
-    fill: currentColor;
-}
-
-button.right {
-    position: absolute;
-    top: 2px;
-    right: 0px;
-    width: 61px;
-    height: 61px;
-    background: none;
-    color: var(--fg);
-}
-
-button span {
-    flex: 1;
-    text-align: center;
-    padding-right: 23px;
-    font-weight: 600;
-}
-
-span.secondary {
-    padding-left: 30px;
-}
+/*
+ * M3 REDESIGN (Tailwind-only): the scoped CSS is GONE — the translucent
+ * bar, the icon-button state layers, the center-aligned title and the
+ * currentColor icon tinting all live as Tailwind utilities on the template
+ * above. Height stays 65px (Modal's slot calc(100% - 65px) depends on it);
+ * the hairline divider is dropped per M3 (surface tint separates the bar).
+ */
 </style>

@@ -1,11 +1,11 @@
 <template>
     <Popup :active="active">
-        <section>
-            <header>Passkey assistant — SeedVault backup</header>
+        <section class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-48px)] max-w-[calc(var(--max-width)-48px)] max-h-[calc(100%-48px)] overflow-y-auto bg-list-bg rounded-[28px] shadow-[0_12px_40px_rgba(0,0,0,0.25)] [-webkit-overflow-scrolling:touch]">
+            <header class="pt-[24px] px-[24px] text-center text-[24px] leading-[32px] font-normal text-fg">Passkey assistant — SeedVault backup</header>
 
-            <article>
+            <article class="p-[20px]">
                 <!-- ============ UNSUPPORTED ============ -->
-                <p v-if="!supported" class="note">
+                <p v-if="!supported" class="note text-[13px] leading-[20px] text-fg-muted mb-[12px] [&_strong]:text-fg">
                     <strong>This browser has no passkey support.</strong>
                     Use <em>Create SeedVault</em> to write the recovery phrase
                     down instead. Nothing was saved.
@@ -14,7 +14,7 @@
                 <template v-else>
                     <!-- ============ IDLE (no backup yet) ============ -->
                     <div v-if="state === 'idle' && !saved">
-                        <p class="note">
+                        <p class="note text-[13px] leading-[20px] text-fg-muted mb-[12px] [&_strong]:text-fg">
                             Save this wallet's 24-word recovery phrase to a
                             <strong>passkey</strong>. The phrase is encrypted with a key
                             derived from your passkey (WebAuthn PRF extension) — the key
@@ -22,7 +22,7 @@
                             server.
                         </p>
 
-                        <p class="note">
+                        <p class="note text-[13px] leading-[20px] text-fg-muted mb-[12px] [&_strong]:text-fg">
                             Anyone who can unlock this passkey on a supported device can
                             restore the wallet. Keep the written SeedVault as well.
                         </p>
@@ -30,13 +30,13 @@
 
                     <!-- ============ IDLE (backup exists) ============ -->
                     <div v-if="state === 'idle' && saved">
-                        <p class="note">
+                        <p class="note text-[13px] leading-[20px] text-fg-muted mb-[12px] [&_strong]:text-fg">
                             <strong>Passkey backup found.</strong>
                             Saved {{ savedDate }}. Unlock the passkey to restore this
                             wallet on this device.
                         </p>
 
-                        <p class="note">
+                        <p class="note text-[13px] leading-[20px] text-fg-muted mb-[12px] [&_strong]:text-fg">
                             The encrypted backup lives in THIS browser. A synced passkey
                             (iCloud / Google) can be used from your other devices, but
                             you must save the backup there first.
@@ -44,32 +44,32 @@
                     </div>
 
                     <!-- ============ BUSY ============ -->
-                    <p v-if="state === 'working'" class="note">
+                    <p v-if="state === 'working'" class="note text-[13px] leading-[20px] text-fg-muted mb-[12px] [&_strong]:text-fg">
                         <Spinner />
                         {{ busyLabel }}
                     </p>
 
                     <!-- ============ DONE ============ -->
-                    <p v-if="state === 'saved'" class="note success">
+                    <p v-if="state === 'saved'" class="note success text-[13px] leading-[20px] text-fg-muted mb-[12px] [&_strong]:text-primary">
                         <strong>Saved to your passkey.</strong>
                         The recovery phrase is encrypted in this browser and can only be
                         decrypted by this passkey.
                     </p>
 
-                    <p v-if="state === 'restored'" class="note success">
+                    <p v-if="state === 'restored'" class="note success text-[13px] leading-[20px] text-fg-muted mb-[12px] [&_strong]:text-primary">
                         <strong>Wallet restored.</strong>
                         The recovery phrase was decrypted with your passkey and the wallet
                         has been re-imported.
                     </p>
 
                     <!-- ============ ERROR ============ -->
-                    <p v-if="state === 'error'" class="note error">
+                    <p v-if="state === 'error'" class="note error text-[13px] leading-[20px] text-fg-muted mb-[12px] [&_strong]:text-warning-text">
                         <strong>Could not complete.</strong>
                         {{ error }}
                     </p>
 
                     <!-- ============ ACTIONS ============ -->
-                    <footer>
+                    <footer class="flex flex-col gap-[10px] mt-[16px]">
                         <template v-if="state === 'idle'">
                             <Button
                                 v-if="!saved"
@@ -283,55 +283,10 @@ export default {
 </script>
 
 <style scoped>
-section {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: calc(100% - 48px);
-    max-width: calc(var(--max-width) - 48px);
-    max-height: calc(100% - 48px);
-    overflow-y: auto;
-    transform: translate(-50%, -50%);
-    background: var(--list-bg);
-    border-radius: 10px;
-}
-
-header {
-    padding: 20px 0;
-    background: var(--primary);
-    color: var(--primary-fg);
-    text-align: center;
-    border-radius: 10px 10px 0 0;
-    font-size: 16px;
-}
-
-article {
-    padding: 20px;
-}
-
-.note {
-    font-size: 13px;
-    line-height: 20px;
-    color: var(--fg-muted);
-    margin-bottom: 12px;
-}
-
-.note strong {
-    color: var(--fg);
-}
-
-.note.success strong {
-    color: var(--primary);
-}
-
-.note.error strong {
-    color: var(--warning-text);
-}
-
-footer {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 16px;
-}
+/*
+ * M3 REDESIGN (Tailwind-only): the dialog card + headline header are
+ * utilities; the `.note` paragraphs carry their type + state colors inline
+ * (plain/success/error strong tints via arbitrary child variants); the
+ * `note` / `success` / `error` marker classes are kept; no scoped CSS.
+ */
 </style>

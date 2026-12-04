@@ -1,20 +1,20 @@
 <template>
     <Popup :active="active">
-        <section>
-            <header>SeedVault — wallet backup</header>
+        <section class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-48px)] max-w-[calc(var(--max-width)-48px)] max-h-[calc(100%-48px)] overflow-y-auto bg-list-bg rounded-[28px] shadow-[0_12px_40px_rgba(0,0,0,0.25)] [-webkit-overflow-scrolling:touch]">
+            <header class="pt-[24px] px-[24px] text-center text-[24px] leading-[32px] font-normal text-fg">SeedVault — wallet backup</header>
 
-            <article>
-                <p class="seed-warning">
+            <article class="px-[24px] pt-[24px] pb-[16px]">
+                <p class="seed-warning text-[14px] leading-[20px] mb-[16px] text-fg">
                     <strong>Write these words down and keep them safe.</strong>
                     This is the ONLY way to recover this wallet. Anyone with
                     these words can spend your funds — never share them.
                 </p>
 
-                <div class="seed-words">
+                <div class="seed-words grid grid-cols-3 gap-[6px] pt-[14px] px-[12px] pb-[14px] bg-box-bg border border-solid border-input-border rounded-[16px] text-[13px] leading-[18px] text-center break-words select-all">
                     <span v-for="(word, index) of words" :key="index">{{word}}</span>
                 </div>
 
-                <footer>
+                <footer class="flex flex-col gap-[8px] pt-[16px] pb-[8px]">
                     <Button @click.native="copy" :label="copied ? 'Copied ✓' : 'Copy SeedVault'" />
 
                     <Button
@@ -108,64 +108,11 @@ export default {
 </script>
 
 <style scoped>
-section {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: calc(100% - 48px);
-    max-width: calc(var(--max-width) - 48px);
-    max-height: calc(100% - 48px);
-    overflow-y: auto;
-    transform: translate(-50%, -50%);
-    background: var(--list-bg);
-    border-radius: 10px;
-}
-
-header {
-    padding: 20px 0;
-    background: var(--warning);
-    color: var(--warning-fg);
-    text-align: center;
-    border-radius: 10px 10px 0 0;
-    font-size: 16px;
-    font-weight: 600;
-    text-transform: uppercase;
-}
-
-article {
-    padding: 24px 24px 16px;
-}
-
-p.seed-warning {
-    font-size: 13px;
-    line-height: 19px;
-    margin-bottom: 16px;
-}
-
-p.seed-warning strong {
-    font-weight: 600;
-}
-
-div.seed-words {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-    padding: 14px 12px;
-    background: var(--box-bg);
-    border: 1px solid var(--input-border);
-    border-radius: 10px;
-    font-size: 13px;
-    line-height: 18px;
-    text-align: center;
-    word-break: break-word;
-    user-select: all;
-}
-
-footer {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding-top: 16px;
-    padding-bottom: 8px;
-}
+/*
+ * M3 REDESIGN (Tailwind-only): the dialog card (28dp corners + scroll
+ * containment), the headline header, the word grid (an M3 outlined card:
+ * surface, outline border, 16dp corners) and the footer spacing are template
+ * utilities; the `seed-warning`/`seed-words` classes are kept as hooks; no
+ * scoped CSS remains.
+ */
 </style>

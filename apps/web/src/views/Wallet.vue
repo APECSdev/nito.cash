@@ -10,10 +10,10 @@
                 class="rounded-[8px] px-[6px] py-[8px] text-[14px] font-semibold leading-[20px] border"
                 :class="w.id === wallet.id
                     ? 'bg-primary text-primary-fg border-transparent'
-                    : 'bg-box-bg text-muted border-input-border'"
+                    : 'bg-box-bg text-fg-muted border-input-border'"
             >
                 {{w.name}}
-                <div class="text-[12px] font-medium leading-[13px]" :class="w.id === wallet.id ? 'text-white/95' : 'text-muted'">
+                <div class="text-[12px] font-medium leading-[13px]" :class="w.id === wallet.id ? 'text-primary-fg/90' : 'text-fg-muted'">
                     {{w.privacy === 'nito' ? 'shielded' : 'transparent'}} · {{w.kind}}
                 </div>
             </button>
@@ -37,13 +37,13 @@
                     {{shieldedBalance}} <small class="text-[16px] font-semibold">PUSD</small>
                 </div>
 
-                <div class="text-[13px] font-semibold text-muted text-center mt-[8px]">
+                <div class="text-[13px] font-semibold text-fg-muted text-center mt-[8px]">
                     {{getNoteCount}} note(s) · {{getLeaves.length}} tree leaf(s)
                 </div>
 
                 <!-- Note list -->
                 <div v-for="note of getNotes" :key="note.nf"
-                    class="mt-[12px] text-[13px] font-semibold text-muted">
+                    class="mt-[12px] text-[13px] font-semibold text-fg-muted">
                     <span v-if="note.spent">(spent) </span>
                     {{fmtPusd(note.value)}} PUSD · cm {{shorten(note.cm)}}
                 </div>
@@ -53,11 +53,11 @@
                      carrier.js). Share it out-of-band; the PoC has no
                      on-chain registry yet. -->
                 <div class="mt-[16px]">
-                    <div class="text-[12px] font-semibold text-muted">
+                    <div class="text-[12px] font-semibold text-fg-muted">
                         Your Nito Cash address (delivery point)
                     </div>
                     <div class="flex items-center justify-between gap-[8px] mt-[4px]">
-                        <div class="text-[12px] font-medium text-muted break-all px-[8px]">
+                        <div class="text-[12px] font-medium text-fg-muted break-all px-[8px]">
                             {{deliveryPointHex || '—'}}
                         </div>
                         <Button v-if="deliveryPointHex" @click.native="copyDeliveryPoint"
@@ -66,7 +66,7 @@
                     <!-- What this string IS (first-time visitors have no
                          idea what a "delivery point" is — make the send/`receive
                          roles explicit). -->
-                    <div class="mt-[6px] text-[11px] font-medium text-muted leading-[16px]">
+                    <div class="mt-[6px] text-[11px] font-medium text-fg-muted leading-[16px]">
                         This is your SHIELDED payment address — share it with the sender to receive
                         private PUSD. It is NOT your BCH address (use Receive for that).
                     </div>
@@ -78,7 +78,7 @@
                         <Button :label="scanBusy ? 'Checking…' : 'Check for incoming PUSD'"
                             :disabled="scanBusy || actionBusy"
                             @click.native="checkIncoming" />
-                        <div v-if="scanReport" class="mt-[6px] text-[11px] font-medium text-muted">
+                        <div v-if="scanReport" class="mt-[6px] text-[11px] font-medium text-fg-muted">
                             {{scanReport}}
                         </div>
                     </div>
@@ -90,7 +90,7 @@
                     <div v-if="role2Pools.length > 1" class="flex flex-wrap gap-[6px]">
                         <button v-for="pool in role2Pools" :key="pool.id" type="button"
                             class="px-[10px] py-[4px] rounded-[6px] text-[11px] font-semibold border transition-colors"
-                            :class="pool.id === role2PoolId ? 'border-primary bg-list-bg text-fg' : 'border-input-border text-muted'"
+                            :class="pool.id === role2PoolId ? 'border-primary bg-list-bg text-fg' : 'border-input-border text-fg-muted'"
                             @click="role2PoolId = pool.id">
                             {{pool.variant === 'v3' ? 'v4' : pool.outputs === 3 ? '3-out' : '2-out'}}
                         </button>
@@ -103,19 +103,19 @@
                     <div v-if="role2Pool.stageLabel" class="mt-[2px] text-[11px] font-semibold uppercase tracking-wide text-primary">
                         {{role2Pool.stageLabel}}
                     </div>
-                    <div class="mt-[6px] flex items-center justify-between text-[12px] font-semibold text-muted">
+                    <div class="mt-[6px] flex items-center justify-between text-[12px] font-semibold text-fg-muted">
                         <span>Blanks held</span>
                         <span class="text-fg">{{poolBlankInfo ? poolBlankInfo.blanks : '—'}}</span>
                     </div>
-                    <div class="mt-[4px] flex items-center justify-between text-[12px] font-semibold text-muted">
+                    <div class="mt-[4px] flex items-center justify-between text-[12px] font-semibold text-fg-muted">
                         <span>Actions remaining</span>
                         <span class="text-fg">{{poolBlankInfo ? poolBlankInfo.actions : '—'}}</span>
                     </div>
-                    <div v-if="role2Pool.vending" class="mt-[4px] flex items-center justify-between text-[12px] font-semibold text-muted">
+                    <div v-if="role2Pool.vending" class="mt-[4px] flex items-center justify-between text-[12px] font-semibold text-fg-muted">
                         <span>Vending price</span>
                         <span class="text-fg">{{role2Pool.vending.priceSats}} sats / blank</span>
                     </div>
-                    <div v-if="role2Pool.vending" class="mt-[4px] text-[11px] font-medium text-muted break-all">
+                    <div v-if="role2Pool.vending" class="mt-[4px] text-[11px] font-medium text-fg-muted break-all">
                         Machine {{role2Pool.vending.lockingBytecode}}
                     </div>
                     <!-- G5 — the permissionless blank BUY (the visitor path:
@@ -147,26 +147,26 @@
                         {{activeAction}}
                     </div>
 
-                    <p class="text-[13px] leading-[20px] text-muted mt-[8px]">
+                    <p class="text-[13px] leading-[20px] text-fg-muted mt-[8px]">
                         {{actionDescription}}
                     </p>
 
                     <!-- The SHIELD flow's balance context: what the user can
                          shield RIGHT NOW (the transparent/Naked-Cash balance).
                          First users need the number before the input. -->
-                    <p v-if="activeAction === 'Shield'" class="mt-[8px] text-[12px] font-semibold text-muted">
+                    <p v-if="activeAction === 'Shield'" class="mt-[8px] text-[12px] font-semibold text-fg-muted">
                         Available to shield:
                         <span class="text-fg">{{pusdBalance}} PUSD</span>
-                        <span class="text-muted font-medium">(your transparent balance)</span>
+                        <span class="text-fg-muted font-medium">(your transparent balance)</span>
                     </p>
                     <!-- The first-time visitor's "where do I even get PUSD?"
                          — CashTokens arrive at the regular BCH address. -->
-                    <p v-if="activeAction === 'Shield' && !pusdBalanceRaw" class="mt-[4px] text-[11px] font-medium text-muted leading-[16px]">
+                    <p v-if="activeAction === 'Shield' && !pusdBalanceRaw" class="mt-[4px] text-[11px] font-medium text-fg-muted leading-[16px]">
                         No PUSD yet? ParyonUSD (PUSD) is a Bitcoin Cash CashToken — have it sent to
                         your regular BCH address (Receive screen) and it will show up here.
                     </p>
 
-                    <label class="block mt-[12px] text-[12px] font-semibold text-muted">
+                    <label class="block mt-[12px] text-[12px] font-semibold text-fg-muted">
                         Amount (PUSD)
                     </label>
                     <input v-model="actionAmount" type="text" inputmode="decimal"
@@ -175,7 +175,7 @@
                         class="mt-[4px] w-full rounded-[8px] border border-input-border bg-input-bg px-[10px] py-[8px] text-[14px] font-semibold text-fg" />
 
                     <template v-if="activeAction === 'Transfer'">
-                        <label class="block mt-[12px] text-[12px] font-semibold text-muted">
+                        <label class="block mt-[12px] text-[12px] font-semibold text-fg-muted">
                             Recipient Nito Cash address (their delivery point)
                         </label>
                         <input v-model="transferTo" type="text" spellcheck="false"
@@ -195,7 +195,7 @@
                         </p>
                     </div>
 
-                    <div v-if="actionResult" class="mt-[10px] text-[12px] font-semibold text-muted break-all">
+                    <div v-if="actionResult" class="mt-[10px] text-[12px] font-semibold text-fg-muted break-all">
                         Broadcast — txid {{actionResult}}
                     </div>
                 </div>
@@ -211,15 +211,15 @@
                     {{pusdBalance}} <small class="text-[16px] font-semibold">PUSD</small>
                 </div>
 
-                <div class="text-[13px] font-semibold text-muted text-center mt-[8px]">
+                <div class="text-[13px] font-semibold text-fg-muted text-center mt-[8px]">
                     {{pusdNote}}
                 </div>
 
                 <!-- Asset list -->
                 <div v-for="asset of wallet.assets" :key="asset.symbol"
                     class="mt-[14px] flex items-center justify-between text-[14px] font-semibold">
-                    <span class="text-fg">{{asset.symbol}} <small class="text-muted font-medium">{{asset.label}}</small></span>
-                    <span :class="asset.status === 'active' ? 'text-muted' : 'text-warning-text'">
+                    <span class="text-fg">{{asset.symbol}} <small class="text-fg-muted font-medium">{{asset.label}}</small></span>
+                    <span :class="asset.status === 'active' ? 'text-fg-muted' : 'text-warning-text'">
                         {{asset.status === 'active' ? 'available' : asset.status}}
                     </span>
                 </div>
@@ -235,7 +235,7 @@
                     Shielded cash-tokens
                 </div>
 
-                <p class="text-[13px] leading-[20px] text-muted text-center mt-[12px]">
+                <p class="text-[13px] leading-[20px] text-fg-muted text-center mt-[12px]">
                     Nito Cash shields ONE asset (PUSD) for the PoC. Nito Vault generalizes the
                     same note + nullifier + Groth16 design to ANY CashToken — the circuit
                     carries the asset category as a witness and the covenant holds multiple
@@ -258,15 +258,15 @@
                     {{solBalance === null ? '\u2014' : solBalance}} <small class="text-[14px] font-semibold">SOL</small>
                 </div>
 
-                <div v-if="solAddress" class="text-[12px] font-medium text-muted text-center mt-[6px] break-all px-[8px]">
+                <div v-if="solAddress" class="text-[12px] font-medium text-fg-muted text-center mt-[6px] break-all px-[8px]">
                     {{solAddress}}
                 </div>
 
                 <!-- Asset list -->
                 <div v-for="asset of wallet.assets" :key="asset.symbol"
                     class="mt-[14px] flex items-center justify-between text-[14px] font-semibold">
-                    <span class="text-fg">{{asset.symbol}} <small class="text-muted font-medium">{{asset.label}}</small></span>
-                    <span :class="asset.status === 'active' ? 'text-muted' : 'text-warning-text'">
+                    <span class="text-fg">{{asset.symbol}} <small class="text-fg-muted font-medium">{{asset.label}}</small></span>
+                    <span :class="asset.status === 'active' ? 'text-fg-muted' : 'text-warning-text'">
                         {{asset.status === 'active' ? 'available' : asset.status}}
                     </span>
                 </div>

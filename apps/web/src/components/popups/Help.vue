@@ -1,6 +1,6 @@
 <template>
     <Popup :active="active" solid>
-        <div>
+        <div class="h-full">
             help me!
 <!--
             <header
@@ -103,90 +103,10 @@ export default {
 </script>
 
 <style scoped>
-div {
-    height: 100%;
-}
-
-header {
-    display: flex;
-    position: relative;
-    width: 100%;
-}
-
-button:first-of-type {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    height: 65px;
-    background: var(--primary);
-    color: var(--primary-fg);
-    padding: 0 20px;
-    font-size: 16px;
-}
-
-button.right {
-    position: absolute;
-    top: 5px;
-    right: 0px;
-    width: 61px;
-    height: 60px;
-    background: none;
-}
-
-button span {
-    flex: 1;
-    text-align: center;
-    padding-right: 23px;
-    font-weight: 600;
-}
-
-article {
-    height: calc(100vh - 65px);
-    padding: 25px 24px;
-}
-
-@media (max-height: 660px) {
-    article {
-        overflow-y: auto;
-        -webkit-overflow-scrolling: touch;
-    }
-}
-
-h4 {
-    font-weight: 600;
-    margin-bottom: 10px;
-}
-
-p {
-    margin-bottom: 25px;
-    font-size: 12px;
-    line-height: 18px;
-}
-
-li {
-    display: flex;
-    justify-content: space-between;
-    line-height: 30px;
-    border-bottom: 1px solid var(--hr);
-}
-
-li:last-of-type {
-    border-bottom: none;
-}
-
-li strong {
-    color: var(--primary);
-    font-weight: 600;
-    width: 30px;
-}
-
-li span {
-    text-align: left;
-    width: 110px;
-}
-
-li span:last-of-type {
-    text-align: right;
-    width: 130px;
-}
+/*
+ * M3 REDESIGN (Tailwind-only): this popup is a dead placeholder (the
+ * live template is a single div; the IOTA-era header/article/list below it
+ * is commented out); the scoped CSS styled only that dead markup and is
+ * removed with it — no scoped CSS remains.
+ */
 </style>

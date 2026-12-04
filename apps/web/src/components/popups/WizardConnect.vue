@@ -3,26 +3,26 @@
         <Transition name="wc-fade">
             <div
                 v-show="active"
-                class="wc-overlay"
+                class="fixed inset-0 z-[9999] flex items-end justify-center p-0 sm:items-center sm:p-[24px]"
                 role="dialog"
                 aria-modal="true"
                 aria-label="Connect your wallet"
             >
                 <!-- Backdrop (click to close). -->
-                <div class="wc-backdrop" @click="close"></div>
+                <div class="absolute inset-0 bg-[rgba(6,9,16,0.62)] backdrop-blur-[6px] [-webkit-backdrop-filter:blur(6px)]" @click="close"></div>
 
                 <!-- Card (bottom-sheet on phones, centered dialog ≥sm). -->
-                <div class="wc-card">
-                    <div class="wc-head">
+                <div class="wc-card relative w-full max-w-[440px] max-h-[92vh] overflow-y-auto bg-list-bg text-fg border border-solid border-frame-border rounded-t-[28px] shadow-[0_-12px_48px_rgba(0,0,0,0.45),0_30px_90px_rgba(0,0,0,0.35)] p-[18px] pb-[20px] sm:rounded-[28px] sm:p-[22px] sm:pb-[24px] [-webkit-overflow-scrolling:touch]">
+                    <div class="flex items-start justify-between gap-[12px]">
                         <div>
-                            <div class="wc-kicker">WizardConnect</div>
-                            <h3 class="wc-title">Connect your wallet</h3>
+                            <div class="text-[11px] leading-[16px] font-medium tracking-[0.5px] uppercase text-primary">WizardConnect</div>
+                            <h3 class="text-[22px] leading-[28px] font-normal mt-[2px]">Connect your wallet</h3>
                         </div>
-                        <button class="wc-x" @click="close" aria-label="Close">✕</button>
+                        <button class="flex items-center justify-center w-[32px] h-[32px] rounded-full text-fg-muted bg-transparent border-0 cursor-pointer transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-fg/8 active:bg-fg/12" @click="close" aria-label="Close">✕</button>
                     </div>
 
-                    <div class="wc-body">
-                        <p class="wc-intro">
+                    <div class="mt-[10px]">
+                        <p class="text-[14px] leading-[20px] tracking-[0.25px] text-fg-muted">
                             Scan the QR — or paste the Connection URI — with a
                             WizardConnect-compatible wallet (Selene, Paytaca, Cashonize, …)
                             to make a Bitcoin Cash <strong>mainnet</strong> payment from your
@@ -31,8 +31,8 @@
 
                         <!-- Not connected: the connect surface. -->
                         <div v-if="state !== 'connected'">
-                            <div class="wc-qr-zone">
-                                <div v-if="state === 'connecting' && !qrUri" class="wc-lottie">
+                            <div class="flex items-center justify-center min-h-[190px] mt-[12px] bg-white border border-solid border-outline-variant rounded-[16px] p-[14px]">
+                                <div v-if="state === 'connecting' && !qrUri" class="w-[130px] h-[130px]">
                                     <Animation type="loading" />
                                 </div>
 
@@ -46,21 +46,21 @@
 
                             </div>
 
-                            <p v-if="state === 'connecting'" class="wc-hint">Waiting for your wallet to scan…</p>
+                            <p v-if="state === 'connecting'" class="text-[13px] leading-[20px] text-fg-muted mt-[8px] text-center">Waiting for your wallet to scan…</p>
                             <p v-if="state === 'reconnecting'" class="wc-hint">Reconnecting to your wallet…</p>
-                            <p v-if="error" class="wc-error">{{ error }}</p>
+                            <p v-if="error" class="text-[13px] leading-[20px] text-warning-text mt-[8px]">{{ error }}</p>
 
                             <button
                                 v-if="state === 'idle' || state === 'disconnected'"
-                                class="wc-relink"
+                                class="w-full mt-[10px] text-[13px] leading-[20px] text-primary bg-transparent border-0 cursor-pointer underline underline-offset-4"
                                 @click="connect"
                             >
                                 ↻ Generate a new connection QR
                             </button>
 
-                            <div v-if="uri" class="wc-uri">
-                                <div class="wc-uri-label">Connection URI — paste into a desktop wallet (e.g. Cashonize → Connect to dApp)</div>
-                                <button class="wc-uri-copy" @click="copyUri" :title="'Click to copy the connection URI'">
+                            <div v-if="uri" class="mt-[12px]">
+                                <div class="text-[11px] leading-[16px] text-fg-muted mb-[4px]">Connection URI — paste into a desktop wallet (e.g. Cashonize → Connect to dApp)</div>
+                                <button class="w-full font-mono text-[12px] leading-[16px] text-fg bg-input-bg border border-solid border-input-border rounded-[12px] pt-[7px] pb-[7px] px-[10px] cursor-pointer overflow-hidden whitespace-nowrap text-ellipsis transition-[border-color] duration-150 ease-[cubic-bezier(0.2,0,0,1)] hover:border-input-active" @click="copyUri" :title="'Click to copy the connection URI'">
                                     {{ copiedUri ? 'copied ✓' : uri.slice(0, 36) + '…' }}
                                 </button>
                             </div>
@@ -69,42 +69,42 @@
 
                         <!-- Connected: the payment surface. -->
                         <div v-else>
-                            <div class="wc-wallet">
-                                <span class="wc-dot" aria-hidden="true"></span>
-                                <span class="wc-wallet-name">{{ walletName || 'Wallet' }}</span>
-                                <span class="wc-net">mainnet</span>
+                            <div class="flex items-center gap-[8px] mt-[4px]">
+                                <span class="w-[8px] h-[8px] rounded-full bg-success shadow-[0_0_10px_var(--success)] animate-wc-pulse" aria-hidden="true"></span>
+                                <span class="text-[16px] leading-[24px] font-medium">{{ walletName || 'Wallet' }}</span>
+                                <span class="text-[11px] leading-[16px] font-medium tracking-[0.5px] uppercase text-success bg-success/12 rounded-full px-[8px] py-[2px]">mainnet</span>
                             </div>
-                            <div v-if="payFromAddress" class="wc-payfrom">
-                                paying from <span class="wc-addr">{{ payFromAddress }}</span>
+                            <div v-if="payFromAddress" class="text-[13px] leading-[20px] text-fg-muted break-all mt-[6px]">
+                                paying from <span class="text-fg">{{ payFromAddress }}</span>
                             </div>
 
-                            <div class="wc-form">
-                                <label for="wc-recipient">Recipient</label>
-                                <input id="wc-recipient" v-model="recipient" spellcheck="false" />
+                            <div class="flex flex-col gap-[7px] mt-[14px]">
+                                <label for="wc-recipient" class="text-[12px] leading-[16px] font-medium tracking-[0.5px] uppercase text-fg-muted">Recipient</label>
+                                <input id="wc-recipient" v-model="recipient" spellcheck="false" class="w-full bg-input-bg border border-solid border-input-border rounded-[12px] pt-[12px] pb-[12px] px-[14px] text-[16px] leading-[24px] text-fg break-all outline-none transition-[border-color,box-shadow] duration-150 ease-[cubic-bezier(0.2,0,0,1)] focus:border-input-active focus:shadow-[0_0_0_3px_ring]" />
 
-                                <label for="wc-amount">Amount (BCH)</label>
-                                <input id="wc-amount" v-model="amount" inputmode="decimal" />
+                                <label for="wc-amount" class="text-[12px] leading-[16px] font-medium tracking-[0.5px] uppercase text-fg-muted">Amount (BCH)</label>
+                                <input id="wc-amount" v-model="amount" inputmode="decimal" class="w-full bg-input-bg border border-solid border-input-border rounded-[12px] pt-[12px] pb-[12px] px-[14px] text-[16px] leading-[24px] text-fg outline-none transition-[border-color,box-shadow] duration-150 ease-[cubic-bezier(0.2,0,0,1)] focus:border-input-active focus:shadow-[0_0_0_3px_ring]" />
 
-                                <div class="wc-fee">Network fee: {{ feeDisplay }}</div>
+                                <div class="text-[13px] leading-[20px] text-fg-muted">Network fee: {{ feeDisplay }}</div>
 
-                                <button class="wc-cta" @click="pay" :disabled="busy">
+                                <button class="w-full mt-[14px] py-[14px] px-[16px] rounded-full text-[15px] leading-[20px] tracking-[0.1px] font-medium text-primary-fg bg-primary border-0 cursor-pointer transition-[transform,opacity,box-shadow] duration-150 ease-[cubic-bezier(0.2,0,0,1)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_1px_3px_1px_rgba(0,0,0,0.15)] active:scale-[0.98] disabled:opacity-55 disabled:cursor-default" @click="pay" :disabled="busy">
                                     {{ busy ? 'Waiting for wallet…' : 'Send via wallet' }}
                                 </button>
 
                                 <p v-if="error" class="wc-error">{{ error }}</p>
 
-                                <div v-if="txid" class="wc-success">
-                                    <div class="wc-lottie-sm">
+                                <div v-if="txid" class="mt-[10px]">
+                                    <div class="w-[90px] h-[90px] mx-auto">
                                         <Animation type="pay-ok" />
                                     </div>
-                                    <div class="wc-sent">
+                                    <div class="text-[15px] leading-[20px] text-center text-success">
                                         Sent ✓
-                                        <a :href="explorerUrl" target="_blank" rel="noopener">{{ txid.slice(0, 14) }}…{{ txid.slice(-8) }}</a>
+                                        <a :href="explorerUrl" target="_blank" rel="noopener" class="text-fg underline underline-offset-4">{{ txid.slice(0, 14) }}…{{ txid.slice(-8) }}</a>
                                     </div>
                                 </div>
                             </div>
 
-                            <button class="wc-link" @click="close">Disconnect wallet</button>
+                            <button class="w-full mt-[12px] text-[13px] leading-[20px] text-fg-muted bg-transparent border-0 cursor-pointer underline underline-offset-4 transition-colors duration-150 hover:text-fg" @click="close">Disconnect wallet</button>
                         </div>
                     </div>
                 </div>
@@ -516,330 +516,22 @@ export default {
 </script>
 
 <style scoped>
-/* ---------- Overlay (self-contained; independent of .app frame vars) ----- */
-.wc-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    padding: 0;
-}
-
-@media (min-width: 640px) {
-    .wc-overlay {
-        align-items: center;
-        padding: 24px;
-    }
-}
-
-.wc-backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(6, 9, 16, 0.62);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-}
-
-/* ---------- Card ---------------------------------------------------------- */
-.wc-card {
-    position: relative;
-    width: 100%;
-    max-width: 440px;
-    max-height: 92vh;
-    overflow-y: auto;
-    background: linear-gradient(170deg, #151a24 0%, #0d111a 100%);
-    color: #e8ebf2;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 20px 20px 0 0;
-    box-shadow: 0 -12px 48px rgba(0, 0, 0, 0.55), 0 30px 90px rgba(0, 0, 0, 0.45);
-    padding: 18px 18px 20px;
-}
-
-@media (min-width: 640px) {
-    .wc-card {
-        border-radius: 20px;
-        padding: 22px 24px 24px;
-    }
-}
-
-.wc-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.wc-kicker {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    color: #4cc3ff;
-}
-
-.wc-title {
-    font-size: 21px;
-    font-weight: 700;
-    margin-top: 2px;
-    font-family: 'Poppins', sans-serif;
-}
-
-.wc-x {
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #9aa3b2;
-    width: 30px;
-    height: 30px;
-    border-radius: 10px;
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
-}
-
-.wc-x:hover {
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
-}
-
-.wc-body {
-    margin-top: 10px;
-}
-
-.wc-intro {
-    font-size: 14px;
-    line-height: 20px;
-    color: #9aa3b2;
-}
-
-/* ---------- Connect surface ---------------------------------------------- */
-.wc-qr-zone {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 190px;
-    margin-top: 12px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    padding: 14px;
-}
-
-.wc-lottie {
-    width: 130px;
-    height: 130px;
-}
-
-.wc-lottie-sm {
-    width: 90px;
-    height: 90px;
-    margin: 0 auto;
-}
-
-.wc-hint {
-    font-size: 13px;
-    color: #9aa3b2;
-    margin-top: 8px;
-    text-align: center;
-}
-
-.wc-error {
-    font-size: 13px;
-    color: #ff8a7e;
-    margin-top: 8px;
-}
-
-.wc-uri {
-    margin-top: 12px;
-}
-
-.wc-uri-label {
-    font-size: 11px;
-    color: #93a1bd;
-    margin-bottom: 4px;
-}
-
-.wc-uri-copy {
-    width: 100%;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12px;
-    color: #c9d2e2;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
-    padding: 7px 10px;
-    cursor: pointer;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    transition: border-color 0.15s ease;
-}
-
-.wc-uri-copy:hover {
-    border-color: #4cc3ff;
-}
-
-.wc-cta {
-    width: 100%;
-    margin-top: 14px;
-    padding: 14px 16px;
-    border-radius: 14px;
-    font-size: 16px;
-    font-weight: 700;
-    color: #0a0c10;
-    background: linear-gradient(135deg, #4cc3ff 0%, #67dab0 100%);
-    border: 0;
-    cursor: pointer;
-    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
-    box-shadow: 0 12px 30px -12px rgba(76, 195, 255, 0.6);
-}
-
-.wc-cta:hover:not(:disabled) {
-    transform: translateY(-1px);
-}
-
-.wc-cta:disabled {
-    opacity: 0.55;
-    cursor: default;
-}
-
-.wc-relink {
-    width: 100%;
-    margin-top: 10px;
-    font-size: 13px;
-    color: #4cc3ff;
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-    text-decoration: underline;
-    text-underline-offset: 4px;
-}
-
-/* ---------- Connected surface --------------------------------------------- */
-.wc-wallet {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 4px;
-}
-
-.wc-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 9999px;
-    background: #67dab0;
-    box-shadow: 0 0 10px rgba(103, 218, 176, 0.9);
-    animation: wc-pulse 2s ease-in-out infinite;
-}
-
-@keyframes wc-pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.45; }
-}
-
-.wc-wallet-name {
-    font-size: 16px;
-    font-weight: 700;
-}
-
-.wc-net {
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: #67dab0;
-    background: rgba(103, 218, 176, 0.12);
-    border-radius: 9999px;
-    padding: 3px 8px;
-}
-
-.wc-payfrom {
-    font-size: 13px;
-    color: #93a1bd;
-    word-break: break-all;
-    margin-top: 6px;
-}
-
-.wc-addr {
-    color: #aeb9cc;
-}
-
-.wc-form {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    margin-top: 14px;
-}
-
-.wc-form label {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: #93a1bd;
-}
-
-.wc-form input {
-    width: 100%;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 12px;
-    padding: 12px 14px;
-    font-size: 16px;
-    color: #e8ebf2;
-    word-break: break-all;
-    outline: none;
-    transition: border-color 0.15s ease;
-}
-
-.wc-form input:focus {
-    border-color: #4cc3ff;
-}
-
-.wc-fee {
-    font-size: 13px;
-    color: #93a1bd;
-}
-
-.wc-success {
-    margin-top: 10px;
-}
-
-.wc-sent {
-    font-size: 15px;
-    text-align: center;
-    color: #67dab0;
-}
-
-.wc-sent a {
-    color: #e8ebf2;
-    text-decoration: underline;
-}
-
-.wc-link {
-    width: 100%;
-    margin-top: 12px;
-    font-size: 13px;
-    color: #93a1bd;
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-    text-decoration: underline;
-    text-underline-offset: 4px;
-}
-
-.wc-link:hover {
-    color: #9aa3b2;
-}
-
-/* ---------- Visibility transition ----------------------------------------- */
+/*
+ * M3 REDESIGN (Tailwind-only): every .wc-* rule is now utilities on the
+ * template above (theme tokens throughout, so the sheet follows light/dark;
+ * the M3 filled button, outlined fields and icon-button state layers).
+ * The ONLY remaining CSS is the Vue <Transition> class pair — Vue applies
+ * these dynamically, so they cannot be template utilities; built with
+ * @apply per the Tailwind-only order. The wc-pulse keyframes live in the
+ * --animate-wc-pulse motion token (tailwind.css @theme).
+ */
 .wc-fade-enter-active,
 .wc-fade-leave-active {
-    transition: opacity 0.22s ease;
+    @apply transition-opacity duration-[220ms] ease-[ease];
 }
 
 .wc-fade-enter-from,
 .wc-fade-leave-to {
-    opacity: 0;
+    @apply opacity-0;
 }
 </style>

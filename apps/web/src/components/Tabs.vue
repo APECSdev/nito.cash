@@ -1,14 +1,18 @@
 <template>
-    <nav class="flex shrink-0 m-[14px] mb-[6px] p-[4px] gap-[4px] rounded-[16px] bg-tab-bg">
+    <!-- M3 SEGMENTED RAIL (m3.material.io/components/segmented-buttons): the
+         container is the surface-container-high pill; the SELECTED segment is
+         the filled secondaryContainer pill with onSecondaryContainer text;
+         inactive segments get the 8% on-surface hover state layer. -->
+    <nav class="flex shrink-0 m-[14px] mb-[6px] p-[4px] gap-[4px] rounded-full bg-tab-bg">
         <button
             v-for="item of tabs"
             :key="item"
             v-bind:value="tab"
             @click="updateTab(item)"
-            class="relative flex-1 rounded-[12px] font-semibold h-[44px] leading-[44px] text-[13px] transition-colors duration-150"
+            class="relative flex-1 rounded-full font-medium tracking-[0.1px] h-[44px] leading-[44px] text-[14px] transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)]"
             :class="item === activeTab
-                ? 'active bg-primary text-primary-fg shadow-[0_6px_18px_-8px_rgba(47,102,224,0.6)]'
-                : 'text-fg-muted hover:text-fg hover:bg-frame-border'">
+                ? 'active bg-secondary text-secondary-fg'
+                : 'text-fg-muted hover:text-fg hover:bg-fg/8'">
             {{item}}
         </button>
     </nav>

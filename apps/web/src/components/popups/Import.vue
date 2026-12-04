@@ -1,23 +1,23 @@
 <template>
     <Popup active>
-        <section>
-            <header>Hey! You have money waiting</header>
+        <section class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-48px)] max-w-[calc(var(--max-width)-48px)] bg-list-bg rounded-[28px] overflow-hidden shadow-[0_12px_40px_rgba(0,0,0,0.25)]">
+            <header class="pt-[24px] px-[24px] text-center text-[24px] leading-[32px] font-normal text-fg">Hey! You have money waiting</header>
 
-            <article>
-                <div class="animation">
+            <article class="px-[24px] pt-[20px]">
+                <div class="block h-[140px] mb-[30px]">
                     <Animation type="pay" />
                 </div>
 
-                <p>
+                <p class="text-center mb-[20px] text-[14px] leading-[20px] tracking-[0.25px] text-fg">
                     You currently have <strong>$0.00</strong> in crypto waiting to be imported into your wallet.
                 </p>
 
-                <p>
+                <p class="text-center mb-[20px] text-[14px] leading-[20px] tracking-[0.25px] text-fg">
                     <strong>Would you like to import that money now?</strong>
                 </p>
             </article>
 
-            <footer>
+            <footer class="flex p-0 px-[24px] pb-[24px]">
                 <Button @click.native="close" label="No" double />
                 <Button @click.native="confirm" label="Yes" double />
             </footer>
@@ -85,49 +85,8 @@ export default {
 </script>
 
 <style scoped>
-section {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: calc(100% - 48px);
-    max-width: calc(var(--max-width) - 48px);
-    transform: translate(-50%, -50%);
-    background: var(--list-bg);
-    border-radius: 10px;
-}
-
-header {
-    padding: 20px 0;
-    background: var(--warning);
-    color: var(--warning-fg);
-    text-align: center;
-    border-radius: 10px 10px 0 0;
-    font-size: 16px;
-    font-weight: 600;
-    text-transform: uppercase;
-}
-
-.animation {
-    display: block;
-    height: 140px;
-    margin-bottom: 30px;
-}
-
-article {
-    padding: 36px 24px 0;
-}
-
-p {
-    text-align: center;
-    margin-bottom: 20px;
-}
-
-p strong {
-    font-weight: 600;
-}
-
-footer {
-    display: flex;
-    padding: 0 24px 24px;
-}
+/*
+ * M3 REDESIGN (Tailwind-only): same dialog conversion as Backup.vue —
+ * card + headline header + spacing are template utilities; no scoped CSS.
+ */
 </style>

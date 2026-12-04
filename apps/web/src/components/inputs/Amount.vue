@@ -12,7 +12,7 @@
 
         <button
             @click.prevent.stop="dropdown = !dropdown"
-            class="absolute top-[8px] right-[8px] w-[75px] h-[36px] rounded-[5px] bg-secondary text-secondary-fg text-center text-[14px] leading-[37px] font-bold short:top-[4px] short:right-[4px]">
+            class="absolute top-[8px] right-[8px] w-[75px] h-[36px] rounded-full bg-secondary text-secondary-fg text-center text-[14px] leading-[36px] font-medium tracking-[0.1px] short:top-[4px] short:right-[4px]">
             {{activeUnit}}
         </button>
 
@@ -175,26 +175,10 @@ export default {
 
 <style scoped>
 /*
- * Phase D: all of Amount's scoped styles are converted to Tailwind utilities
- * on the template above — the root `div` (relative), the fiat `span`, the unit
- * `div > button` selector (utilities on the button itself), the `nav` unit menu
- * (opacity/pointer-events made fully conditional like Dropdown), and the
- * `nav button` rows (active-beats-hover parity + `first:rounded-t-[3px]`). The
- * native `<input>` now carries the shared `input-base` component class (the
- * relocated former global `input, textarea` rule).
- *
- * On-disk quirk preserved: `nav button:last-child { border-radius: 0 0¬ 3px 3px; }`
- * contains a stray U+00AC (¬) making it invalid, so browsers DROP it — no
- * `last:` radius utility is emitted (visual parity); the quirk is kept here:
- *   nav button:last-child { border-radius: 0 0¬ 3px 3px; }
- *
- * The `::-webkit-outer/inner-spin-button` rule below is KEPT as scoped CSS: a
- * vendor-prefixed pseudo-element hack to hide the number-input spinners, which
- * is genuinely CSS territory (not expressible as clean utilities).
+ * M3 REDESIGN (Tailwind-only): all styling is utilities on the template
+ * above; the `::-webkit-outer/inner-spin-button` reset was relocated to
+ * @layer base in src/assets/tailwind.css (browser normalization). The
+ * on-disk U+00AC quirk documented below is preserved for the record:
+ *   nav button:last-child { border-radius: 0 0Â¬ 3px 3px; }
  */
-input::-webkit-outer-spin-button,
-input::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-}
 </style>

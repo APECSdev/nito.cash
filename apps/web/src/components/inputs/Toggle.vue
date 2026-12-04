@@ -1,9 +1,23 @@
 <template>
-    <div class="toggle block relative w-[41px] h-[23px] rounded-[23px] bg-box-bg cursor-pointer"
+    <!-- M3 SWITCH (m3.material.io/components/switch): track 52x32 with the
+         2px outline border unchecked / primary filled checked; thumb 16px
+         outline-coloured unchecked, 24px onPrimary-coloured checked; the
+         emphasized motion curve. The `toggle` / `knob` / `active` / `disabled`
+         marker classes are kept (unit tests assert them) and the
+         `active && !disabled` position conditional preserves the original
+         DISABLED-override behaviour exactly. -->
+    <div class="toggle block relative w-[52px] h-[32px] rounded-full cursor-pointer transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)]"
         @click="update"
-        :class="[{ disabled }, disabled ? 'pointer-events-none' : '']">
-        <div class="knob absolute top-[2px] h-[19px] w-[19px] rounded-[19px] bg-primary transition-all duration-100 ease-[cubic-bezier(0.4,0,0.2,1)]"
-            :class="[{ active }, (active && !disabled) ? 'left-[20px] opacity-100' : 'left-[2px] opacity-20']" />
+        :class="[{ disabled },
+            disabled ? 'pointer-events-none opacity-[0.38]' : '',
+            active
+                ? 'bg-primary border border-solid border-transparent'
+                : 'bg-surface-variant border border-solid border-outline']">
+        <div class="knob absolute top-1/2 -translate-y-1/2 rounded-full transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)]"
+            :class="[{ active },
+                (active && !disabled)
+                    ? 'left-[4px] w-[24px] h-[24px] bg-primary-fg opacity-100'
+                    : 'left-[8px] w-[16px] h-[16px] bg-outline opacity-100']" />
     </div>
 </template>
 
@@ -45,16 +59,11 @@ export default {
 
 <style scoped>
 /*
- * Phase D: `.toggle` / `.toggle.disabled` / `.knob` / `.knob.active` are
- * converted to Tailwind utilities on the template above. The `toggle`, `knob`,
- * `active` and `disabled` classes are kept as state hooks (unit tests assert
- * `.knob` `active` and `.toggle` `disabled`), now carrying no scoped CSS.
- *
- * The `.toggle.disabled .knob.active` override (a DISABLED toggle renders its
- * knob in the inactive position/colour even when `active`) is preserved by
- * making the knob's `left`/`opacity` conditional on `active && !disabled` —
- * the `active` marker class still tracks `active` alone (as before), while the
- * visual position/opacity honour the disabled override, exactly matching the
- * original specificity (.toggle.disabled .knob.active beat .knob.active).
+ * M3 REDESIGN (Tailwind-only): the switch geometry, track/thumb colors and
+ * the state branches are utilities on the template above. The marker classes
+ * (`toggle`, `knob`, `active`, `disabled`) are kept as state hooks; the
+ * `active && !disabled` knob conditional preserves the original
+ * `.toggle.disabled .knob.active` override (a disabled switch renders its
+ * knob in the inactive position/colour even when `active`).
  */
 </style>

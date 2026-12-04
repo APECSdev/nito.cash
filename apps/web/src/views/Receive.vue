@@ -4,17 +4,17 @@
             <QR :value="getAddress('BCH')" />
         </div>
 
-        <div class="text-[20px] font-semibold text-fg text-center mt-[48px]">
+        <div class="text-[22px] leading-[28px] font-normal text-fg text-center mt-[48px] break-all">
             {{displayAddress}}
         </div>
 
-        <div class="text-[13px] font-semibold text-muted text-center mt-[16px]">
+        <div class="text-[14px] leading-[20px] font-medium text-fg-muted text-center mt-[16px] break-all">
             {{getAddress('BCH')}}
         </div>
 
         <!-- First-time visitors look for a separate "PUSD address" — there
              is none: CashTokens ride the SAME BCH address. Say it. -->
-        <div class="text-[11px] font-medium text-muted text-center mt-[10px] px-[24px] leading-[16px]">
+        <div class="text-[12px] leading-[16px] font-normal text-fg-muted text-center mt-[10px] px-[24px]">
             This ONE address receives BOTH Bitcoin Cash (BCH) and ParyonUSD
             (PUSD) — send either to it.
         </div>

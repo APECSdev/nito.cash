@@ -17,7 +17,10 @@ describe('Spinner.vue', () => {
         expect(wrapper.find('figure').exists()).toBeTruthy()
     })
 
-    it('renders 8 spinner balls', () => {
-        expect(wrapper.findAll('figure > div').length).toBe(8)
+    /* M3 circular progress: a single rotating arc (the legacy 8-dot
+       choreography is retired with the M3 makeover). */
+    it('renders the M3 rotating arc', () => {
+        expect(wrapper.findAll('figure > div').length).toBe(1)
+        expect(wrapper.find('figure > div').classes()).toEqual(expect.arrayContaining(['animate-spin', 'rounded-full']))
     })
 })

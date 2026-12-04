@@ -4,7 +4,7 @@
 
         <Tabs :tabs="tabs" :tab="tab" v-on:tab-change="updateTab" />
 
-        <main class="flex-1 flex-col px-[20px] py-0 h-[calc(100vh-var(--header-height)-var(--tabs-height))] overflow-y-auto [-webkit-overflow-scrolling:touch] before:absolute before:top-[185px] before:left-[35px] before:content-[''] before:w-[2px] before:h-[calc(100vh-165px)] before:bg-list-bg"
+        <main class="group/main flex-1 flex-col px-[20px] py-0 h-[calc(100vh-var(--header-height)-var(--tabs-height))] overflow-y-auto [-webkit-overflow-scrolling:touch] before:absolute before:top-[185px] before:left-[35px] before:content-[''] before:w-[2px] before:h-[calc(100vh-165px)] before:bg-list-bg [@media(device-width:375px)_and_(device-height:667px)_and_(orientation:portrait)]:h-[calc(667px-var(--header-height)-var(--tabs-height)-var(--iphone-height-fix))] [@media(device-width:414px)_and_(device-height:736px)_and_(orientation:portrait)]:h-[calc(736px-var(--header-height)-var(--tabs-height)-var(--iphone-height-fix))] [@media(device-width:375px)_and_(device-height:812px)_and_(orientation:portrait)]:h-[calc(736px-var(--header-height)-var(--tabs-height)-var(--iphone-height-fix))] [@media(device-width:414px)_and_(device-height:896px)_and_(orientation:portrait)]:h-[calc(736px-var(--header-height)-var(--tabs-height)-var(--iphone-height-fix))] [@media(device-width:768px)_and_(device-height:1024px)_and_(orientation:portrait)]:h-[calc(736px-var(--header-height)-var(--tabs-height)-var(--ipad-height-fix))]"
             :class="isEmpty || loading ? 'text-center pt-[150px] text-[14px] before:hidden' : 'before:block'">
             <Transaction
                 :txHash="selectedHash"
@@ -24,17 +24,22 @@
             </p>
 
             <div v-for="tx of items" :key="tx.id">
-                <div class="date" v-if="tx.day">{{ formatDate(tx.day, 'short') }}</div>
+                <div class="date block text-center text-[11px] leading-[16px] tracking-[0.5px] font-medium uppercase text-fg-muted mt-[26px] mb-[15px]" v-if="tx.day">{{ formatDate(tx.day, 'short') }}</div>
 
-                <div class="item"
+                <div class="item group relative block cursor-pointer pt-[6px] pr-0 pb-0 pl-[48px] before:content-[''] before:absolute before:top-0 before:left-0 before:w-[32px] before:h-[32px] before:rounded-full"
                     @click="openDetails(tx.hash)"
-                    :class="{ incoming: tx.incoming, pending: !tx.persistence }"
+                    :class="[{ incoming: tx.incoming, pending: !tx.persistence },
+                        tx.incoming ? 'before:bg-trinary' : (!tx.persistence ? 'before:bg-pending' : 'before:bg-secondary')]"
                 >
-                    <svg width="14" height="8" xmlns="http://www.w3.org/2000/svg">
+                    <svg width="14" height="8" xmlns="http://www.w3.org/2000/svg"
+                        class="absolute z-[2] top-[11px] left-[9px] [&_path]:fill-primary-fg"
+                        :class="tx.incoming ? 'rotate-180' : ''">
                         <path d="M7.055 0L14 6.459l-1.563 1.453-5.382-5.006L1.563 8 0 6.547z" />
                     </svg>
 
-                    <svg width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+                    <svg width="18" height="18" xmlns="http://www.w3.org/2000/svg"
+                        class="absolute z-[2] top-[7px] left-[7px] [&_path]:fill-primary-fg"
+                        :class="!tx.persistence ? 'block' : 'hidden'">
                         <path d="M8 5a1 1 0 112 0v3h2a1 1 0 110 2H9a1 1 0 01-1-1V5z" />
                         <path
                             fill-rule="evenodd"
@@ -42,20 +47,20 @@
                             d="M18 9A9 9 0 110 9a9 9 0 0118 0zm-2 0A7 7 0 112 9a7 7 0 0114 0z" />
                     </svg>
 
-                    <h5>{{ tx.persistence ? (tx.incoming ? 'Received' : 'Sent') : (tx.incoming ? 'Receiving' : 'Sending') }}</h5>
+                    <h5 class="text-[14px] leading-[20px] tracking-[0.1px] font-medium text-fg mt-[9px] ml-[4px]">{{ tx.persistence ? (tx.incoming ? 'Received' : 'Sent') : (tx.incoming ? 'Receiving' : 'Sending') }}</h5>
 
-                    <article>
-                        <strong>
-                            <em>{{tx.value.rounded}}</em>
-                            <span>{{tx.value.unit}}</span>
+                    <article class="relative bg-list-bg rounded-[16px] pt-[17px] pr-[10px] pb-[13px] pl-[16px] mb-[17px] transition-shadow duration-200 ease-[cubic-bezier(0.2,0,0,1)] group-hover:shadow-[0_4px_30px_rgba(0,0,0,0.25)]">
+                        <strong class="flex mb-[13px] font-medium">
+                            <em class="not-italic text-[20px] leading-[28px] font-medium text-fg">{{tx.value.rounded}}</em>
+                            <span class="text-[11px] leading-[11px] ml-[3px] text-fg-muted">{{tx.value.unit}}</span>
                         </strong>
 
-                        <small>{{tx.value.fiat}}</small>
+                        <small class="text-[11px] leading-[16px] text-fg-muted">{{tx.value.fiat}}</small>
 
                         <!-- Fulcrum provides NO timestamp for unconfirmed
                              (mempool) transactions; render nothing rather
                              than a bogus "12:00:00 AM" (epoch). -->
-                        <time v-if="tx.timestamp">{{ formatDate(tx.timestamp, 'time') }}</time>
+                        <time class="text-[11px] leading-[16px] absolute top-[14px] right-[15px] font-medium opacity-40 text-fg-muted" v-if="tx.timestamp">{{ formatDate(tx.timestamp, 'time') }}</time>
                     </article>
                 </div>
             </div>
@@ -285,159 +290,13 @@ export default {
 </script>
 
 <style scoped>
-/**
- * iOS Viewport Height Fix/Hack
- *
- * Useful References:
- *   - http://whatismyscreenresolution.net/
- *   - https://www.paintcodeapp.com/news/ultimate-guide-to-iphone-resolutions
+/*
+ * M3 REDESIGN (Tailwind-only): the list item is an M3 list row — the tonal
+ * icon chip (secondaryContainer default / tertiaryContainer incoming /
+ * surfaceContainerHigh pending) is a before: utility with a fully-
+ * conditional background; the card uses the group-hover pattern; the five
+ * iOS device-height fixes are arbitrary media variants on <main>. The
+ * `date` / `item` / `incoming` / `pending` marker classes are kept. No
+ * scoped CSS remains.
  */
-
-/* iPhone 6, 7, 8 */
-@media only screen and (device-width: 375px) and (device-height: 667px) and (orientation: portrait) {
-    main {
-        /* border: 5pt solid red; */
-        height: calc(667px - var(--header-height) - var(--tabs-height) - var(--iphone-height-fix));
-    }
-}
-/* iPhone 6+, 7+, 8+ */
-@media only screen and (device-width: 414px) and (device-height: 736px) and (orientation: portrait) {
-    main {
-        /* border: 5pt solid red; */
-        height: calc(736px - var(--header-height) - var(--tabs-height) - var(--iphone-height-fix));
-    }
-}
-/* iPhone X, Xs, 11 Pro */
-@media only screen and (device-width: 375px) and (device-height: 812px) and (orientation: portrait) {
-    main {
-        /* border: 5pt solid red; */
-        height: calc(736px - var(--header-height) - var(--tabs-height) - var(--iphone-height-fix));
-    }
-}
-/* iPhone 11, Xr, 11 Pro Max, Xs Max */
-@media only screen and (device-width: 414px) and (device-height: 896px) and (orientation: portrait) {
-    main {
-        /* border: 5pt solid red; */
-        height: calc(736px - var(--header-height) - var(--tabs-height) - var(--iphone-height-fix));
-    }
-}
-/* iPad Original */
-@media only screen and (device-width: 768px) and (device-height: 1024px) and (orientation: portrait) {
-    main {
-        /* border: 5pt solid red; */
-        height: calc(736px - var(--header-height) - var(--tabs-height) - var(--ipad-height-fix));
-    }
-}
-
-div .date {
-    font-size: 11px;
-    display: block;
-    text-align: center;
-    margin: 26px 0 15px;
-}
-
-div .item {
-    display: block;
-    cursor: pointer;
-    padding: 6px 0 0 48px;
-    position: relative;
-}
-
-div .item:before {
-    content: '';
-    position: absolute;
-    top: 0px;
-    left: 0px;
-    width: 32px;
-    height: 32px;
-    border-radius: 32px;
-    background: var(--secondary);
-}
-
-div .item.incoming:before {
-    background: var(--trinary);
-}
-
-div .item.pending:before {
-    background: var(--pending);
-}
-
-svg {
-    position: absolute;
-    z-index: 2;
-    top: 11px;
-    left: 9px;
-}
-
-svg:last-of-type {
-    display: none;
-    top: 7px;
-    left: 7px;
-}
-
-svg path {
-    fill: var(--primary-fg);
-}
-
-div .item.incoming svg path {
-    transform: rotate(180deg) translate(0, -2px);
-    transform-origin: center center;
-}
-
-div .item.pending svg:first-of-type {
-    display: none;
-}
-
-div .item.pending svg:last-of-type {
-    display: block;
-}
-
-div .item.pending svg path {
-    transform: none;
-}
-
-h5 {
-    font-size: 14px;
-    font-weight: 600;
-    margin: 0 0 9px 4px;
-}
-
-article {
-    position: relative;
-    background: var(--list-bg);
-    border-radius: 10px;
-    padding: 17px 10px 13px 16px;
-    margin-bottom: 17px;
-    transition: box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-div .item:hover article {
-    box-shadow: 0px 4px 30px rgba(0, 0, 0, 0.25);
-}
-
-strong {
-    display: flex;
-    margin-bottom: 13px;
-}
-strong em {
-    font-style: normal;
-    font-size: 20px;
-    font-weight: 600;
-}
-strong span {
-    font-size: 11px;
-    line-height: 11px;
-    margin-left: 3px;
-}
-small {
-    font-size: 11px;
-}
-time {
-    font-size: 11px;
-    position: absolute;
-    top: 14px;
-    right: 15px;
-    font-weight: 600;
-    opacity: 0.4;
-}
 </style>

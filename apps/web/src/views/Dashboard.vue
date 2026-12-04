@@ -30,10 +30,10 @@
 
         <div class="w-full max-w-[680px] w-full mx-auto px-[16px] md:px-[24px] flex-1 flex flex-col">
             <header class="flex items-center justify-between pt-[14px] pb-[6px]">
-                <span class="text-[10px] font-semibold tracking-[0.22em] uppercase text-muted">Dashboard</span>
+                <span class="text-[11px] font-medium tracking-[0.5px] uppercase text-fg-muted">Dashboard</span>
 
                 <div class="flex items-center gap-[14px]">
-                    <button @click="openWizardConnect" class="cursor-pointer bg-transparent text-[12px] text-fg underline underline-offset-4 hover:text-primary-fg transition-colors">
+                    <button @click="openWizardConnect" class="cursor-pointer bg-transparent text-[14px] leading-[20px] tracking-[0.1px] font-medium text-primary underline underline-offset-4 hover:text-fg transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)]">
                         Connect
                     </button>
                     <button @click="loadSettings" class="cursor-pointer bg-transparent hover:opacity-70 transition-opacity">
@@ -43,22 +43,23 @@
             </header>
 
             <!-- Balance card -->
-            <section class="balance-card relative overflow-hidden rounded-2xl mt-[8px] px-[20px] pt-[24px] pb-[20px] md:px-[30px] md:pt-[30px] text-center entrance">
-                <div class="card-glow" aria-hidden="true"></div>
+            <section class="relative overflow-hidden rounded-[28px] mt-[8px] px-[20px] pt-[24px] pb-[20px] md:px-[30px] md:pt-[30px] text-center bg-primary text-primary-fg shadow-[0_3px_4px_rgba(0,0,0,0.15)] animate-rise">
+                <!-- the M3 surface-tint glow (decorative) -->
+                <div class="absolute -top-[40%] -right-[20%] w-[260px] h-[260px] rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.22)_0%,transparent_70%)] blur-[30px] pointer-events-none" aria-hidden="true"></div>
 
                 <div class="relative text-center">
-                    <div class="text-[10px] font-semibold tracking-[0.22em] uppercase text-white">Total balance</div>
+                    <div class="text-[11px] font-medium tracking-[0.5px] uppercase text-primary-fg/90">Total balance</div>
 
                     <!-- PRIMARY = the FIAT value (the user's currency, USD by
                          default); SECONDARY = the BCH amount. Requested:
                          "start by showing USD, not sats (but i still want to
                          keep sats, just not the default)". -->
-                    <h1 class="relative inline-block mt-[8px] mx-auto text-[44px] md:text-[52px] leading-[40px] font-medium font-['Poppins',sans-serif] text-white">
+                    <h1 class="relative inline-block mt-[8px] mx-auto text-[44px] md:text-[52px] leading-[40px] font-normal tracking-[-0.25px] text-white">
                         {{fiatAmount}}
-                        <small class="leading-[21px] font-medium text-[16px] absolute top-[2px] left-[calc(100%+4px)]">{{fiatCurrency}}</small>
+                        <small class="leading-[20px] font-normal text-[16px] absolute top-[2px] left-[calc(100%+4px)]">{{fiatCurrency}}</small>
                     </h1>
 
-                    <h2 class="leading-[21px] font-medium text-[18px] md:text-[20px] short:mb-[16px] text-white/85">{{bchAmount}}</h2>
+                    <h2 class="text-[18px] md:text-[20px] leading-[28px] font-normal text-white/85">{{bchAmount}}</h2>
 
                     <div class="w-[186px] h-[3px] mx-auto mt-[12px] mb-[14px] rounded-full bg-white/25" />
 
@@ -67,17 +68,17 @@
                          the shielded pool balance, the transparent PUSD,
                          and the transparent BCH holdings (fiat). -->
                     <div class="grid grid-cols-3 gap-[8px]">
-                        <button class="stat-tile" @click="loadWallet('nito-cash')">
-                            <small>Nito Wallet</small>
-                            <span>{{shieldedTile}}</span>
+                        <button class="stat-tile flex flex-col gap-[2px] rounded-[12px] px-[8px] py-[8px] border border-solid border-white/15 bg-white/10 hover:bg-white/20 transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)] text-left" @click="loadWallet('nito-cash')">
+                            <small class="text-[11px] leading-[16px] tracking-[0.5px] uppercase font-medium text-white/95">Nito Wallet</small>
+                            <span class="text-[13px] leading-[20px] font-medium text-white">{{shieldedTile}}</span>
                         </button>
-                        <button class="stat-tile" @click="loadWallet('naked-cash')">
-                            <small>Cash Wallet</small>
-                            <span>{{nakedTile}}</span>
+                        <button class="stat-tile flex flex-col gap-[2px] rounded-[12px] px-[8px] py-[8px] border border-solid border-white/15 bg-white/10 hover:bg-white/20 transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)] text-left" @click="loadWallet('naked-cash')">
+                            <small class="text-[11px] leading-[16px] tracking-[0.5px] uppercase font-medium text-white/95">Cash Wallet</small>
+                            <span class="text-[13px] leading-[20px] font-medium text-white">{{nakedTile}}</span>
                         </button>
-                        <button class="stat-tile" @click="loadWallet('naked-vault')">
-                            <small>My Treasury</small>
-                            <span>{{walletBalance?.fiat}}</span>
+                        <button class="stat-tile flex flex-col gap-[2px] rounded-[12px] px-[8px] py-[8px] border border-solid border-white/15 bg-white/10 hover:bg-white/20 transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)] text-left" @click="loadWallet('naked-vault')">
+                            <small class="text-[11px] leading-[16px] tracking-[0.5px] uppercase font-medium text-white/95">My Treasury</small>
+                            <span class="text-[13px] leading-[20px] font-medium text-white">{{walletBalance?.fiat}}</span>
                         </button>
                     </div>
                 </div>
@@ -85,20 +86,22 @@
 
             <!-- Quick actions -->
             <section class="grid grid-cols-2 gap-[12px] mt-[14px] pb-[18px]">
-                <button @click="openWizardConnect" class="tile tile-accent col-span-2">
-                    <span class="tile-icon">⚡</span>
-                    <span class="tile-label">Connect a 3rd-party wallet</span>
-                    <span class="tile-sub">WizardConnect | CashConnect</span>
+                <button @click="openWizardConnect" class="col-span-2 flex flex-row items-center gap-[12px] rounded-[16px] p-[14px] bg-secondary-container text-left cursor-pointer transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_1px_3px_1px_rgba(0,0,0,0.15)] active:scale-[0.99]">
+                    <span class="text-[18px] leading-[24px]">⚡</span>
+                    <span class="flex flex-col items-start gap-[2px]">
+                        <span class="tile-label text-[15px] leading-[20px] tracking-[0.1px] font-medium text-on-secondary-container">Connect a 3rd-party wallet</span>
+                        <span class="text-[12px] leading-[16px] tracking-[0.4px] text-on-secondary-container/75">WizardConnect | CashConnect</span>
+                    </span>
                 </button>
 
-                <button @click="loadConcierge" class="tile">
-                    <span class="tile-icon">✦</span>
-                    <span class="tile-label">Concierge</span>
+                <button @click="loadConcierge" class="flex flex-col items-start gap-[2px] rounded-[16px] p-[14px] bg-surface-container-high text-left cursor-pointer transition-[transform,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_1px_3px_1px_rgba(0,0,0,0.15)] active:scale-[0.99]">
+                    <span class="text-[18px] leading-[24px] text-primary">✦</span>
+                    <span class="tile-label text-[15px] leading-[20px] tracking-[0.1px] font-medium text-fg">Concierge</span>
                 </button>
 
-                <button @click="loadHistory" class="tile">
-                    <span class="tile-icon">≡</span>
-                    <span class="tile-label">History</span>
+                <button @click="loadHistory" class="flex flex-col items-start gap-[2px] rounded-[16px] p-[14px] bg-surface-container-high text-left cursor-pointer transition-[transform,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_1px_3px_1px_rgba(0,0,0,0.15)] active:scale-[0.99]">
+                    <span class="text-[18px] leading-[24px] text-primary">≡</span>
+                    <span class="tile-label text-[15px] leading-[20px] tracking-[0.1px] font-medium text-fg">History</span>
                 </button>
             </section>
         </div>
@@ -377,116 +380,11 @@ export default {
 </script>
 
 <style scoped>
-/* Balance card: brand gradient (theme-safe in light + dark). */
-.balance-card {
-    background: linear-gradient(140deg, #2f66e0 0%, #16337a 58%, #0a1020 140%);
-    box-shadow: 0 20px 44px -18px rgba(15, 50, 130, 0.6);
-}
-
-.card-glow {
-    position: absolute;
-    inset: -40% -20% auto auto;
-    width: 260px;
-    height: 260px;
-    background: radial-gradient(circle, rgba(56, 189, 248, 0.5) 0%, transparent 70%);
-    filter: blur(30px);
-    pointer-events: none;
-}
-
-.stat-tile {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 12px;
-    padding: 8px 6px;
-    cursor: pointer;
-}
-
-.stat-tile:hover {
-    background: rgba(255, 255, 255, 0.16);
-}
-
-.stat-tile small {
-    font-size: 9px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.95);
-}
-
-.stat-tile span {
-    font-size: 12px;
-    font-weight: 600;
-    color: #fff;
-}
-
-/* Quick-action tiles (theme-aware via CSS vars). */
-.tile {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    background: var(--box-bg);
-    border: 1px solid var(--input-border);
-    border-radius: 16px;
-    padding: 12px 14px;
-    cursor: pointer;
-    text-align: left;
-    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-}
-
-.tile:hover {
-    transform: translateY(-1px);
-    border-color: var(--trinary);
-    box-shadow: 0 10px 24px -14px rgba(30, 80, 180, 0.5);
-}
-
-.tile-accent {
-    flex-direction: row;
-    align-items: center;
-    gap: 10px;
-    /* Fixed deep-navy CTA (branded, like Splash): the translucent trinary/
-       secondary wash measured 3.3-4.1:1 against var(--fg) labels in BOTH
-       themes. White on this gradient measures ~8:1. */
-    background: linear-gradient(120deg, #2f66e0, #123a8f);
-    border-color: rgba(56, 189, 248, 0.5);
-}
-
-.tile-accent .tile-label {
-    color: #fff;
-}
-
-.tile-accent .tile-sub {
-    color: #9fd8ff;
-}
-
-.tile-accent .tile-icon {
-    color: #ffc555;
-}
-
-.tile-icon {
-    font-size: 16px;
-    line-height: 1;
-}
-
-.tile-label {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--fg);
-}
-
-.tile-sub {
-    font-size: 10px;
-    color: var(--fg-muted);
-}
-
-.entrance {
-    animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-@keyframes rise {
-    from { opacity: 0; transform: translateY(12px); }
-    to { opacity: 1; transform: translateY(0); }
-}
+/*
+ * M3 REDESIGN (Tailwind-only): the hero card (solid primary, 28dp corners,
+ * elevation-2, the onPrimary display figure), the glass stat chips, the
+ * tonal WizardConnect card (secondaryContainer) and the filled action
+ * cards (surfaceContainerHigh) are all template utilities; the entrance
+ * is the shared --animate-rise motion token. No scoped CSS remains.
+ */
 </style>

@@ -1,21 +1,21 @@
 <template>
     <div
-        class="relative flex flex-row justify-start items-center mb-[22px] h-[52px] px-[20px] bg-input-bg rounded-[7px] border border-solid border-input-border w-full after:content-[''] after:absolute after:top-[22px] after:right-[20px] after:w-0 after:h-0 after:border-solid after:border-t-[7px] after:border-r-[6px] after:border-b-0 after:border-l-[6px] after:border-t-input-carret after:border-r-transparent after:border-b-transparent after:border-l-transparent"
+        class="relative flex flex-row justify-start items-center mb-[22px] h-[52px] px-[20px] bg-input-bg rounded-[12px] border border-solid border-input-border w-full after:content-[''] after:absolute after:top-[22px] after:right-[20px] after:w-0 after:h-0 after:border-solid after:border-t-[7px] after:border-r-[6px] after:border-b-0 after:border-l-[6px] after:border-t-input-carret after:border-r-transparent after:border-b-transparent after:border-l-transparent"
         :class="disabled ? 'disabled opacity-40 pointer-events-none' : ''"
         @click.stop="dropdown = !dropdown">
         <img :src="getFlagName(activeFlag)" alt="" class="relative overflow-hidden mr-[13px] w-[20px] h-[20px] rounded-[20px]" />
 
-        <p class="font-semibold opacity-50 leading-[13px]">{{activeCountry}}</p>
+        <p class="font-medium text-[14px] tracking-[0.1px] text-fg-muted leading-[20px]">{{activeCountry}}</p>
 
         <nav
-            class="absolute top-[56px] left-0 w-full max-h-[260px] overflow-y-scroll bg-input-bg shadow-[0px_4px_30px_rgba(0,0,0,0.25)] rounded-[12px] transition-opacity duration-100 ease-[cubic-bezier(0.4,0,0.2,1)] z-[2]"
+            class="absolute top-[56px] left-0 w-full max-h-[260px] overflow-y-scroll bg-box-bg shadow-[0px_6px_24px_rgba(0,0,0,0.22)] rounded-[12px] transition-opacity duration-100 ease-[cubic-bezier(0.2,0,0,1)] z-[2]"
             :class="dropdown ? 'active opacity-100 pointer-events-all' : 'opacity-0 pointer-events-none'"
         >
             <button
                 v-for="item of items"
                 :key="item.value"
                 @click="onSelect(item)"
-                class="flex items-center h-[36px] px-[20px] w-full text-left text-[14px] first:rounded-t-[3px]"
+                class="flex items-center h-[36px] px-[20px] w-full text-left text-[14px] tracking-[0.1px]"
                 :class="item.label === activeCountry
                     ? 'active bg-dropdown-active'
                     : 'bg-input-bg hover:bg-dropdown-hover'"
