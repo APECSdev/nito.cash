@@ -29,7 +29,7 @@
                 </svg>
             </button>
 
-            <!-- <Help :active="showHelp" /> -->
+            <Help :active="showHelp" v-on:close-help="showHelp = false" />
         </div>
 
         <button
@@ -49,15 +49,21 @@
 </template>
 
 <script>
-/* Import components. */
-// import { Help } from '@/components'
+/* Import the Help popup. NOTE: imported by DIRECT PATH (not the
+   '@/components' index): the index imports THIS component (via Modal), so
+   an index import creates a module-init cycle in the PRODUCTION bundle —
+   Header evaluates before the index reaches the Help export, Help
+   resolves to undefined there, and the popup silently never renders
+   (the unit suite's init order masked it; empirically isolated against
+   the built bundle). */
+import Help from './popups/Help.vue'
 
 /* Import icons. */
 import '@/compiled-icons/back'
 
 export default {
     components: {
-        // Help,
+        Help,
     },
     props: {
         label: String,

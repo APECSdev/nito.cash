@@ -65,6 +65,38 @@
                                 </button>
                             </div>
 
+                            <!-- More ways to connect: the injected EIP-1193
+                                 provider (MetaMask). Shares the SAME session
+                                 store as Settings (store/modules/metamask.js)
+                                 — one connection, one source of truth. -->
+                            <div class="mm-connect mt-[16px] pt-[14px] border-t border-solid border-outline-variant">
+                                <div class="text-[11px] leading-[16px] font-medium tracking-[0.5px] uppercase text-fg-muted mb-[8px]">Or connect with</div>
+
+                                <div v-if="!mmConnected">
+                                    <button
+                                        class="w-full flex items-center gap-[10px] rounded-full border border-solid border-outline bg-transparent pt-[11px] pb-[11px] pl-[14px] pr-[16px] cursor-pointer text-left transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-fg/8 active:bg-fg/12 disabled:opacity-55 disabled:cursor-default"
+                                        :disabled="!mmInstalled || mmBusy"
+                                        @click="connectMetaMask">
+                                        <span class="w-[22px] h-[22px] rounded-full bg-secondary-container text-on-secondary-container text-[12px] leading-[22px] text-center font-bold shrink-0">M</span>
+                                        <span class="flex flex-col items-start">
+                                            <span class="text-[14px] leading-[20px] font-medium text-fg">MetaMask <span class="text-fg-muted">(Ethereum)</span></span>
+                                            <span v-if="!mmInstalled" class="mm-hint text-[12px] leading-[16px] text-warning-text">Not detected in this browser</span>
+                                            <span v-else class="text-[12px] leading-[16px] text-fg-muted">{{ mmBusy ? 'Waiting for MetaMask…' : 'Connect your ETH account — keys stay in MetaMask' }}</span>
+                                        </span>
+                                    </button>
+
+                                    <p v-if="mmError" class="mm-error text-[13px] leading-[20px] text-warning-text mt-[8px]">{{ mmError }}</p>
+                                </div>
+
+                                <div v-else class="mm-connected flex items-center gap-[8px] flex-wrap">
+                                    <span class="w-[8px] h-[8px] rounded-full bg-success shadow-[0_0_10px_var(--success)] animate-wc-pulse" aria-hidden="true"></span>
+                                    <span class="text-[14px] leading-[20px] font-medium text-fg">MetaMask</span>
+                                    <span class="text-[11px] leading-[16px] font-medium tracking-[0.5px] uppercase text-success bg-success/12 rounded-full px-[8px] py-[2px]">{{ mmChainLabel }}</span>
+                                    <span class="text-[13px] leading-[20px] text-fg-muted">{{ mmShortAddress }} · {{ mmBalance }} ETH</span>
+                                    <button class="ml-auto text-[13px] leading-[20px] text-fg-muted bg-transparent border-0 cursor-pointer underline underline-offset-4 transition-colors duration-150 hover:text-fg" @click="disconnectMetaMask">Disconnect</button>
+                                </div>
+                            </div>
+
                         </div>
 
                         <!-- Connected: the payment surface. -->
@@ -144,6 +176,9 @@ import {
     signedTxidFromHex,
     sourceOutputToWire,
 } from '@/lib/bch/external-wallet'
+
+/* Import the pure Ethereum display helpers (the MetaMask connector row). */
+import { chainName, shortAddress } from '@/lib/ethereum.js'
 
 /* Default recipient — the builder's tip address (verified p2pkh). */
 const TIP_ADDRESS = 'bitcoincash:qpv4n2kyy6w8n50n3xx4ty8etxekksuqnu44erzapf'
@@ -506,10 +541,79 @@ export default {
             /* Emit to parent. */
             this.$emit('close-wizard-connect')
         },
+
+        /**
+         * Connect the injected EIP-1193 provider (MetaMask). Shares the
+         * session store with the Settings surface — one connection.
+         * Rejections surface INLINE (this popup's error slot).
+         */
+        async connectMetaMask() {
+            /* No store = nothing to connect through (defensive; the row is
+               disabled when not installed anyway). */
+            if (!this.$store) {
+                return
+            }
+
+            this.mmError = null
+            this.mmBusy = true
+
+            try {
+                await this.$store.dispatch('metamask/connect')
+            } catch (err) {
+                console.error('MetaMask connect failed', err)
+
+                this.mmError = `MetaMask connection failed — ${err.message || 'the request was rejected'}`
+            } finally {
+                this.mmBusy = false
+            }
+        },
+
+        /** Forget the MetaMask session (app-side; see the store module). */
+        disconnectMetaMask() {
+            if (!this.$store) {
+                return
+            }
+
+            this.$store.dispatch('metamask/disconnect')
+        },
+    },
+    data() {
+        return {
+            /* The MetaMask connector row's LOCAL busy/error state (the
+               session itself lives in the metamask store module). */
+            mmBusy: false,
+            mmError: null,
+        }
     },
     computed: {
         explorerUrl() {
             return `https://chaingraph.cash/tx/${this.txid}`
+        },
+
+        /* The shared MetaMask session (store/modules/metamask.js).
+           NULL-SAFE: the component must render in store-less contexts
+           (standalone unit mounts) — the row simply reports not-installed
+           then. */
+        mmInstalled() {
+            return this.$store?.state?.metamask?.installed ?? false
+        },
+        mmConnected() {
+            return this.$store?.state?.metamask?.connected ?? false
+        },
+        mmAddress() {
+            return this.$store?.state?.metamask?.address ?? null
+        },
+        mmChainId() {
+            return this.$store?.state?.metamask?.chainId ?? null
+        },
+        mmBalance() {
+            return this.$store?.state?.metamask?.balance ?? null
+        },
+        mmChainLabel() {
+            return chainName(this.mmChainId)
+        },
+        mmShortAddress() {
+            return shortAddress(this.mmAddress)
         },
     },
 }

@@ -88,7 +88,7 @@
                     <span class="text-[18px] leading-[24px]">⚡</span>
                     <span class="flex flex-col items-start gap-[2px]">
                         <span class="tile-label text-[15px] leading-[20px] tracking-[0.1px] font-medium text-on-secondary-container">Connect a 3rd-party wallet</span>
-                        <span class="text-[12px] leading-[16px] tracking-[0.4px] text-on-secondary-container/75">WizardConnect | CashConnect</span>
+                        <span class="text-[12px] leading-[16px] tracking-[0.4px] text-on-secondary-container/75">WizardConnect | CashConnect | MetaMask</span>
                     </span>
                 </button>
 

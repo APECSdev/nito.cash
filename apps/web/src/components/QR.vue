@@ -3,7 +3,15 @@
         <!-- placeholder for QRCode -->
         <!-- NOTE (Vue 3): `v-html` overrides element children, so this div must
              stay empty (the old inner comment tripped the Vue 3 compiler). -->
-        <div v-html="qr" class="absolute top-[7px] left-[7px] [&_svg]:absolute [&_svg]:top-0 [&_svg]:left-0 [&_svg_path]:fill-bg"></div>
+        <!-- SCANNABILITY FIX: the generator emits <path fill="#ffffff"> (the
+             plate) + STROKED module paths (stroke="#000000"). The old
+             `[&_svg_path]:fill-bg` override re-colored the PLATE to var(--bg)
+             while the modules stayed black — invisible (black-on-black) in
+             dark mode ("the QR is too dark"). The QR now renders its NATIVE
+             black-on-white in BOTH themes (what scanners expect), presented
+             as a rounded M3 card with a hairline ring so the white plate
+             reads against the light surface too. -->
+        <div v-html="qr" class="absolute top-[7px] left-[7px] [&_svg]:absolute [&_svg]:top-0 [&_svg]:left-0 [&_svg]:rounded-[16px] [&_svg]:bg-white [&_svg]:ring-1 [&_svg]:ring-outline-variant"></div>
 
         <!-- <svg width="204" height="204" xmlns="http://www.w3.org/2000/svg">
             <path
