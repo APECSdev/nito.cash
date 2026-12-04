@@ -141,8 +141,15 @@ export const useStore = defineStore('main', {
         storage: buildStorage(),
         /* Decrypted pool notes are runtime-only (rehydrated from the sealed
            ciphertext by the pool/unlockPool action); persist only the
-           ciphertext (`pool.sealed`) and the public `pool.leaves`. */
-        omit: ['pool.notes'],
+           ciphertext (`pool.sealed`) and the public `pool.leaves`.
+           The system TOASTS (`nm` notification / `em` error) are TRANSIENT
+           UI: they auto-dismiss via a setTimeout (5s/7s) that dies on any page
+           reload — but the persisted text re-hydrated on the next boot, so a
+           toast that was on screen during a reload RESURRECTED with no timer
+           and stuck forever (live case: Settings' network switch —
+           "Switched to Chipnet (testnet) — reloading…" stayed at the top of
+           the screen after its own reload). Toasts are never restored. */
+        omit: ['pool.notes', 'system.nm', 'system.em'],
     },
 })
 
