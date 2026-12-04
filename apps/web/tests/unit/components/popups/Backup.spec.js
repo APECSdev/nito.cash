@@ -22,7 +22,7 @@ describe('popups/Backup.vue', () => {
     })
 
     it('renders the backup header', () => {
-        expect(wrapper.text()).toContain('Backup your wallet')
+        expect(wrapper.text()).toContain('Backup Your Wallet')
     })
 
     it('renders the animation with the president type', () => {

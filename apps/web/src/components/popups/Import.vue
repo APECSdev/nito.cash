@@ -17,7 +17,7 @@
                 </p>
             </article>
 
-            <footer class="flex p-0 px-[24px] pb-[24px]">
+            <footer class="flex gap-[8px] p-0 px-[24px] pb-[24px]">
                 <Button @click.native="close" label="No" double />
                 <Button @click.native="confirm" label="Yes" double />
             </footer>

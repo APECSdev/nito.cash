@@ -1,7 +1,7 @@
 <template>
     <Popup active>
         <section class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-48px)] max-w-[calc(var(--max-width)-48px)] bg-list-bg rounded-[28px] overflow-hidden shadow-[0_12px_40px_rgba(0,0,0,0.25)]">
-            <header class="pt-[24px] px-[24px] text-center text-[24px] leading-[32px] font-normal text-fg">Backup your wallet</header>
+            <header class="pt-[24px] px-[24px] text-center text-[24px] leading-[32px] font-normal text-fg">Backup Your Wallet</header>
 
             <article class="px-[24px] pt-[20px]">
                 <div class="block h-[140px] mb-[30px]">
@@ -17,7 +17,7 @@
                 </p>
             </article>
 
-            <footer class="flex p-0 px-[24px] pb-[24px]">
+            <footer class="flex gap-[8px] p-0 px-[24px] pb-[24px]">
                 <Button @click.native="deny" label="Not now" double />
                 <Button @click.native="confirm" label="Show my backup" double />
             </footer>
