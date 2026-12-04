@@ -74,6 +74,38 @@ describe('store/modules/system persistence', () => {
         expect(parsed.system).toHaveProperty('sv')
     })
 
+    it('never persists the metamask session state', async () => {
+        const facade = getStoreFacade()
+
+        /* Simulate a live detected+connected session. */
+        window.ethereum = {
+            isMetaMask: true,
+            on() {},
+            removeListener() {},
+            async request({ method }) {
+                if (method === 'eth_requestAccounts') return ['0xAb5801a7D398351b12bE3991C4d66Acc028f1bA2']
+                if (method === 'eth_chainId') return '0x1'
+                if (method === 'eth_getBalance') return '0xde0b6b3a7640000'
+                throw new Error(`unhandled ${method}`)
+            },
+        }
+
+        await facade.dispatch('metamask/init')
+        await facade.dispatch('metamask/connect')
+
+        await nextTick()
+
+        const persisted = window.localStorage.getItem('vuex')
+        expect(persisted).toBeTruthy()
+
+        /* The whole `metamask` key is omitted — a persisted "connected"
+           would resurrect a phantom session on the next boot (the
+           extension may be locked or absent). */
+        expect(JSON.parse(persisted)).not.toHaveProperty('metamask')
+
+        delete window.ethereum
+    })
+
     it('auto-dismisses the toasts on their timers', async () => {
         const facade = getStoreFacade()
 

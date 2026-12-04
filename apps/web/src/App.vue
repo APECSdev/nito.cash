@@ -116,6 +116,11 @@ export default {
             /* Initialize wallet. */
             this.initWallet()
 
+            /* Initialize the MetaMask (EIP-1193) session — provider
+               detection + change-event subscriptions. A harmless no-op
+               when the extension is not installed. */
+            this.$store.dispatch('metamask/init')
+
             /* Set locale. */
             // FIXME: We need to do some browser detection here.
             this.$i18n.locale = 'en'

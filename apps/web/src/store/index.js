@@ -31,6 +31,7 @@ import Cookies from 'js-cookie'
 import blockchain from './modules/blockchain'
 import cashaccount from './modules/cashaccount'
 import concierge from './modules/concierge'
+import metamask from './modules/metamask'
 import pool from './modules/pool'
 import profile from './modules/profile'
 import system from './modules/system'
@@ -42,6 +43,7 @@ const MODULES = {
     blockchain,
     cashaccount,
     concierge,
+    metamask,
     pool,
     profile,
     system,
@@ -148,8 +150,13 @@ export const useStore = defineStore('main', {
            toast that was on screen during a reload RESURRECTED with no timer
            and stuck forever (live case: Settings' network switch —
            "Switched to Chipnet (testnet) — reloading…" stayed at the top of
-           the screen after its own reload). Toasts are never restored. */
-        omit: ['pool.notes', 'system.nm', 'system.em'],
+           the screen after its own reload). Toasts are never restored.
+           The whole `metamask` module is the same class — SESSION state
+           (installed/connected/address/chainId/balance). The extension may
+           be locked or absent on the next boot, so a persisted
+           "connected" would resurrect a phantom session; detection +
+           event subscriptions re-run at every boot (App.vue init). */
+        omit: ['pool.notes', 'system.nm', 'system.em', 'metamask'],
     },
 })
 

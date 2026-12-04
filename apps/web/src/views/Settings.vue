@@ -138,6 +138,41 @@
                             label="Connect with Seed Phrase" />
                     </section>
 
+                    <section class="flex-1 px-[20px] py-[28px]">
+                        <article class="flex pt-[12px] pr-[15px] pb-[24px]">
+                            <svgicon icon="vault" width="54" height="54" :fill="false" :original="true"></svgicon>
+
+                            <div class="pl-[28px]">
+                                <h6>CONNECT METAMASK (ETHEREUM)</h6>
+                                <p class="text-[12px] leading-[18px] text-fg-muted">
+                                    Connect the MetaMask browser extension to hold and send Ethereum (ETH)
+                                    alongside your BCH. Your keys stay in MetaMask — this app never sees
+                                    your seed or your private keys.
+                                </p>
+
+                                <p v-if="mmConnected" class="mm-status mt-[8px] text-[12px] leading-[18px] text-fg">
+                                    {{ mmChainName }} · {{ mmShortAddress }} · {{ mmBalance }} ETH
+                                </p>
+
+                                <p v-else-if="!mmInstalled" class="mm-status mt-[8px] text-[12px] leading-[18px] text-warning-text">
+                                    MetaMask was not detected in this browser.
+                                </p>
+                            </div>
+                        </article>
+
+                        <Button
+                            v-if="!mmConnected"
+                            :disabled="!mmInstalled"
+                            @click.native="connectMetamask"
+                            label="Connect MetaMask" />
+
+                        <Button
+                            v-else
+                            secondary
+                            @click.native="disconnectMetamask"
+                            label="Disconnect MetaMask" />
+                    </section>
+
                     <Footer tooltip>
                         <article class="flex pt-[12px] pr-[15px] pb-[24px]">
                             <svgicon class="w-[110px] text-center shrink-0" icon="alarm" width="54" height="54" :fill="false" :original="true"></svgicon>
@@ -165,13 +200,16 @@
 
 <script>
 /* Initialize vuex. */
-import { mapActions, mapGetters } from 'vuex'
+import { mapActions, mapGetters, mapState } from 'vuex'
 
 /* Import modules. */
 import cc from 'currency-codes'
 
 /* Import components. */
 import { Button, Dropdown, Footer, Modal, Passkey, SeedVault, Tabs, Toggle, Warning } from '@/components'
+
+/* Import the pure Ethereum display helpers (chain/address formatting). */
+import { chainName, shortAddress } from '@/lib/ethereum.js'
 
 /* Import icons. */
 import '@/compiled-icons/alarm'
@@ -218,6 +256,24 @@ export default {
         /* Whether the active network is Chipnet (testnet). */
         isChipnet() {
             return this.getNetwork === 'chipnet'
+        },
+
+        /* MetaMask (EIP-1193) session state — see store/modules/metamask.js. */
+        ...mapState({
+            mmInstalled: (state) => state.metamask.installed,
+            mmConnected: (state) => state.metamask.connected,
+            mmAddress: (state) => state.metamask.address,
+            mmChainId: (state) => state.metamask.chainId,
+            mmBalance: (state) => state.metamask.balance,
+        }),
+
+        /* Display composers for the connected-account status line. */
+        mmChainName() {
+            return chainName(this.mmChainId)
+        },
+
+        mmShortAddress() {
+            return shortAddress(this.mmAddress)
         },
 
         darkMode() {
@@ -276,6 +332,32 @@ export default {
         ...mapActions('wallets', [
             'destroyWallet',
         ]),
+
+        /**
+         * Connect MetaMask. Rejections (the user declined the prompt, the
+         * extension is locked, …) surface through displayError.
+         */
+        async connectMetamask() {
+            try {
+                const address = await this.$store.dispatch('metamask/connect')
+
+                this.displayNotification(`MetaMask connected — ${shortAddress(address)}`)
+            } catch (err) {
+                console.error('MetaMask connect failed', err)
+
+                this.displayError(`MetaMask connection failed — ${err.message || 'the request was rejected'}`)
+            }
+        },
+
+        /**
+         * Disconnect MetaMask (app-side; the extension keeps its own
+         * permission record — see the store module for details).
+         */
+        disconnectMetamask() {
+            this.$store.dispatch('metamask/disconnect')
+
+            this.displayNotification('MetaMask disconnected')
+        },
 
         getCurrencies(_rates) {
             // console.log('GET CURRENCIES', _rates)
