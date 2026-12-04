@@ -264,6 +264,14 @@ Items on the **immediate roadmap** (informed by a feature-parity review of the S
   **MUSD** (Moria Protocol, a BCH CashTokens stablecoin) is the recommended pick for technical
   coherence (same chain / same CashTokens standard as PUSD); fUSD (Zano) is the "exploring"
   cross-chain alternative. **Decision pending.**
+- **USDCx (Aleo) ADOPTED as the 2nd privacy stablecoin rail** (user's order, 2026-12-04):
+  COMPLEMENTARY to the BCH-native pool — USDCx for mainstream private-USD, the BCH pool for
+  BCH-native privacy (the framing in docs/USDCX-ALEO.md). It is an Aleo-NATIVE ZK asset
+  (SnarkVM records — NOT an EVM asset): MetaMask only serves the xReserve bridge's SOURCE side
+  (USDC on Ethereum), never for holding/using USDCx. Integration milestones: Aleo account/
+  view-key support, xReserve bridging, client-side SnarkVM proving. MetaMask integration v1
+  SHIPPED (commit 9e4a859): EIP-1193 connect + live session + Settings UI — the EVM side
+  door for bridged assets.
 
 ### Nito Cash — Private Payments (the flagship feature)
 
