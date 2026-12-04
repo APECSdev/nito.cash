@@ -270,8 +270,14 @@ Items on the **immediate roadmap** (informed by a feature-parity review of the S
   (SnarkVM records — NOT an EVM asset): MetaMask only serves the xReserve bridge's SOURCE side
   (USDC on Ethereum), never for holding/using USDCx. Integration milestones: Aleo account/
   view-key support, xReserve bridging, client-side SnarkVM proving. MetaMask integration v1
-  SHIPPED (commit 9e4a859): EIP-1193 connect + live session + Settings UI — the EVM side
-  door for bridged assets.
+  SHIPPED (commits 9e4a859 + f246fea): EIP-1193 connect + live session + Settings UI + the
+  'Connect your wallet' modal row — the EVM side door for bridged assets.
+- **WalletConnect v2 — NOTED FOR A FUTURE INTEGRATION** (user's order, 2026-12-04, explicitly
+  deferred, NOT today): the mobile-wallet reach (MetaMask mobile, Trust, … — no browser
+  extension exists on phones). When it lands it needs: the @walletconnect SDK dependency
+  (lockfile regen on the VM + the frozen-install discipline), the wss relay + pairing-URI UX,
+  session lifecycle (propose/approve/sign), CAIP namespaces (eip155 for the ETH side). Slot it
+  AFTER the ETH send flow (eth_sendTransaction — the natural v2 of the MetaMask integration).
 
 ### Nito Cash — Private Payments (the flagship feature)
 
@@ -791,6 +797,63 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
   set `sourceOutputs[i].token`), else the input fails NULLFAIL at broadcast.
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
+
+## CURRENT MISSION (2026-12-04, session end) — UI/UX pass + MetaMask v1 shipped; NEXT: the CHIPNET MULTI-WALLET TEST
+
+**Session record (all CI-green + live on nito.cash, commit chain `ffdb8f3` → `541327f` →
+`03c6644` → `d5542ad` → `9e4a859` → `cf20309` → `f246fea`):**
+- **BCH Blaze 2026 FULLY RETIRED** (`ffdb8f3`): every reference removed repo-wide (apps/blaze
+  deleted incl. deck.pdf; BlazeBanner + its specs; CI's blaze-dist artifact + the
+  nitocash-blaze deploy step; README/demo links) AND the `nitocash-blaze` Cloudflare Pages
+  project DELETED via the API (the custom domain had to be detached first); blaze.nito.cash
+  is dead (403, no owning project). Also pinned the timing-marginal 'renders each wallet
+  surface' spec to 60s (it needs 24.5s under full coverage on 4-core hosts).
+- **The first-run Backup dialog M3 conformance** (`541327f`): title case ('Backup Your
+  Wallet') + the 8dp dialog action-row gap (the legacy flush-double join was an M3
+  violation; same fix for Import's No/Yes row).
+- **The app shell did not hold its width** (`03c6644`): body is the desktop-frame CENTERING
+  FLEX ROW, so #app (the mount) is a flex ITEM whose auto width is CONTENT-BASED — the whole
+  app shrink-to-fit to each view's intrinsic width (History ~316px, Dashboard ~414px).
+  One-line fix: `#app { width: 100% }` in tailwind.css @layer base. Lesson recorded: the
+  dev host's stale scripts/.baseline PNGs got rsynced OVER the VM's fresh baseline (40% fake
+  drift) — dev-host copies deleted; the baseline lives on the VM ONLY and is never synced.
+- **The network-switch toast stuck forever** (`d5542ad`): the whole root state persists,
+  INCLUDING the system toasts (nm 5s / em 7s) — the reload killed the dismiss timer but the
+  re-hydrated text resurrected with no timer. Fix: `system.nm`/`system.em` (+ the whole
+  `metamask` module) joined the persist omit list. New spec pins it (system-persist.spec.js).
+- **MetaMask (EIP-1193) integration v1** (`9e4a859`): the app is now an EIP-1193 CLIENT —
+  new store module (src/store/modules/metamask.js: detection single+multi-injection,
+  connect, live accountsChanged/chainChanged/disconnect events, app-side disconnect;
+  SESSION-ONLY — never persisted) + the pure lib (src/lib/ethereum.js: formatEth BigInt
+  math, chainName, shortAddress) + Settings → Wallet → 'CONNECT METAMASK (ETHEREUM)'.
+  ZERO new dependencies (raw window.ethereum, no ethers).
+- **Stablecoin decisions** (`cf20309`): USDCx (Aleo) ADOPTED as the 2nd privacy stablecoin rail
+  (complementary — see the roadmap note above); WalletConnect v2 explicitly DEFERRED.
+- **Receive QR + the dead (info) button + 'Connect your wallet' MetaMask option** (`f246fea`):
+  the QR generator emits a white PLATE path + STROKED black modules — the legacy path-fill
+  override darkened the PLATE to var(--bg) → black-on-black in dark mode; now the NATIVE
+  black-on-white renders in BOTH themes as a rounded white card. The (info) button was wired
+  to a COMMENTED-OUT stale 'help me!' IOTA-era placeholder — rebuilt as the REAL Help dialog
+  (Receiving / Privacy / the shielded pool / Backups / network) and wired through Header.
+  **CIRCULAR-IMPORT TRAP (empirically isolated against the built bundle): the naive
+  '@/components' index import for Help made it resolve to undefined ONLY in the production
+  bundle (Header evaluates before the index reaches the Help export) — the popup silently
+  never rendered; the unit suite's init order MASKED it. Fixed with the direct-path import
+  (./popups/Help.vue). ALWAYS direct-path imports for header/popup children.** The
+  WizardConnect modal's not-connected state gained 'Or connect with — MetaMask (Ethereum)'
+  (not-detected / connect / connected, SHARING the metamask store with Settings); the
+  Dashboard tile subtitle reads 'WizardConnect | CashConnect | MetaMask'. The wizard-row
+  computeds are null-safe (store-less mounts render as not-installed).
+
+**THE NEXT MISSION — the CHIPNET MULTI-WALLET TEST (the user's directive, 2026-12-04):**
+test the VARIOUS WALLETS on Chipnet using MULTIPLE DEVICES and SELF-GENERATED CashTokens.
+Full handoff: `docs/SESSION-HANDOFF-2026-12-04-CHIPNET-WALLET-TESTING.md` — read it FIRST
+next session. It carries the complete test matrix (nito.cash itself, the WizardConnect BCH
+wallets — Selene/Paytaca/Cashonize — and the MetaMask surfaces), the chipnet tooling
+recipes (the faucet claim, the tPUSD stand-in funding, self-minting fresh CashTokens), the
+E2E demo wallets, and the KNOWN BLOCKER to re-verify first: the wallet-side WizardConnect
+signature NULLFAIL (Cashonize + Paytaca — a sighash preimage/context mismatch, NOT an
+algorithm problem; the field-diff recipe is in the handoff).
 
 ## CURRENT MISSION (2026-12-01) — THE PUSD DISPLAY/UX PASS + THE LIVE RECOVERY (COMPLETE)
 
