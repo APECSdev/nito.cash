@@ -194,6 +194,22 @@ const RELEASE_ASSETS = {
     "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/pool4_bls_final.zkey",
   "verification_key_bls.json":
     "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/verification_key_bls.json",
+  /* M1 aliases (2026-12-09, the Hush review): the ceremony package spells
+     the trio `pool4_bls_final.zkey` (underscore) — the review's probe of the
+     package spellings 404'd against our no-underscore pin names while the
+     bytes were live + byte-exact all along (zkey 757882be… / 168,510,746 B,
+     wasm 369ae198…, VK c30cf2f0… — all re-hash-verified the same day). Serve
+     BOTH spellings + the raw release wasm name so no doc-reading client can
+     404. NOTE for the same reviewers: legacy `pool4_final.zkey` (120,818,048
+     B, 942f8fc5…) is NOT a wrong-curve mis-serve — it is the deliberate pin
+     for the deployed chipnet v3.1 BN254 pool (`pool4mpc_final.zkey` holds the
+     v3 MPC trio apart); the BLS client pins pool4bls_* and never touches it. */
+  "pool4_bls.wasm":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/pool4_bls12381.wasm",
+  "pool4_bls12381.wasm":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/pool4_bls12381.wasm",
+  "pool4_bls_final.zkey":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/pool4_bls_final.zkey",
 };
 
 async function handleAsset(url) {
