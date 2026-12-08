@@ -21,26 +21,36 @@ Read the predecessor FIRST: `docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PO
 
 ## 2. THE REMAINING MISSION — the §8 browser acceptance (the registry flip)
 
-### (0) The funding check FIRST (the blocker)
+### (0) THE PIVOT (same day, the user's order: 100% OUR OWN BLANKS FROM THE 1ST TEST —
+no dependence on a central operator) — SELF-DEPLOY OUR OWN CHIPNET INSTANCE
 
-The ask (hushyourmoney `dccdc11`): **12 blanks + 500,000 sats + 5,000 FT (category
-56f3a4e1…) to wallet A `bchtest:qzzu85xnl99u534d9z40yu7c494hknppx5lu29gl8t`**.
-As of 2026-12-09 it has NOT arrived (the address history's last entry is height
-352,486 — the 12-01 recovery era; the tip is ~365,4xx). The funding is HUSH'S LANE
-(58 guard blanks sit at their wallet — no vending on this pool; transfer on ask).
+**The Hush resource asks (v1 handoff, `dccdc11` + the full-setup Items A–D) are ALL WITHDRAWN**
+(handoff v2, their commit `1e6f897`:
+`../hushyourmoney/docs/CHIPNET-FULL-SETUP-HANDOFF-2026-12-09-NITO.md`). The WHY (consensus
+physics): a category's only mint authority is its minting NFT; Hush's lives inside their
+immortal self-pinned guard (`aa20023b…`) which hard-pins every batch blank to THEIR P2PKH —
+nobody else can ever mint category `56f3a4e1…`. THE FIX (verified in the repo):
+`pusd-shielded-pool/bls12-381/op-tooling/` holds the complete self-deployment chain —
+`keygen-bls.mjs` → `faucet-claim-bls.mjs` (the public PoW faucet — sats with no person in
+the loop) → `pool-deploy-role2-bls.mjs` (anchor=category → mint → the state NFT born inside
+the guard; keyed by OUR secrets file) → `minting-guard.mjs` **parameterized
+`{categoryDisplayHex, K, operatorLocking, operatorPubkey}`** → `pool-tagbatch-role2-bls.mjs`
+(K blanks through OUR guard to OUR key, at will) → `blank-vending.mjs` re-pinned to OUR
+category (the published 18/18 covenant; we deploy + load + operate the machine — mainnet v4h
+parity, we operate `aa2073ad` there).
 
-**SUPERSEDED (same day, the user's order: FULLY FUNCTIONAL + FULLY INDEPENDENT chipnet —
-the same setup as mainnet, not the fastest path):** the standing ask is now the FULL-SETUP
-handoff `../hushyourmoney/docs/CHIPNET-FULL-SETUP-HANDOFF-2026-12-09-NITO.md` (their commit
-`5d66ea1`) — Item A = the original tranche above, PLUS (B) a 32-blank tranche to the NEW
-nito chipnet OPS KEY `bchtest:qz5n5ryk9kflc92pz8fekyzq4nah0npzhcl9vn9y3c` (a NITO-operated
-BLS-pinned vending machine — mainnet v4h parity; the key is generated + recorded at
-`/Workspace/apecsdev/.secrets/pusd-chipnet-bls-ops.json`), (C) the blank-supply policy
-(guard cadence OR chipnet guard custody — their pick), (D) a 1,000,000-FT tPUSD tester-faucet
-tranche to the same ops key, (E) the machine descriptor + blank byte-spec confirmations.
-The vending machine is a COVENANT — no daemon, no operator signature at sale time, the buyer
-self-serves; the operator only LOADS stock. Our side owes the buyer port (the blanks.js
-pattern for BLS — recognizer/inventory/purchase builder) once their descriptor lands.
+**The run order (the ceremony VPS, /root/bls-test — the bench env):**
+1. ops key: `bchtest:qz5n5ryk9kflc92pz8fekyzq4nah0npzhcl9vn9y3c` (`/Workspace/apecsdev/.secrets/pusd-chipnet-bls-ops.json`) — faucet-claim until funded for deploy+fees;
+2. `pool-deploy-role2-bls.mjs` → OUR category (its txid) + mint (NFT + 100M FT at OUR key) + the state NFT; the tool writes the state file;
+3. `pool-tagbatch-role2-bls.mjs` → K=64 blanks through OUR guard → OUR ops P2PKH;
+4. the vending machine: rebuild `blank-vending.mjs` pinned to OUR category + ops P2PKH, load ≥16;
+5. the GATES on OUR deployed build FIRST (the F1 lesson applied to ourselves): the red-team + funded-sweep suites in `verifier-build/` against OUR deployment;
+6. the wallet registry entry for OUR pool (per-pool facts: category, anchor/mint/deploy txids, OUR guard locking, the state outpoint; the program/trampoline/walk lockings + blob + the genesis noteRoot LE32(zh_bls[20]) ‖ EMPTY_NULL_ROOT are circuit-fixed, byte-identical);
+7. the §8 acceptance BELOW against OUR pool → the flip.
+
+Hush's instance (category `56f3a4e1…`) stands UNTOUCHED as the independent cross-check —
+no funding, no blanks, no dependence either way. Hush's only item: acknowledge the second
+instance. The electrum history probe below stays useful for OUR ops key's faucet funding.
 **Re-check live before anything** (plain node, read-only, from apps/web on the dev host):
 
 ```js

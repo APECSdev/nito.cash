@@ -889,25 +889,33 @@ the REGENERATED transfer/unshield circuit inputs EVERY FIELD. The release
 `role2-proving-assets-bls12381-v1` is SHIPPED + the prover.nito.cash mirror is
 byte-exact LIVE (zkey 757882be… streams 168.5 MB in ~15 s, CORS *).
 
-**NEXT SESSION'S MISSION:** the §8 browser acceptance — (0) re-check the FUNDING
-(the Hush lane, NOT yet arrived; the live-history probe recipe is in the handoff). THE
-STANDING ASK IS THE FULL-SETUP HANDOFF `../hushyourmoney/docs/CHIPNET-FULL-SETUP-HANDOFF-2026-12-09-NITO.md`
-(their commit `5d66ea1` — the user's order 2026-12-09: FULLY FUNCTIONAL + FULLY INDEPENDENT
-chipnet, the same setup as mainnet, NOT the fastest path): (A) 12 blanks + 500k sats +
-5,000 FT to wallet A; (B) 32 blanks to the NEW nito chipnet ops key `bchtest:qz5n5ryk…`
-(secrets at `/Workspace/apecsdev/.secrets/pusd-chipnet-bls-ops.json`) for a NITO-OPERATED
-BLS-pinned vending machine (mainnet v4h parity — we operate `aa2073ad` there; the machine
-is a COVENANT — no daemon, buyers self-serve, the operator only loads stock); (C) the
-blank-supply policy (guard cadence OR chipnet guard custody — their pick); (D) a 1M-FT
-tPUSD tester-faucet tranche to the same ops key; (E) the machine descriptor + blank
-byte-spec confirmations. Then the browser SHIELD → TRANSFER → UNSHIELD via the real Wallet
-UI on chipnet (the deposit IS the shield — phantom in-notes) → forward the txids to Hush →
-flip `walletProverCompatible: true` / `status: 'live'`. OUR SIDE owes: the buyer port (the
-blanks.js pattern for BLS — recognizer/inventory/purchase builder) once their descriptor
-lands. Read `docs/SESSION-HANDOFF-2026-12-09-BLS12-381-ACCEPTANCE.md` FIRST (the runbook
-+ the new landmines), with `docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PORT.md` §1/§4
-for the verified facts + the original landmines. The 2026-12-04 chipnet multi-wallet mission
-(the WizardConnect signature NULLFAIL re-verify etc.) remains QUEUED behind this one.
+**NEXT SESSION'S MISSION:** THE SELF-DEPLOYMENT + the §8 acceptance — 100% OUR OWN BLANKS
+FROM THE 1ST TEST (the user's order 2026-12-09: no demonstrated dependence on a central
+operator; ALL Hush resource asks WITHDRAWN — handoff v2
+`../hushyourmoney/docs/CHIPNET-FULL-SETUP-HANDOFF-2026-12-09-NITO.md`, their `1e6f897`).
+THE VERIFIED CHAIN (`pusd-shielded-pool/bls12-381/op-tooling/`, run on the ceremony VPS
+`/root/bls-test`): `keygen-bls` → `faucet-claim-bls` (the public PoW faucet) →
+`pool-deploy-role2-bls` (anchor=OUR category's txid → mint NFT+100M FT → the state NFT born
+inside the guard) → `minting-guard.mjs` **PARAMETERIZED**
+`{categoryDisplayHex, K, operatorLocking, operatorPubkey}` (ours: the ops key
+`bchtest:qz5n5ryk…`, secrets at `/Workspace/apecsdev/.secrets/pusd-chipnet-bls-ops.json`) →
+`pool-tagbatch-role2-bls` (K blanks through OUR guard to OUR key) → the vending machine
+(`blank-vending.mjs` re-pinned to OUR category, we deploy/load/operate — mainnet v4h parity,
+we operate `aa2073ad` there) → the red-team+sweep gates on OUR DEPLOYED build (the F1 lesson
+applied to ourselves) → the wallet registry entry for OUR pool → the §8 browser SHIELD →
+TRANSFER → UNSHIELD via the real Wallet UI against OUR pool → flip
+`walletProverCompatible: true` / `status: 'live'`. WHY their category could never be
+self-minted: the minting NFT lives inside their immortal self-pinned guard which hard-pins
+batch blanks to their P2PKH — consensus physics, the same on mainnet v4h (where WE are the
+operator). Reused unchanged: the ceremony zkey/VK (bind only `[merkleRoot, actionHash]` —
+deployment-independent), the byte-identical program/trampoline/walk lockings, the
+pool-parameterized client. Hush's instance stands untouched as the cross-check; their only
+item: acknowledge the second instance. OUR SIDE also owes the buyer port (the blanks.js
+pattern for BLS — recognizer/inventory/purchase builder). Read
+`docs/SESSION-HANDOFF-2026-12-09-BLS12-381-ACCEPTANCE.md` FIRST (the updated runbook + the
+new landmines), with `docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PORT.md` §1/§4 for the
+verified facts + the original landmines. The 2026-12-04 chipnet multi-wallet mission (the
+WizardConnect signature NULLFAIL re-verify etc.) remains QUEUED behind this one.
 
 ## CURRENT MISSION (2026-12-04, session end) — UI/UX pass + MetaMask v1 shipped; NEXT: the CHIPNET MULTI-WALLET TEST (history)
 
