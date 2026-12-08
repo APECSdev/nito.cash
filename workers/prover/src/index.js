@@ -210,6 +210,17 @@ const RELEASE_ASSETS = {
     "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/pool4_bls12381.wasm",
   "pool4_bls_final.zkey":
     "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/pool4_bls_final.zkey",
+  /* The release's remaining assets (2026-12-10, the multi-asset ceremony
+     package §8 nit — "the fixtures pair + SHA256SUMS still 404 while the
+     six-asset claim implies them"): the deployed-oracle fixtures pair + the
+     release's own checksum manifest. The trio is verified byte-exact; these
+     close the last 404s so every named asset of the release serves. */
+  "our-bls-deployed.fixtures.json":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/our-bls-deployed.fixtures.json",
+  "fixtures-bls12381-deployed.tar.gz":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/fixtures-bls12381-deployed.tar.gz",
+  "SHA256SUMS":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/SHA256SUMS",
 };
 
 async function handleAsset(url) {
