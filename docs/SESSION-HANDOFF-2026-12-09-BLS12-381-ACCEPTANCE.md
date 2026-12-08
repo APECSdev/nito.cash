@@ -50,7 +50,18 @@ parity, we operate `aa2073ad` there).
 
 Hush's instance (category `56f3a4e1…`) stands UNTOUCHED as the independent cross-check —
 no funding, no blanks, no dependence either way. Hush's only item: acknowledge the second
-instance. The electrum history probe below stays useful for OUR ops key's faucet funding.
+instance (PLUS, same day: their M1 review finding on OUR prover mirror — "the BLS-named
+paths 404; only the VK path is the BLS file" — was a SPELLING mismatch, not missing
+bytes: the full-hash re-verification proved the mirror byte-exact under our pin names
+(zkey 757882be… 168,510,746 B / wasm 369ae198… / VK c30cf2f0…), but the ceremony package
+spells the trio pool4_bls_final.zkey (underscore) — the review probed those. FIXED:
+the Worker now serves BOTH spellings + the raw release wasm name (version 0fc6abb6, commit
+`dabb92f`; all six spellings 200, head-hash-identical; legacy pool4_final.zkey documented
+in-source as the deliberate chipnet v3.1 BN254 pool pin — NOT a mis-serve). Their
+position on the vending handoff: "we simply want to issue new blanks" — handoff v3
+(`../hushyourmoney/docs/CHIPNET-FULL-SETUP-HANDOFF-2026-12-09-NITO.md`, their `85c21d8`)
+is the issuance→machine recipe + the ONE remaining ask: the machine descriptor + load
+txids, which gates our wallet buyer port). The electrum history probe below stays useful for OUR ops key's faucet funding.
 **Re-check live before anything** (plain node, read-only, from apps/web on the dev host):
 
 ```js

@@ -910,7 +910,16 @@ batch blanks to their P2PKH — consensus physics, the same on mainnet v4h (wher
 operator). Reused unchanged: the ceremony zkey/VK (bind only `[merkleRoot, actionHash]` —
 deployment-independent), the byte-identical program/trampoline/walk lockings, the
 pool-parameterized client. Hush's instance stands untouched as the cross-check; their only
-item: acknowledge the second instance. OUR SIDE also owes the buyer port (the blanks.js
+item: acknowledge the second instance. THEIR M1 REVIEW FINDING (the prover mirror "serves
+BN254 bytes; the BLS paths 404") is RESOLVED — it was a spelling mismatch: the mirror was
+byte-exact under our pin names all along (zkey 757882be… full-hash-verified; wasm 369ae198…;
+VK c30cf2f0…), but the ceremony package spells pool4_bls_final.zkey (underscore) — the fix
+(commit `dabb92f`, Worker version 0fc6abb6) serves BOTH spellings + the raw release wasm
+name; legacy pool4_final.zkey is the deliberate chipnet v3.1 BN254 pool pin, documented
+in-source. Their position: "we simply want to issue new blanks" — handoff v3 (their
+`85c21d8`) is the issuance→machine recipe (their batches → the 18/18 covenant re-pinned to
+their category → buyers self-serve, no daemon) + the ONE ask: the machine descriptor +
+load txids, gating our wallet buyer port. OUR SIDE also owes the buyer port (the blanks.js
 pattern for BLS — recognizer/inventory/purchase builder). Read
 `docs/SESSION-HANDOFF-2026-12-09-BLS12-381-ACCEPTANCE.md` FIRST (the updated runbook + the
 new landmines), with `docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PORT.md` §1/§4 for the
