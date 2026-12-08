@@ -28,6 +28,19 @@ The ask (hushyourmoney `dccdc11`): **12 blanks + 500,000 sats + 5,000 FT (catego
 As of 2026-12-09 it has NOT arrived (the address history's last entry is height
 352,486 — the 12-01 recovery era; the tip is ~365,4xx). The funding is HUSH'S LANE
 (58 guard blanks sit at their wallet — no vending on this pool; transfer on ask).
+
+**SUPERSEDED (same day, the user's order: FULLY FUNCTIONAL + FULLY INDEPENDENT chipnet —
+the same setup as mainnet, not the fastest path):** the standing ask is now the FULL-SETUP
+handoff `../hushyourmoney/docs/CHIPNET-FULL-SETUP-HANDOFF-2026-12-09-NITO.md` (their commit
+`5d66ea1`) — Item A = the original tranche above, PLUS (B) a 32-blank tranche to the NEW
+nito chipnet OPS KEY `bchtest:qz5n5ryk9kflc92pz8fekyzq4nah0npzhcl9vn9y3c` (a NITO-operated
+BLS-pinned vending machine — mainnet v4h parity; the key is generated + recorded at
+`/Workspace/apecsdev/.secrets/pusd-chipnet-bls-ops.json`), (C) the blank-supply policy
+(guard cadence OR chipnet guard custody — their pick), (D) a 1,000,000-FT tPUSD tester-faucet
+tranche to the same ops key, (E) the machine descriptor + blank byte-spec confirmations.
+The vending machine is a COVENANT — no daemon, no operator signature at sale time, the buyer
+self-serves; the operator only LOADS stock. Our side owes the buyer port (the blanks.js
+pattern for BLS — recognizer/inventory/purchase builder) once their descriptor lands.
 **Re-check live before anything** (plain node, read-only, from apps/web on the dev host):
 
 ```js

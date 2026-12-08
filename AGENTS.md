@@ -890,15 +890,24 @@ the REGENERATED transfer/unshield circuit inputs EVERY FIELD. The release
 byte-exact LIVE (zkey 757882be… streams 168.5 MB in ~15 s, CORS *).
 
 **NEXT SESSION'S MISSION:** the §8 browser acceptance — (0) re-check the FUNDING
-(12 blanks + 500k sats + 5,000 FT to wallet A — the Hush lane, NOT yet arrived; the
-live-history probe recipe is in the handoff), then the browser SHIELD → TRANSFER →
-UNSHIELD via the real Wallet UI on chipnet (the deposit IS the shield — phantom
-in-notes) → forward the txids to Hush → flip `walletProverCompatible: true` /
-`status: 'live'`. Read `docs/SESSION-HANDOFF-2026-12-09-BLS12-381-ACCEPTANCE.md`
-FIRST (the runbook + the new landmines), with
-`docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PORT.md` §1/§4 for the verified
-facts + the original landmines. The 2026-12-04 chipnet multi-wallet mission (the
-WizardConnect signature NULLFAIL re-verify etc.) remains QUEUED behind this one.
+(the Hush lane, NOT yet arrived; the live-history probe recipe is in the handoff). THE
+STANDING ASK IS THE FULL-SETUP HANDOFF `../hushyourmoney/docs/CHIPNET-FULL-SETUP-HANDOFF-2026-12-09-NITO.md`
+(their commit `5d66ea1` — the user's order 2026-12-09: FULLY FUNCTIONAL + FULLY INDEPENDENT
+chipnet, the same setup as mainnet, NOT the fastest path): (A) 12 blanks + 500k sats +
+5,000 FT to wallet A; (B) 32 blanks to the NEW nito chipnet ops key `bchtest:qz5n5ryk…`
+(secrets at `/Workspace/apecsdev/.secrets/pusd-chipnet-bls-ops.json`) for a NITO-OPERATED
+BLS-pinned vending machine (mainnet v4h parity — we operate `aa2073ad` there; the machine
+is a COVENANT — no daemon, buyers self-serve, the operator only loads stock); (C) the
+blank-supply policy (guard cadence OR chipnet guard custody — their pick); (D) a 1M-FT
+tPUSD tester-faucet tranche to the same ops key; (E) the machine descriptor + blank
+byte-spec confirmations. Then the browser SHIELD → TRANSFER → UNSHIELD via the real Wallet
+UI on chipnet (the deposit IS the shield — phantom in-notes) → forward the txids to Hush →
+flip `walletProverCompatible: true` / `status: 'live'`. OUR SIDE owes: the buyer port (the
+blanks.js pattern for BLS — recognizer/inventory/purchase builder) once their descriptor
+lands. Read `docs/SESSION-HANDOFF-2026-12-09-BLS12-381-ACCEPTANCE.md` FIRST (the runbook
++ the new landmines), with `docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PORT.md` §1/§4
+for the verified facts + the original landmines. The 2026-12-04 chipnet multi-wallet mission
+(the WizardConnect signature NULLFAIL re-verify etc.) remains QUEUED behind this one.
 
 ## CURRENT MISSION (2026-12-04, session end) — UI/UX pass + MetaMask v1 shipped; NEXT: the CHIPNET MULTI-WALLET TEST (history)
 
