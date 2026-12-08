@@ -332,16 +332,20 @@ sender, receiver, and amount are all masked. Design decisions locked:
   LE form); vitest fixtures resolve via `process.cwd()` (the pool-prover-pin precedent —
   `import.meta.url` gets rewritten by Vite's import analysis); the snarkjs VK JSON points
   carry a trailing projective "1" (slice(0,2)/flat().slice(0,4) when comparing).
-- REMAINING FOR THE §8 ACCEPTANCE: the scan's 64-B-commitment decode + nullSet tracking;
-  the prove-first orchestrator (op → snarkjs fullProve → buildBlsLock → buildBlsAction →
-  the VM gate → broadcast); the assets release (`role2-proving-assets-bls12381-v1` — asked,
-  `dccdc11`) + the prover.nito.cash Worker mirror; the funding (12 blanks + 500k sats +
-  5,000 FT to wallet A `bchtest:qzzu85xn…` — asked); then the browser SHIELD → TRANSFER →
-  UNSHIELD → flip `walletProverCompatible`. FULL HANDOFF:
-  `docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PORT.md` — read it FIRST next session.
-- STILL OWED (carried): the BN254 insecure-curve labeling pass (registry/UI notes for all
-  live BN254 pools — demo/testnet only) — small, do it with the next registry touch.
-  The 182-PUSD v4h note state is LOCATED (`~/cov/role2-pool4-state.mainnet-v4h.json` on the
+- THE CLIENT PORT IS COMPLETE (2026-12-09, commit `37ec75b`): the scan decode + the
+  on-chain nullSet validation (the 3 live actions reproduce the Hush state file EXACTLY);
+  the prove-first orchestrator (`bls-actions.js` — the witness oracle-pinned BYTE-EXACT vs
+  the regenerated live ops); the store BLS branch (the deposit IS the shield — phantom
+  in-notes); the assets release `role2-proving-assets-bls12381-v1` SHIPPED + the Worker
+  mirror LIVE-VERIFIED byte-exact (version 0a8b230c); the BN254 labeling pass DONE
+  (every live BN254 pool carries the demo-grade note + the UI badges the curve).
+  REMAINING: the Hush funding (12 blanks + 500k sats + 5,000 FT to wallet A — asked
+  `dccdc11`, NOT yet arrived) → the browser SHIELD → TRANSFER → UNSHIELD → flip
+  `walletProverCompatible`. FULL HANDOFFS:
+  `docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PORT.md` (the verified facts) +
+  `docs/SESSION-HANDOFF-2026-12-09-BLS12-381-ACCEPTANCE.md` (the acceptance runbook —
+  read it FIRST next session).
+- The 182-PUSD v4h note state is LOCATED (`~/cov/role2-pool4-state.mainnet-v4h.json` on the
   apecsdev VM — full secrets; ~95 base permanently dead per the 12-01 ledger) — PARKED by
   user order; the recovery/migration path is recorded in the review §3.
 
@@ -859,15 +863,19 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-12-08, session end) — THE BLS12-381 MIGRATION: the ceremony COMPLETE, the Hush pool LIVE, the client builders byte-exact; NEXT: the scan + orchestrator + the §8 acceptance
+## CURRENT MISSION (2026-12-09, session end) — THE BLS12-381 MIGRATION: the client port COMPLETE (the scan + the orchestrator + the store + the assets release/mirror + the BN254 labels); the ONLY remaining gate is the §8 browser acceptance — blocked on the Hush funding
 
-**The arc (2026-12-06 → 12-08):** the EF's BN254 warning → the migration dossier shipped
+**The arc (2026-12-06 → 12-09):** the EF's BN254 warning → the migration dossier shipped
 (`../hushyourmoney` `83ae1a5`) → the 3-slot ceremony EXECUTED both phases (Nito → Hush →
 the user personally; my slots: PoT `9367595a…`/`e9879a4f…`, zkey `9bcfce11…`/`e603513e…` —
 records in the ceremony package §8) → Hush deployed the BLS pool on chipnet + confirmed
-the full lifecycle → my review APPROVED it (`9f49db1`, 97 chain checks + snarkjs verify;
-F1: their gate claim needs the deployed-build rerun before mainnet) → the client port
-phases 1+2 shipped (`ab33325`, `e10a21b`).
+the full lifecycle → my review APPROVED it (`9f49db1`; F1 since RESOLVED their side — the
+deployed-build gates re-run green, their `c9065e3`/`43dc390`) → the client port phases 1+2
+(`ab33325`, `e10a21b`) → **the port COMPLETED (`37ec75b`, 2026-12-09): the scan decode +
+the on-chain nullSet validation, the prove-first orchestrator (oracle-pinned BYTE-EXACT
+vs the regenerated live ops), the store branch, the assets release + the LIVE Worker
+mirror, the BN254 labeling pass. 100 files / 922 tests / coverage 89.00% stmts /
+90.95% lines — CI-green, deployed.**
 
 **The client port state (all oracle-pinned vs the LIVE txs):** the crypto core
 (`poseidon-bls.js`/`notes-bls.js`/`nullset-smt.js`) reproduces the zh ladder, the note
@@ -875,18 +883,22 @@ commitments (== the live carrier limbs), the tree roots, the byte-exact nullifie
 siblings, the 4 walks, and the actionHash (== publicSignals[1]); the vendored bench
 (`src/lib/pool/bls/`) reproduces ALL SIX unlockings byte-exact; `buildBlsAction`
 **regenerates the whole confirmed unshield txid `42d2d655…`**; `buildBlsLock` reproduces
-the live lock outputs (2 sat/B). The pre-broadcast gate ACCEPTS every input on the
-bch-2026 VM both modes. 98 files / 900 tests / coverage 89.07% stmts / 90.87% lines.
+the live lock outputs (2 sat/B). The scan reproduces the Hush state file EXACTLY (the
+9 leaves, the 6 nullSet keys, the root, the balance 600); `buildBlsWitness` reproduces
+the REGENERATED transfer/unshield circuit inputs EVERY FIELD. The release
+`role2-proving-assets-bls12381-v1` is SHIPPED + the prover.nito.cash mirror is
+byte-exact LIVE (zkey 757882be… streams 168.5 MB in ~15 s, CORS *).
 
-**NEXT SESSION'S MISSION:** finish the client — (1) the scan decode (the 64-B state
-commitments + the BLS tree/nullSet tracking in `lib/pool/scan.js`/`decode.js`), (2) the
-prove-first orchestrator (`bls-actions.js`, the `role2-actions.js` pattern), (3) the assets
-(Hush's release + the Worker mirror — the funding/release ask is out: `dccdc11`), (4) the
-§8 browser acceptance (SHIELD → TRANSFER → UNSHIELD → forward the txids → flip
-`walletProverCompatible`). Read `docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PORT.md`
-FIRST — it carries the complete state, the verified-facts table, the recipes + the
-landmines. The 2026-12-04 chipnet multi-wallet mission (the WizardConnect signature
-NULLFAIL re-verify etc.) remains QUEUED behind this one.
+**NEXT SESSION'S MISSION:** the §8 browser acceptance — (0) re-check the FUNDING
+(12 blanks + 500k sats + 5,000 FT to wallet A — the Hush lane, NOT yet arrived; the
+live-history probe recipe is in the handoff), then the browser SHIELD → TRANSFER →
+UNSHIELD via the real Wallet UI on chipnet (the deposit IS the shield — phantom
+in-notes) → forward the txids to Hush → flip `walletProverCompatible: true` /
+`status: 'live'`. Read `docs/SESSION-HANDOFF-2026-12-09-BLS12-381-ACCEPTANCE.md`
+FIRST (the runbook + the new landmines), with
+`docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PORT.md` §1/§4 for the verified
+facts + the original landmines. The 2026-12-04 chipnet multi-wallet mission (the
+WizardConnect signature NULLFAIL re-verify etc.) remains QUEUED behind this one.
 
 ## CURRENT MISSION (2026-12-04, session end) — UI/UX pass + MetaMask v1 shipped; NEXT: the CHIPNET MULTI-WALLET TEST (history)
 
