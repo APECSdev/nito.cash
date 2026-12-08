@@ -7,13 +7,13 @@
 // 0, 2, 5, 14, 46. The loop's initial value carries the top bit of T (c^-1), Rconst' and GLS nibble 0; event e
 // squares, adds the B and delta doubling lines, [the B and delta addition lines and c^-1], and GLS nibble e + 1.
 // The B walk is affine for every event, with witnessed slopes, each fixed by an exact field equation.
-import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import { blsAssert as assert } from './assert.mjs';
+import { sha256 } from '@noble/hashes/sha2.js';
 import {p, r, mod, F2, F12, f2, AXPOW, BITS, NE, ADD_EVENTS, LAMBDA, N6R, B_TWIST, GAMMA2, GAMMA3, conj2, VKC, VK_ENCODING,
   glsFactor, glsDigits, lineAffPoly, frob1Monic, fromPoly, monicRep, pmul, psub, pneg, peval, pdivM, isZero, M} from './math.mjs';
 import LAYOUT_FILE from './layout.js';
 
-export const sha = (...parts) => createHash('sha256').update(Buffer.concat(parts)).digest();
+export const sha = (...parts) => Buffer.from(sha256(new Uint8Array(Buffer.concat(parts))));
 // ---------------- schedule and chunks ----------------
 export const TAG = Buffer.concat([Buffer.from('SIGLS-BLS-NATIVE/1'), sha(VK_ENCODING)]); // 50 B, fixed width
 assert.equal(TAG.length, 50);

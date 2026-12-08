@@ -7,7 +7,7 @@
 //
 //   Fp12 = Fp[X]/M(X), M = X^12 - 2 X^6 + 2, X = w (noble tower: u^2 = -1, v^3 = 1 + u = xi, w^2 = v),
 //   u = X^6 - 1; an Fp2 element a0 + a1 u maps to Phi(a) = (a0 - a1) + a1 X^6.
-import assert from 'node:assert/strict';
+import { blsAssert as assert } from './assert.mjs';
 import {bls12_381} from '@noble/curves/bls12-381.js';
 
 /* The vendored ceremony VK + proof fixtures (GENERATED fixtures.js — the snarkjs
