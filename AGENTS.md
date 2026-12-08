@@ -284,7 +284,68 @@ Items on the **immediate roadmap** (informed by a feature-parity review of the S
 The flagship new feature: the **first shielded pool for ParyonUSD (PUSD) on BCH Chipnet** —
 sender, receiver, and amount are all masked. Design decisions locked:
 
-**CURRENT STATE (2026-11-25, role-2 tagged pool — supersedes the 2026-11-23 covenant-at-0 text below, which is history):**
+**CURRENT STATE (2026-12-08, the BLS12-381 MIGRATION — supersedes the 2026-11-25 role-2 text below, which is history for the BN254 line):**
+
+- THE EF's BN254 SECURITY WARNING (2026-12-06) forced the migration decision (user orders:
+  NO restart; move off BN254 immediately; **two pools — BLS12-381 today, PQ STARK future**;
+  PUSD PARKED — "leave it, do not worry about it at all"). The full dossier + shared baseline:
+  `../hushyourmoney/docs/BN254-SECURITY-HANDOFF-2026-12-07-NITO.md` (commit `83ae1a5`).
+- THE MPC CEREMONY IS COMPLETE, both phases, the FIXED order Nito → Hush → the user
+  PERSONALLY: PoT pot18 (Nito `e9879a4f…` → Hush `b1ad985e…` → user `4eb5baa0…`; final
+  ptau `c97b737b…`) + the zkey (Nito p2#1 `e603513e…` → Hush p2#2 `e6ccc3a3…` → user p2#3
+  `6e0f5cd9…`). The proving assets: `pool4_bls_final.zkey` 168,510,746 B sha256
+  `757882beff8eeca3299f1aabf84d3eb432e29f1266daf5d9873e170d23c919c4`; wasm `369ae198…`;
+  VK `c30cf2f0…` (groth16/bls12381/nPublic 2/IC 3). zkey verify "ZKey Ok!" + snarkjs
+  verify of the live op proof OK (all in `../hushyourmoney/docs/BLS12-381-CEREMONY-PACKAGE-2026-12-07.md` §8).
+- THE HUSH BLS POOL IS LIVE ON CHIPNET (deployed 2026-12-07T22:37Z): category/anchor
+  `56f3a4e1e6fb1ca7bf53230fb8dc7a8da432102399ffe0280891c244a9efb94f`, mint `659b8c35…`,
+  deploy `22258f58…`, program P2SH32 `aa20172e…` (the 7,089-B runtime program in the
+  168-B-trampoline hidden layer, sha256 `2c5b2538…`), guard `aa20023b…` (K=64, batch
+  `7ee14133…`, 58 blanks remain), walkA/B `aa20b564…`/`aa20c1de…`. SIX inputs (fuel pair
+  0/1 + step 2 + state 3 + walkA 4 + walkB 5), the nullifier set ON-CHAIN-ENFORCED (the
+  sha256 depth-254 SMT through the walks), 64-B state commitments (LE32(noteRoot) ‖
+  nullSetRoot), fees ~65k sats/action value-independent. Lifecycle CONFIRMED: DEPOSIT
+  `2771bfc3…` → TRANSFER `213d5011…` → UNSHIELD `42d2d655…` (400 FT paid publicly; final
+  state 600 shielded / 5 notes / 6 nullifier keys). Handoff: `../hushyourmoney/docs/
+  BLS12-381-CHIPNET-HANDOFF-2026-12-08-NITO.md`; MY REVIEW: `…-NITO-REVIEW-2026-12-08.md`
+  (commit `9f49db1`) — APPROVED, 97 chain checks + the pairing verify, every claim
+  byte-exact; F1 FILED: their "gates on the same program bytes" is wrong (the committed
+  reports pin a different category's build `501bc424…` ≠ deployed `172e0095…`) — re-run the
+  gates on the deployed build before MAINNET.
+- THE NITO CLIENT PORT — PHASES 1+2 SHIPPED, oracle-pinned byte-exact against the LIVE
+  txs (commits `ab33325` + `e10a21b`):
+  · crypto core: `src/lib/pool/poseidon-bls.js` (official grain, pure BigInt), `notes-bls.js`
+    (commitments/nullifiers/treeRoot/actionHash), `nullset-smt.js` (the walk + the byte-exact
+    sibling witnesses);
+  · the vendored bench: `src/lib/pool/bls/` (`math.mjs`/`protocol.mjs`/`vm.mjs` + the generated
+    `fixtures.js`/`layout.js`) — the BLS12-381 SI-GLS witness encodings;
+  · the builders: `bls-action.js` (`buildBlsAction` — **reproduces the ENTIRE live unshield
+    byte-exactly, txid `42d2d655…`**) + `bls-lock.js` (`buildBlsLock` — the live lock's outputs
+    byte-exact, the measured 2 sat/B policy);
+  · the registry entry `chipnet-pusd-role2-bls12381` (`walletProverCompatible: false`,
+    LAST in chipnet — defaults unchanged) + `verifier-program-bls.js` (all program facts +
+    blobHex);
+  · tests: `pool-bls-crypto.spec.js` (19) + `pool-bls-action.spec.js` (7) — 98 files/900
+    tests green, coverage 89.07%/90.87% (above the ratchet).
+- THE LANDMINES THIS SESSION: **libauth encodes the token category from DISPLAY order**
+  (it reverses on both encode and decode — outputs take `pool.assetCategory`, never the
+  LE form); vitest fixtures resolve via `process.cwd()` (the pool-prover-pin precedent —
+  `import.meta.url` gets rewritten by Vite's import analysis); the snarkjs VK JSON points
+  carry a trailing projective "1" (slice(0,2)/flat().slice(0,4) when comparing).
+- REMAINING FOR THE §8 ACCEPTANCE: the scan's 64-B-commitment decode + nullSet tracking;
+  the prove-first orchestrator (op → snarkjs fullProve → buildBlsLock → buildBlsAction →
+  the VM gate → broadcast); the assets release (`role2-proving-assets-bls12381-v1` — asked,
+  `dccdc11`) + the prover.nito.cash Worker mirror; the funding (12 blanks + 500k sats +
+  5,000 FT to wallet A `bchtest:qzzu85xn…` — asked); then the browser SHIELD → TRANSFER →
+  UNSHIELD → flip `walletProverCompatible`. FULL HANDOFF:
+  `docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PORT.md` — read it FIRST next session.
+- STILL OWED (carried): the BN254 insecure-curve labeling pass (registry/UI notes for all
+  live BN254 pools — demo/testnet only) — small, do it with the next registry touch.
+  The 182-PUSD v4h note state is LOCATED (`~/cov/role2-pool4-state.mainnet-v4h.json` on the
+  apecsdev VM — full secrets; ~95 base permanently dead per the 12-01 ledger) — PARKED by
+  user order; the recovery/migration path is recorded in the review §3.
+
+**CURRENT STATE (2026-11-25, role-2 tagged pool — history for the BN254 line; the v4h/mainnet text further below is the live BN254 product until the BLS mainnet cut):**
 
 - THE NEW ROLE-2 TAGGED POOL IS LIVE ON CHIPNET. Handoff:
   `../hushyourmoney/docs/POOL-HANDOFF-2026-11-24-NITO-ROLE2-TAGGED.md`; sources
@@ -798,7 +859,36 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-12-04, session end) — UI/UX pass + MetaMask v1 shipped; NEXT: the CHIPNET MULTI-WALLET TEST
+## CURRENT MISSION (2026-12-08, session end) — THE BLS12-381 MIGRATION: the ceremony COMPLETE, the Hush pool LIVE, the client builders byte-exact; NEXT: the scan + orchestrator + the §8 acceptance
+
+**The arc (2026-12-06 → 12-08):** the EF's BN254 warning → the migration dossier shipped
+(`../hushyourmoney` `83ae1a5`) → the 3-slot ceremony EXECUTED both phases (Nito → Hush →
+the user personally; my slots: PoT `9367595a…`/`e9879a4f…`, zkey `9bcfce11…`/`e603513e…` —
+records in the ceremony package §8) → Hush deployed the BLS pool on chipnet + confirmed
+the full lifecycle → my review APPROVED it (`9f49db1`, 97 chain checks + snarkjs verify;
+F1: their gate claim needs the deployed-build rerun before mainnet) → the client port
+phases 1+2 shipped (`ab33325`, `e10a21b`).
+
+**The client port state (all oracle-pinned vs the LIVE txs):** the crypto core
+(`poseidon-bls.js`/`notes-bls.js`/`nullset-smt.js`) reproduces the zh ladder, the note
+commitments (== the live carrier limbs), the tree roots, the byte-exact nullifier-SMT
+siblings, the 4 walks, and the actionHash (== publicSignals[1]); the vendored bench
+(`src/lib/pool/bls/`) reproduces ALL SIX unlockings byte-exact; `buildBlsAction`
+**regenerates the whole confirmed unshield txid `42d2d655…`**; `buildBlsLock` reproduces
+the live lock outputs (2 sat/B). The pre-broadcast gate ACCEPTS every input on the
+bch-2026 VM both modes. 98 files / 900 tests / coverage 89.07% stmts / 90.87% lines.
+
+**NEXT SESSION'S MISSION:** finish the client — (1) the scan decode (the 64-B state
+commitments + the BLS tree/nullSet tracking in `lib/pool/scan.js`/`decode.js`), (2) the
+prove-first orchestrator (`bls-actions.js`, the `role2-actions.js` pattern), (3) the assets
+(Hush's release + the Worker mirror — the funding/release ask is out: `dccdc11`), (4) the
+§8 browser acceptance (SHIELD → TRANSFER → UNSHIELD → forward the txids → flip
+`walletProverCompatible`). Read `docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PORT.md`
+FIRST — it carries the complete state, the verified-facts table, the recipes + the
+landmines. The 2026-12-04 chipnet multi-wallet mission (the WizardConnect signature
+NULLFAIL re-verify etc.) remains QUEUED behind this one.
+
+## CURRENT MISSION (2026-12-04, session end) — UI/UX pass + MetaMask v1 shipped; NEXT: the CHIPNET MULTI-WALLET TEST (history)
 
 **Session record (all CI-green + live on nito.cash, commit chain `ffdb8f3` → `541327f` →
 `03c6644` → `d5542ad` → `9e4a859` → `cf20309` → `f246fea`):**
