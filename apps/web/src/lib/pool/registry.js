@@ -44,6 +44,7 @@ import { DEPLOYED_PROGRAM, STEP_LOCKINGS, WALLET_PROGRAM, WALLET_STEP_LOCKINGS }
 import { GENERALIZED_WALLET_PROGRAM, GENERALIZED_WALLET_STEP_LOCKINGS } from './verifier-program-generalized.js'
 import { BENCH_PROGRAM, BENCH_STEP_LOCKINGS } from './verifier-program-bench.js'
 import { ROLE2_GUARD, ROLE2_GUARD_3OUT, ROLE2_GUARD_V3, ROLE2_GUARD_V4H, ROLE2_GUARD_V4H_CHIPNET, ROLE2_PROGRAM, ROLE2_PROGRAM_3OUT, ROLE2_PROGRAM_V3, ROLE2_PROGRAM_V4H, ROLE2_PROGRAM_V4H_CHIPNET, ROLE2_VENDING } from './verifier-program-role2.js'
+import { BLS12381_GUARD, BLS12381_PROGRAM } from './verifier-program-bls.js'
 
 import { getNetwork } from '../bch/networks.js'
 
@@ -525,6 +526,44 @@ const POOLS = {
             stepLockings: STEP_LOCKINGS,
             program: DEPLOYED_PROGRAM,
             notes: 'Path-A lifecycle proof pool (deployed 2026-11-01, block 330438; first op SHIELD f5927a0b…). VKEY LINEAGE CORRECTION (2026-11-22, from on-chain witness data): the deployed verifier program does NOT verify against the wallet-committed verification_key.json — the live actions’ genesis witness carries a vk_x that matches NEITHER the committed NOR the earlier vkey for their on-chain (n0, n1), and the deployed step redeems/fragments differ from the current bench main (exec2 fragment 561 B vs 559 B, terminal redeem 4158 B vs 4157 B). The pool was built by a runner worktree whose exact revision is not in the public repo (the documented “layout drift”, handoff §4.4). Until the runner’s build256 vkey + worktree are re-verified, treat this pool as NOT wallet-prover-compatible; the note-detection scan is unaffected (it validates against the on-chain n0/n1, not the vkey). RECOVERY (2026-11-22): the pool\'s TRUE keypair is RECOVERED — the apecsdev VM ~/zkb/pusd-shielded-pool/build/ pair (pool_final.zkey, 97,716,000 B, sha256 4a4e2543…, pairing-VERIFIED on the VM; its vkey is the committed fixture tests/fixtures/pool/deployed-vkey.json, sha256 05250429…; the Phase-2 entropy is STORED at build/demo-entropy.txt = c490ce06a2f3… — a reproducible demo-solo-1of1). Two independent proofs it is the pools\' key: its IC points are EMBEDDED in the deployed program (LE), and its vk_x for each live (n0, n1) appears byte-exact in the live genesis witness (fields 4/5, LE). STILL GATED: the runner\'s witness-ENCODING generator (a different MSM build than the public bench main — the live push-0 is the same 14 fields in NATURAL order LITTLE-ENDIAN vs the port\'s reordered big-endian layout, and the port\'s pairing check rejects the live proof under the recovered key across all sign/limb variants; the ~/zkb worktrees are public main + a 1-byte OP_7 tweak — the runner\'s revision is NOT among them). The acceptance gate: scripts/pool-accept.mjs must report all five verifier inputs BYTE-EXACT before walletProverCompatible flips.',
+        },
+        {
+            id: 'chipnet-pusd-role2-bls12381',
+            name: 'Chipnet PUSD pool — BLS12-381 role-2 six-input (the BN254 migration target)',
+            network: 'chipnet',
+            variant: 'bls12381',
+            stageLabel: 'Chipnet BLS12-381',
+            lockingBytecode: 'aa20172e0095513d5f078d0f702e3b370bf3a4f9fa10b5ab67070d2b44d9822de3ef87',
+            assetCategory: '56f3a4e1e6fb1ca7bf53230fb8dc7a8da432102399ffe0280891c244a9efb94f',
+            categoryOnChain: '4fb9efa944c2910828e0ff99231032a48d7adcb80f2353bfa71cfbe6e1a4f356',
+            /* the genesis state: the EMPTY note tree (zh[20]) ‖ the EMPTY nullifier
+               SMT root — the 64-B commitment on the deploy tx's state NFT, chain-
+               verified during the 2026-12-08 review (LE32(zh[20]) first half). */
+            genesisRootLE: '9748c1843548e5219269eff95885decf16c7ba4b1901276004823fae97af1809',
+            genesisStateCommitment: '9748c1843548e5219269eff95885decf16c7ba4b1901276004823fae97af1809e579b9be0b8f58daacc4f66c959ed3ec903884d1914e11e7e0c3bbf2a5627b43',
+            genesisLeafCount: 0,
+            /* NO bootstrap notes: a DEPOSIT anchors at the empty tree with
+               phantom (zero) in-notes — membership is gated off for deposits. */
+            genesisLeaves: [],
+            bootstrapNotes: [],
+            deployTxid: '22258f58930476c9c957b9a165ad8f40412452ba41996c04267aadcaf215f2a0',
+            mintTxid: '659b8c3513fe994baeb63af3b0dd0a606b0d5b42c48ab9f2300594d4b38f8c5c',
+            categoryAnchorTxid: '56f3a4e1e6fb1ca7bf53230fb8dc7a8da432102399ffe0280891c244a9efb94f',
+            program: BLS12381_PROGRAM,
+            guard: BLS12381_GUARD,
+            shape: 'role2-6in-bls12381',
+            txInputCount: 6,
+            outputs: 3,
+            carrierBytes: 201,
+            fuelSats: 30000,
+            blanksPerLock: 2,
+            /* walletProverCompatible stays FALSE until the §8 acceptance
+               (browser SHIELD → TRANSFER → UNSHIELD against THIS pool) passes
+               — the client port (the BLS Poseidon/notes/SMT landed; the
+               six-input builder + lock are next) is not yet wired. */
+            walletProverCompatible: false,
+            status: 'awaiting-client-port',
+            notes: 'THE BLS12-381 MIGRATION POOL — deployed 2026-12-07T22:37Z (anchor 56f3a4e1… = the category; mint 659b8c35… = minting NFT + 100,000,000 FT; deploy 22258f58…; program 7,089 B sha256 2c5b2538… in the 168-B-trampoline hidden layer, chunks 4229/2200/660 on inputs 1/2/3; born guarded — the guard batch 7ee14133… minted 64 blanks, K=64). SIX inputs (fuel pair 0/1 with the deposit FT on fuel0, tokenless STEP 2, the 64-B-commitment STATE NFT 3, walkA 4, walkB 5), NO signatures, fees ~65k sats/action value-independent. The nullifier set is ON-CHAIN-ENFORCED (the sha256 depth-254 SMT through the two walk inputs — replay dies at the old walk). LIVE CONFIRMED LIFECYCLE under the BLS ceremony VK: DEPOSIT 2771bfc3… (1,000 FT → notes 400+300+300 at leaves 0..2) → TRANSFER 213d5011… (spent 0,1 → 280+210+210) → UNSHIELD 42d2d655… (400 FT paid publicly at out2, 1,000 sats; final state 600 shielded, 5 notes, 6 nullifier keys). The FULL handoff review (2026-12-08, hushyourmoney 9f49db1): 97 chain/artifact checks + snarkjs verify — every claim reproduced byte-exact (the genesis commitment from first principles, the program assembly, the actionHash recompute from the raw carrier, the 4-walk SMT replay). 58 guard blanks remain at the Hush wallet — funding asked (hushyourmoney dccdc11): 12 blanks + 500k sats + 5,000 FT to the acceptance wallet A. NO vending covenant on this pool — blanks transfer on ask only. The client port lands piecewise: the BLS Poseidon + notes + nullset SMT (lib/pool/poseidon-bls.js, notes-bls.js, nullset-smt.js — oracle-pinned by tests/unit/pool-bls-crypto.spec.js) are IN; the six-input builder + lock + the witness encoders are NEXT.',
         },
     ],
 }
