@@ -101,6 +101,20 @@ export const VERIFYING_KEY_V3_MPC = 'proving/verification_key_v3.json'
 export const PROVING_ZKEY_V3_MPC_URL = ASSETS_BASE + 'pool4mpc_final.zkey'
 export const VERIFYING_KEY_V3_MPC_URL = ASSETS_BASE + 'verification_key_v3.json'
 
+/* BLS12-381 (2026-12-08, the BN254 migration target — the chipnet pool
+ * 56f3a4e1…): the THREE-CONTRIBUTION ceremony trio (PoT Nito → Hush → the
+ * user; zkey Nito → Hush → the user; the closed ceremony — hushyourmoney
+ * docs/BLS12-381-CEREMONY-PACKAGE-2026-12-07.md §8). The release is
+ * role2-proving-assets-bls12381-v1; the Worker mirror names are pinned
+ * below. snarkjs 0.7.6 supports bls12-381 natively (curves.js) — the live
+ * op proof verifies under the ceremony VK in-browser. */
+export const PROVING_WASM_BLS = 'proving/pool4bls.wasm'
+export const PROVING_ZKEY_BLS = 'proving/pool4bls_final.zkey'
+export const VERIFYING_KEY_BLS = 'proving/verification_key_bls.json'
+export const PROVING_WASM_BLS_URL = ASSETS_BASE + 'pool4bls.wasm'
+export const PROVING_ZKEY_BLS_URL = ASSETS_BASE + 'pool4bls_final.zkey'
+export const VERIFYING_KEY_BLS_URL = ASSETS_BASE + 'verification_key_bls.json'
+
 /*
  * B4 — THE PROVING-ASSET sha256 PINS (2026-11-27).
  *
@@ -161,6 +175,18 @@ export const PROVING_ASSET_SHA256 = {
     [VERIFYING_KEY_V3_MPC]: 'f6b49cc06c474fd25fe749d5b1cf42947696fe0bfa6eecec2b4c25a1c08b9148',
     [PROVING_ZKEY_V3_MPC_URL]: 'de7875e33fa1625daad812fbeddc82901aef0e6adedd11dbf58c53bfad3844cc',
     [VERIFYING_KEY_V3_MPC_URL]: 'f6b49cc06c474fd25fe749d5b1cf42947696fe0bfa6eecec2b4c25a1c08b9148',
+    /* The BLS12-381 trio — hash-verified on the ceremony VPS
+       (apecsdev-namecheap:/root/bls-test/) on 2026-12-08 against the
+       handoff §1 pins: the zkey 757882be… (168,510,746 B — the closed
+       3-slot ceremony), the wasm 369ae198… (2,310,864 B), the VK
+       c30cf2f0… (groth16/bls12381, nPublic 2 — == the committed fixture
+       tests/fixtures/pool/verification_key_bls.json). */
+    [PROVING_WASM_BLS]: '369ae1989830d032a63c960fac054aacb1449a1082a675373faeff3c564462b4',
+    [PROVING_ZKEY_BLS]: '757882beff8eeca3299f1aabf84d3eb432e29f1266daf5d9873e170d23c919c4',
+    [VERIFYING_KEY_BLS]: 'c30cf2f0681e55f8b4a0c291802419c652957abe4334a15e3cda05c1fadf2bfa',
+    [PROVING_WASM_BLS_URL]: '369ae1989830d032a63c960fac054aacb1449a1082a675373faeff3c564462b4',
+    [PROVING_ZKEY_BLS_URL]: '757882beff8eeca3299f1aabf84d3eb432e29f1266daf5d9873e170d23c919c4',
+    [VERIFYING_KEY_BLS_URL]: 'c30cf2f0681e55f8b4a0c291802419c652957abe4334a15e3cda05c1fadf2bfa',
 }
 
 /* The pinned sha256 for a canonical asset location (null = unpinned). */

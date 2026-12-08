@@ -92,7 +92,7 @@
                             class="px-[10px] py-[4px] rounded-[6px] text-[11px] font-semibold border transition-colors"
                             :class="pool.id === role2PoolId ? 'border-primary bg-list-bg text-fg' : 'border-input-border text-fg-muted'"
                             @click="role2PoolId = pool.id">
-                            {{pool.variant === 'v3' ? 'v4' : pool.outputs === 3 ? '3-out' : '2-out'}}
+                            {{poolBadge(pool)}}
                         </button>
                     </div>
                     <div class="text-[13px] font-semibold text-fg" :class="{'mt-[10px]': role2Pools.length > 1}">
@@ -102,6 +102,13 @@
                          convention — the functional status never shows raw). -->
                     <div v-if="role2Pool.stageLabel" class="mt-[2px] text-[11px] font-semibold uppercase tracking-wide text-primary">
                         {{role2Pool.stageLabel}}
+                    </div>
+                    <!-- The BN254 insecure-curve label (the EF 2026-12-06
+                         security notice — the labeling pass): every live
+                         BN254 pool carries the demo-grade marker pending the
+                         BLS12-381 migration. -->
+                    <div v-if="role2Pool.securityNote" class="mt-[4px] text-[11px] font-medium text-warning-text">
+                        {{role2Pool.securityNote}}
                     </div>
                     <div class="mt-[6px] flex items-center justify-between text-[12px] font-semibold text-fg-muted">
                         <span>Blanks held</span>
@@ -486,6 +493,19 @@ export default {
             this.actionResult = null
         },
 
+        /* The pool-selector badge: the shape/curve label (the BLS migration
+           pool badges its curve; the live BN254 pools carry the demo-grade
+           marker — the insecure-curve labeling pass). */
+        poolBadge(pool) {
+            const shape = pool.variant === 'bls12381'
+                ? 'BLS12-381'
+                : pool.variant === 'v3'
+                    ? 'v4'
+                    : pool.outputs === 3 ? '3-out' : '2-out'
+
+            return pool.curve === 'bn254' ? `${shape} · BN254` : shape
+        },
+
         /* Submit the active flow (blocker #4) — local PRE-validation only;
            every runtime failure surfaces through the store's displayError
            toasts (the sendCrypto pattern). */
@@ -513,11 +533,12 @@ export default {
 
             try {
                 const result = await this.$store.dispatch('pool/submitRole2Action', {
-                    /* The v3 + v4h pools' FT-in plumbing is the DEPOSIT action
-                       (the empty-genesis onboarding / the holdings deposit —
-                       the phantom in-notes path; the store's deposit branch
-                       covers BOTH variants); the user sees 'Shield'. */
-                    action: this.activeAction === 'Shield' && (this.isV3Pool || this.role2Pool?.variant === 'v4h')
+                    /* The v3 + v4h + BLS pools' FT-in plumbing is the DEPOSIT
+                       action (the empty-genesis onboarding / the holdings
+                       deposit / the BLS phantom-in-note shield — the store's
+                       deposit branch covers the variants); the user sees
+                       'Shield'. */
+                    action: this.activeAction === 'Shield' && (this.isV3Pool || this.role2Pool?.variant === 'v4h' || this.role2Pool?.variant === 'bls12381')
                         ? 'deposit'
                         : this.activeAction.toLowerCase(),
                     amount,

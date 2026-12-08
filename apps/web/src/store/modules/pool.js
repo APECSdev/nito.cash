@@ -32,8 +32,13 @@ import { ownerPubFromDeliveryPoint } from '@/lib/pool/carrier.js'
 /* The role-2 (3-input tagged pool) pipeline: the orchestrator, the real prover
    chain, the witness generator, the carrier, and the blank selection. */
 import { submitRole2Action as submitRole2ActionLib, submitRole2ActionV3 as submitRole2ActionV3Lib, submitRole2ActionV4h as submitRole2ActionV4HLib, matchStandingFuelNotes } from '@/lib/pool/role2-actions.js'
-import { PROVING_WASM_URL, PROVING_ZKEY_URL, PROVING_WASM_3OUT_URL, PROVING_ZKEY_3OUT_URL, PROVING_WASM_V3_URL, PROVING_ZKEY_V3_URL, PROVING_ZKEY_V3_MPC_URL, buildPoolWitness, buildPoolWitness3out, buildPoolWitnessV3, generateProof } from '@/lib/pool/prover.js'
+import { PROVING_WASM_URL, PROVING_ZKEY_URL, PROVING_WASM_3OUT_URL, PROVING_ZKEY_3OUT_URL, PROVING_WASM_V3_URL, PROVING_ZKEY_V3_URL, PROVING_ZKEY_V3_MPC_URL, PROVING_WASM_BLS_URL, PROVING_ZKEY_BLS_URL, buildPoolWitness, buildPoolWitness3out, buildPoolWitnessV3, generateProof } from '@/lib/pool/prover.js'
 import { nullifierWalkData } from '@/lib/pool/smt.js'
+/* The BLS12-381 pipeline (the BN254 migration target): the witness/op/op
+   orchestrator + the BLS note cryptography (the store's note records carry
+   the pool-variant cm/nf). */
+import { submitBlsAction as submitBlsActionLib, buildBlsWitness, buildBlsOp } from '@/lib/pool/bls-actions.js'
+import { noteCommitmentBls, nullifierBls } from '@/lib/pool/notes-bls.js'
 /* verifier-role2 is the node-side witness generator (it reads its fixtures
    with node:fs); the store imports it lazily inside prove(). */
 import { encodeRole2Carrier } from '@/lib/pool/role2-carrier.js'
@@ -561,14 +566,22 @@ const actions = {
      * room for the NP01 packet, so the wallet keeps them locally; a later scan
      * reconciles by commitment).
      */
-    async recordRole2Notes({ dispatch, state }, { outNotes, leafIndexBase = null }) {
+    async recordRole2Notes({ dispatch, state }, { outNotes, leafIndexBase = null, pool = null }) {
+        /* The pool-variant note cryptography: the BLS12-381 pools'
+           commitments + nullifiers are Poseidon-over-Fr_BLS (notes-bls.js —
+           the scan's received-note path matches); every other pool keeps the
+           BN254 pair. */
+        const isBls = pool && (pool.variant === 'bls12381' || pool.txInputCount === 6)
+        const cmOf = isBls ? noteCommitmentBls : noteCommitment
+        const nfOf = isBls ? nullifierBls : nullifier
+
         for (const [index, n] of (outNotes || []).entries()) {
             /* A transfer's RECIPIENT note has no `nk` (it is the recipient's
                key) — only the wallet's own notes are recorded locally. */
             if (n.nk === undefined || n.nk === null) continue
 
-            const cm = await noteCommitment(BigInt(n.value), BigInt(n.ownerPub), BigInt(n.rho), BigInt(n.r))
-            const nf = await nullifier(BigInt(n.nk), BigInt(n.rho))
+            const cm = await cmOf(BigInt(n.value), BigInt(n.ownerPub), BigInt(n.rho), BigInt(n.r))
+            const nf = await nfOf(BigInt(n.nk), BigInt(n.rho))
 
             /* The GLOBAL tree index (the genesis leaves + every prior
                action's cm0/cm1). `state.leaves` is only the wallet's own
@@ -707,6 +720,11 @@ const actions = {
            state/blanks; the HELD asset — real PUSD — for the deposit/holdings
            line). */
         const isV4H = pool.variant === 'v4h' || pool.txInputCount === 7
+        /* BLS12-381 (the BN254 migration target): the SIX-input shape — the
+           deposit IS the shield path (phantom in-notes — the circuit gates
+           membership off), so the wallet's FIRST shield on the live pool
+           needs no held notes. */
+        const isBls = pool.variant === 'bls12381' || pool.txInputCount === 6
         const shield = action === 'shield' || action === 'unshield' || action === 'deposit' ? BigInt(amount) : 0n
         const transferAmount = action === 'transfer' ? BigInt(amount) : 0n
         const sign = action === 'unshield' ? 1n : 0n
@@ -774,6 +792,18 @@ const actions = {
         let standingPair = null
 
         if (standingFuel) {
+            /* The standing-fuel sweep is a BN254-pool path (the deposit tag
+               binds the in-note pair over the BN254 nullifiers —
+               matchStandingFuelNotes). The BLS pool's recovery equivalent is
+               NOT wired yet; refuse loudly rather than mis-derive the pair. */
+            if (isBls) {
+                const error = new Error('The standing-fuel sweep is not wired for the BLS12-381 pool yet.')
+
+                dispatch('displayError', error, { root: true })
+
+                throw error
+            }
+
             if (!Array.isArray(standingFuel) || standingFuel.length !== 2 || !standingFuel[0] || !standingFuel[1]) {
                 const error = new Error('The standing-fuel sweep needs exactly TWO fuel UTXOs at the program.')
 
@@ -852,13 +882,17 @@ const actions = {
             /* Accumulate the plain UTXOs (largest first) until the fuel +
                fee fit — the lock signs every input with the same key. The v3
                lock needs 2×23,000 fuel + 2×2,000 walk dust + fee. */
-            /* The v4h lock also funds the H pair (in6 always + in5 at genesis). */
+            /* The v4h lock also funds the H pair (in6 always + in5 at genesis).
+               The BLS lock needs 2×30,000 fuel + the 1,000-sat tokenless step
+               + 2×2,000 walk dust + the ~1.6k lock fee (2 sat/B on ~820 B). */
             const genesisNow = scanned.scan.actions.length === 0
             const fundingNeed = isV3
                 ? 2n * BigInt(pool.fuelSats || 23000) + 2n * BigInt(pool.walkSats || 2000) + 600n
                 : isV4H
                     ? 2n * BigInt(pool.fuelSats || 23000) + 2n * BigInt(pool.walkSats || 2000) + (genesisNow ? 2n : 1n) * BigInt(pool.holdingsSats || 1000) + 600n
-                    : 32000n
+                    : isBls
+                        ? 2n * BigInt(pool.fuelSats || 30000) + BigInt(pool.program?.stepSats || 1000) + 2n * BigInt(pool.program?.walkSats || 2000) + 2000n
+                        : 32000n
             const funding = []
             let fundTotal = 0n
 
@@ -875,7 +909,7 @@ const actions = {
                their real PUSD to their wallet — the Hush's §3 answer), the
                pool category on the legacy pools. */
             const supplyCategory = isV4H ? (pool.heldCategory ?? pool.assetCategory) : pool.assetCategory
-            const supply = (action === 'shield' || ((isV3 || isV4H) && action === 'deposit')) && shield > 0n
+            const supply = (action === 'shield' || ((isV3 || isV4H || isBls) && action === 'deposit')) && shield > 0n
                 ? utxos.find((u) => u.token && u.token.category === supplyCategory && !u.token.nft && u.token.amount >= shield)
                 : null
 
@@ -929,7 +963,7 @@ const actions = {
                 /* A v3 DEPOSIT spends NO in-notes (the phantom path — the
                    empty-genesis onboarding): the selection must be skipped
                    entirely, else it throws before the witness can engage. */
-                : (isV3 || isV4H) && action === 'deposit'
+                : (isV3 || isV4H || isBls) && action === 'deposit'
                     ? { picked: null }
                     : selectInNotes({
                 action,
@@ -1016,6 +1050,45 @@ const actions = {
                 outNotes = [await selfNote(outSum), await selfNote(0n)]
             } else {
                 outNotes = [await selfNote(outSum), await selfNote(0n)]
+            }
+
+            /* ── THE BLS12-381 PATH — the migration target's pipeline ──
+               The witness (the op-tooling's exact recipe, oracle-pinned vs
+               the regenerated live ops), the snarkjs fullProve against the
+               CEREMONY assets (the Worker mirror — snarkjs 0.7.6 proves
+               bls12-381 natively), then the op assembly. The BLS deposit IS
+               the shield verb (phantom in-notes — the circuit gates membership
+               off), so a wallet's FIRST shield on the live pool needs no held
+               notes. */
+            if (isBls) {
+                const isDeposit = action === 'deposit' || action === 'shield'
+
+                const witness = buildBlsWitness({
+                    inNotes: isDeposit ? null : inNotes,
+                    outNotes: outNotes.map(({ value, ownerPub, rho, r }) => ({ value, ownerPub, rho, r })),
+                    leaves,
+                    publicValueAbs: shield,
+                    publicValueSign: sign,
+                    isDeposit,
+                    assetCategory: BigInt('0x' + pool.assetCategory),
+                    spentKeys: scanned.scan.spentKeys || [],
+                })
+
+                /* The Worker-mirrored ceremony assets (the 168.5-MB zkey cannot
+                   ship on Pages; the pinned mirror serves it with CORS *). */
+                const { proof, publicSignals } = await generateProof(witness.input, PROVING_WASM_BLS_URL, PROVING_ZKEY_BLS_URL)
+
+                /* The op (the bls-op.json shape) the six-input builder
+                   consumes; outNotes carry the wallet's OWN nk for the local
+                   record (the recipient's out-note has none — the recipient
+                   re-derives theirs from their seed at the mailbox). */
+                const op = buildBlsOp(witness, { proof, publicSignals }, {
+                    action: isDeposit ? 'deposit' : action,
+                    outNotes,
+                    balanceBefore: BigInt(stateUtxo.token.amount),
+                })
+
+                return op
             }
 
             /* ── THE V4H (the C architecture) PATH — the holdings pipeline ── */
@@ -1312,6 +1385,7 @@ const actions = {
                 saveNotes: async (notes) => {
                     await dispatch('recordRole2Notes', {
                         ...notes,
+                        pool,
                         leafIndexBase: (pool.genesisLeafCount || (pool.genesisLeaves || []).length) + scanned.scan.actions.length * outs,
                     })
                 },
@@ -1319,11 +1393,13 @@ const actions = {
                 ...extra,
             })
 
-            result = isV4H
-                ? await submit(submitRole2ActionV4HLib)
-                : isV3
-                    ? await submit(submitRole2ActionV3Lib)
-                    : await submit(submitRole2ActionLib)
+            result = isBls
+                ? await submit(submitBlsActionLib)
+                : isV4H
+                    ? await submit(submitRole2ActionV4HLib)
+                    : isV3
+                        ? await submit(submitRole2ActionV3Lib)
+                        : await submit(submitRole2ActionLib)
         } catch (error) {
             /* Acceptance debug — the FULL failure surface (the broadcast's
                raw rejection text is otherwise visible only in the transient

@@ -30,13 +30,15 @@
 // two leaves, and the global leaf index is derived from the genesis leaf
 // count + the running append offset.
 
-import { actionHash, actionHash3out, nullifier } from './notes.js'
+import { actionHash, actionHash3out, nullifier, noteCommitment } from './notes.js'
 import { computeRoot } from './merkle.js'
 import { decryptPacket } from './carrier.js'
-import { decodePoolAction, decodeRole2Action } from './decode.js'
+import { decodePoolAction, decodeRole2Action, decodeBlsAction } from './decode.js'
 import { poolAddress, poolScripthash } from './registry.js'
-import { binToHex } from '@bitauth/libauth'
+import { binToHex, hexToBin } from '@bitauth/libauth'
 import { nullifierWalkData, EMPTY_NULL_SET_ROOT } from './smt.js'
+import { treeRootBls, noteCommitmentBls, nullifierBls } from './notes-bls.js'
+import { smtWalk, SPENT_MARKER } from './nullset-smt.js'
 
 /**
  * Scan one pool's full action chain from the network.
@@ -79,9 +81,10 @@ export async function scanPoolActions({ cluster, pool, networkId }) {
     for (const entry of confirmed) {
         const rawTx = await cluster.getTransaction(entry.tx_hash)
 
-        /* Role-2 first (the 642-B STMT / the 169-B carrier); the old 5-input
-           decoder is the fallback for the retired pools. */
-        const decoded = decodeRole2Action(rawTx) || decodePoolAction(rawTx)
+        /* Role-2 first (the 642-B STMT / the 169-B carrier), then the BLS
+           six-input shape (the 201-B carrier + the walk witnesses), then the
+           old 5-input decoder as the fallback for the retired pools. */
+        const decoded = decodeRole2Action(rawTx) || decodeBlsAction(rawTx) || decodePoolAction(rawTx)
 
         if (decoded) {
             actions.push({ txid: entry.tx_hash, height: entry.height, ...decoded })
@@ -153,16 +156,21 @@ export async function scanPoolActions({ cluster, pool, networkId }) {
        THIRD field (the authenticated chain — the state NFT is FT-less; the
        real balance rides the H-covenant holdings line at out2). */
     const isV4H = pool.variant === 'v4h' || pool.txInputCount === 7
+    /* BLS12-381 (the migration target): the 6-input shape — the 64-B state
+       commitment [LE32(noteRoot) ‖ nullSetRoot] + the ON-CHAIN-ENFORCED
+       nullifier SMT through the walkA/walkB witnesses. */
+    const isBls = pool.variant === 'bls12381' || pool.txInputCount === 6
     const EMPTY_NULL_HEX = binToHex(EMPTY_NULL_SET_ROOT)
     let spentKeys = []
     let prevNullRoot = EMPTY_NULL_HEX
     let v3Balance = 0n
 
-    if (isV3 && pool.genesisStateCommitment) {
+    if ((isV3 || isBls) && pool.genesisStateCommitment) {
         /* the genesis 64-B commitment = LE32(zh[20]) ‖ EMPTY_NULL_SET_ROOT —
-           the SMT anchor chain starts at the empty set. */
+           the SMT anchor chain starts at the empty set (the v3 and BLS pools
+           share the exact construction — the EMPTY_NULL_ROOT is identical). */
         if (pool.genesisStateCommitment.slice(64) !== EMPTY_NULL_HEX) {
-            throw new Error('pool scan: the v3 genesis commitment is not rootLE ‖ EMPTY_NULL_ROOT')
+            throw new Error('pool scan: the v3/BLS genesis commitment is not rootLE ‖ EMPTY_NULL_ROOT')
         }
     }
 
@@ -243,10 +251,18 @@ export async function scanPoolActions({ cluster, pool, networkId }) {
               DETECTION, not prevention: consensus still accepts the plant;
               only the v3 in-circuit append proof prevents it. */
         if (!leaves.some((leaf) => leaf === undefined)) {
-            const appendedRoot = await computeRoot([
-                ...leaves,
-                ...(outs === 3 ? [args.cm0, args.cm1, args.cm2] : [args.cm0, args.cm1]),
-            ])
+            /* The BLS tree folds Poseidon-over-Fr_BLS (treeRootBls, sync —
+               pure BigInt); the legacy pools fold the BN254 wasm Poseidon
+               (computeRoot, async). Same append, same halt behavior. */
+            const appendedRoot = isBls
+                ? treeRootBls([
+                    ...leaves,
+                    ...(outs === 3 ? [args.cm0, args.cm1, args.cm2] : [args.cm0, args.cm1]),
+                ])
+                : await computeRoot([
+                    ...leaves,
+                    ...(outs === 3 ? [args.cm0, args.cm1, args.cm2] : [args.cm0, args.cm1]),
+                ])
 
             if (appendedRoot !== args.newMerkleRoot) {
                 throw new Error(`pool scan: APPEND mismatch at ${action.txid} — the carrier newMerkleRoot is not the append of this action's own commitments (a planted root: R3-FREE-NEWROOT); the on-chain state is corrupt`)
@@ -307,6 +323,70 @@ export async function scanPoolActions({ cluster, pool, networkId }) {
             v3Balance = action.newBalance
         }
 
+        /* b4. (BLS12-381) THE ON-CHAIN-ENFORCED NULLIFIER SET — the walks the
+              deployed program itself enforces at inputs 4/5, re-verified
+              off-chain from the ACTION'S OWN witnesses: the old-walk (zeros
+              leaf) must anchor at the PRIOR commitment's second half (a key
+              already in the set folds the spent marker here — the replay
+              guard), the marker walk must land on walkA's midRoot, walkB's
+              old/marker pair must bridge midRoot → the NEW commitment's
+              second half, and the commitment's FIRST half must equal the
+              carrier's newMerkleRoot. The state NFT's FT is the balance
+              chain (out1 — the same arithmetic as v3). */
+        if (isBls) {
+            if (!action.stateCommitment || action.stateCommitment.length !== 128) {
+                throw new Error(`pool scan: the BLS action carries no 64-B state commitment (${action.txid})`)
+            }
+
+            if (!action.walkData || !Array.isArray(action.walkData.sibsA) || action.walkData.sibsA.length !== 254) {
+                throw new Error(`pool scan: the BLS action carries no walk witnesses (${action.txid})`)
+            }
+
+            const kA = bigToLeHex(args.nf0)
+            const kB = bigToLeHex(args.nf1)
+            const kABytes = hexToBin(kA)
+            const kBBytes = hexToBin(kB)
+            const sibsA = action.walkData.sibsA.map(hexToBin)
+            const sibsB = action.walkData.sibsB.map(hexToBin)
+
+            /* walkA: non-membership (zeros) → the PRIOR nullSet root — a spent
+               key folds the marker through and mismatches here. */
+            if (binToHex(smtWalk(new Uint8Array(32), kABytes, sibsA)) !== prevNullRoot) {
+                throw new Error(`pool scan: BLS walk A does not anchor at the prior nullSetRoot at ${action.txid} — the key is already spent (replay) or the witness is corrupt`)
+            }
+
+            const midRoot = action.walkData.midRoot
+
+            if (binToHex(smtWalk(SPENT_MARKER, kABytes, sibsA)) !== midRoot) {
+                throw new Error(`pool scan: BLS walk A's marker walk does not land on midRoot at ${action.txid}`)
+            }
+
+            if (binToHex(smtWalk(new Uint8Array(32), kBBytes, sibsB)) !== midRoot) {
+                throw new Error(`pool scan: BLS walk B does not anchor at midRoot at ${action.txid} — the key is already spent (replay) or the witness is corrupt`)
+            }
+
+            const finalNullRoot = binToHex(smtWalk(SPENT_MARKER, kBBytes, sibsB))
+
+            if (finalNullRoot !== action.stateCommitment.slice(64)) {
+                throw new Error(`pool scan: BLS SMT mismatch at ${action.txid} — the walked finalNullRoot is not the new state commitment's second half`)
+            }
+
+            if (leHexToBig(action.stateCommitment.slice(0, 64)) !== args.newMerkleRoot) {
+                throw new Error(`pool scan: the new state commitment's note-root half != the carrier newMerkleRoot at ${action.txid}`)
+            }
+
+            /* the balance chain: the state NFT's FT (out1). */
+            const expectedBalance = v3Balance + args.publicValueAbs - 2n * args.isUnshield * args.publicValueAbs
+
+            if (action.newBalance !== expectedBalance) {
+                throw new Error(`pool scan: balance mismatch at ${action.txid} — the commitment carries ${action.newBalance}, the arithmetic expects ${expectedBalance}`)
+            }
+
+            spentKeys = [...spentKeys, kA, kB]
+            prevNullRoot = finalNullRoot
+            v3Balance = action.newBalance
+        }
+
         /* The global leaf indices of this action's appended notes (2 or 3). */
         action.leafIndexBase = leafCount
 
@@ -351,10 +431,15 @@ export async function scanPoolActions({ cluster, pool, networkId }) {
  * one key = owner key = nullifier key nk) supplies `nk` + the derived
  * `nf` so the store's note shape is complete.
  *
+ * The note cryptography is POOL-VARIANT: the BN254 Poseidon by default; the
+ * BLS12-381 pools' commitments/nullifiers are Poseidon-over-Fr_BLS
+ * (notes-bls.js) — pass { commitmentFn, nullifierFn } for those (the NP01
+ * packet itself is curve-independent transport; only the cm/nf math moves).
+ *
  * @returns {Promise<Array>} received notes:
  *   { value, ownerPub, rho, r, cm, nf, nk, leafIndex, txid, height }
  */
-export async function detectReceived({ actions, spendKey, genesisLeafCount = 0 }) {
+export async function detectReceived({ actions, spendKey, genesisLeafCount = 0, commitmentFn = noteCommitment, nullifierFn = nullifier }) {
     const received = []
 
     for (const action of actions) {
@@ -366,7 +451,7 @@ export async function detectReceived({ actions, spendKey, genesisLeafCount = 0 }
                 action.args.cm0,
                 action.args.cm1,
                 ...(action.args.cm2 !== undefined ? [action.args.cm2] : []),
-            ])
+            ], { noteCommitmentFn: commitmentFn })
 
             if (!note) {
                 continue
@@ -390,7 +475,7 @@ export async function detectReceived({ actions, spendKey, genesisLeafCount = 0 }
                 rho: note.rho.toString(10),
                 r: note.r.toString(10),
                 cm: note.cm.toString(10),
-                nf: (await nullifier(spendKey, note.rho)).toString(10),
+                nf: (await nullifierFn(spendKey, note.rho)).toString(10),
                 nk: BigInt(spendKey).toString(10),
                 leafIndex,
                 txid: action.txid,
@@ -410,9 +495,12 @@ export async function detectReceived({ actions, spendKey, genesisLeafCount = 0 }
  *
  * @param {Array} notes — the wallet's notes (each with nk + rho; the store's
  *   note shape).
+ * @param {Function} [nullifierFn] — the pool-variant nullifier (the BLS
+ *   pools' Poseidon-over-Fr_BLS; the BN254 default preserves existing
+ *   behavior).
  * @returns {Promise<Array<string>} the nullifiers that were spent on-chain.
  */
-export async function detectSpent({ actions, notes }) {
+export async function detectSpent({ actions, notes, nullifierFn = nullifier }) {
     const spent = []
 
     for (const note of notes) {
@@ -420,7 +508,7 @@ export async function detectSpent({ actions, notes }) {
             continue
         }
 
-        const nf = (await nullifier(note.nk, note.rho)).toString(10)
+        const nf = (await nullifierFn(note.nk, note.rho)).toString(10)
 
         const spentOnChain = actions.some((action) =>
             action.args.nf0.toString(10) === nf ||
@@ -485,10 +573,16 @@ export async function scanPool({ cluster, pool, networkId, spendKey, notes = [],
         }
     }
 
+    /* The pool-variant note cryptography: the BLS12-381 pools' commitments
+     * + nullifiers are Poseidon-over-Fr_BLS (notes-bls.js); every other pool
+     * keeps the BN254 defaults. */
+    const isBls = pool.variant === 'bls12381' || pool.txInputCount === 6
+
     const received = await detectReceived({
         actions: scan.actions,
         spendKey,
         genesisLeafCount: pool.genesisLeafCount,
+        ...(isBls ? { commitmentFn: noteCommitmentBls, nullifierFn: nullifierBls } : {}),
     })
 
     /* Spent-detection covers the notes ALREADY IN the store AND the ones
@@ -499,7 +593,7 @@ export async function scanPool({ cluster, pool, networkId, spendKey, notes = [],
        spent by the run-7 transfer, surfaced unspent after the restore and
        the unshield's walk rejected it as replay). The received notes carry
        nk + rho + nf, so the merged list is a complete spent-check input. */
-    const spent = await detectSpent({ actions: scan.actions, notes: [...notes, ...received] })
+    const spent = await detectSpent({ actions: scan.actions, notes: [...notes, ...received], ...(isBls ? { nullifierFn: nullifierBls } : {}) })
 
     return { ...scan, received, spent }
 }

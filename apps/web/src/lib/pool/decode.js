@@ -46,6 +46,125 @@ export const ROLE2_CARRIER_SIZE_3OUT = 201
 export const ROLE2_STMT_N0_OFFSET = 256
 export const ROLE2_STMT_N1_OFFSET = 288
 
+/* ── The BLS12-381 pool (the six-input shape, 2026-12-07 deployment) ──────
+ *
+ *   inputs 0/1  the TAGGED FUEL PAIR (program locking; their PREVOUTS carry
+ *               the mutable-NFT commitments SHA256(carrier[0..64]) — the
+ *               author-binding; a DEPOSIT's FT rides fuel-0)
+ *   input  2    the TOKENLESS STEP (its sats join the fee; carries the
+ *               program's 3rd blob chunk)
+ *   input  3    the STATE NFT — spends the PRIOR action's out1 (the chain
+ *               key); its prevout carries the 64-B commitment
+ *               [LE32(noteRoot) ‖ nullSetRoot] + the balance FT
+ *   inputs 4/5  walkA / walkB — the on-chain nullifier-SMT walk witnesses
+ *               (P2SH32): walkA pushes [midRoot(32), sibBlobA(8128),
+ *               redeemA(278)], walkB [sibBlobB(8128), redeemB(291)]
+ *   out0        the 201-B OP_RETURN carrier (nf0|nf1|cm0|cm1|cm2|newRoot|
+ *               pv(8 LE)|sign(1) — the 3-out parse applies)
+ *   out1        the NEW state NFT (64-B commitment + the new balance FT)
+ *   out2        the UNSHIELD payout only
+ *
+ * The PROVEN public inputs (n0/n1) live in the fuel-0 witness's STATEMENT
+ * block — the G push (the second push of input 0, after the 96-B ZR), at the
+ * fixed STMT slots n0=384 / n1=416 (LE), pinned against the live unshield
+ * (n0/n1 == its publicSignals) during the client port.
+ */
+export const BLS_INPUT_COUNT = 6
+export const BLS_SIBLINGS = 254
+export const BLS_SIB_BLOB_SIZE = BLS_SIBLINGS * 32 /* 8128 */
+export const BLS_STMT_N0_OFFSET = 384
+export const BLS_STMT_N1_OFFSET = 416
+
+/*
+ * Decode one BLS12-381 pool action (the six-input signature-free shape).
+ * Returns null when the tx is not a BLS action (the creation/deploy tx, a
+ * lock, or another pool's shape). `args` mirrors the role-2 carrier shape
+ * (the 201-B cm2 form); `stateCommitment`/`newBalance` are the new state
+ * NFT's 64-B commitment + FT; `walkData` carries the on-chain SMT walk
+ * witnesses (midRoot + both 254-sibling blobs, hex) the scan re-validates
+ * off-chain; `proven` is the fuel-0 statement block's n0/n1.
+ */
+export function decodeBlsAction(raw) {
+    const tx = typeof raw === 'string' ? decodeTransaction(hexToBin(raw)) : raw
+    if (typeof tx === 'string') return null
+
+    if (tx.inputs.length !== BLS_INPUT_COUNT) return null
+
+    /* out1 — the new state: a 64-B-commitment NFT at the pool category. */
+    const stateToken = tx.outputs[1]?.token
+    const commitment = stateToken?.nft?.commitment
+
+    if (!commitment || commitment.length !== 64) return null
+
+    /* out0 — the 201-B carrier. */
+    const carrierLocking = tx.outputs[0]?.lockingBytecode
+
+    if (!carrierLocking || carrierLocking[0] !== 0x6a || carrierLocking.length !== 3 + ROLE2_CARRIER_SIZE_3OUT) return null
+
+    const payload = carrierLocking.slice(3)
+
+    /* The walk-input witness profiles (the deployed P2SH32 walk scripts ride
+       as the final redeem pushes). */
+    const walkA = scriptPushes(tx.inputs[4].unlockingBytecode)
+    const walkB = scriptPushes(tx.inputs[5].unlockingBytecode)
+
+    if (walkA.length !== 3 || !walkA[0] || walkA[0].length !== 32 || !walkA[1] || walkA[1].length !== BLS_SIB_BLOB_SIZE) return null
+    if (walkB.length !== 2 || !walkB[0] || walkB[0].length !== BLS_SIB_BLOB_SIZE) return null
+
+    /* The fuel-0 statement block (the G push — the second push of input 0). */
+    const fuel0 = scriptPushes(tx.inputs[0].unlockingBytecode)
+    const stmt = fuel0.length > 1 && fuel0[1] ? fuel0[1] : null
+
+    if (!stmt || stmt.length < BLS_STMT_N1_OFFSET + 32) return null
+
+    const args = {
+        nf0: leToBig(payload.slice(0, 32)),
+        nf1: leToBig(payload.slice(32, 64)),
+        cm0: leToBig(payload.slice(64, 96)),
+        cm1: leToBig(payload.slice(96, 128)),
+        cm2: leToBig(payload.slice(128, 160)),
+        newMerkleRoot: leToBig(payload.slice(160, 192)),
+        publicValueAbs: leToBig(payload.slice(192, 200)),
+        isUnshield: BigInt(payload[200]),
+    }
+
+    /* The 254-sibling walk blobs, as per-sibling hex (the SMT fold's input). */
+    const sibsOf = (blob) => {
+        const out = []
+
+        for (let i = 0; i < BLS_SIBLINGS; i += 1) {
+            out.push(binToHex(blob.slice(i * 32, i * 32 + 32)))
+        }
+
+        return out
+    }
+
+    return {
+        /* the STATE input (3) is the chain key — each action spends the prior
+           action's out1 (the first spends the deploy's out0). */
+        covenantInputIndex: 3,
+        prevoutTxid: txidHexOf(tx.inputs[3].outpointTransactionHash),
+        args,
+        carrierBytes: ROLE2_CARRIER_SIZE_3OUT,
+        carriers: tx.outputs
+            .map((output) => parseCarrierLockingBytecode(output.lockingBytecode))
+            .filter(Boolean),
+        stateCommitment: binToHex(commitment),
+        newBalance: typeof stateToken.amount === 'bigint' ? stateToken.amount : BigInt(stateToken.amount ?? 0),
+        holdingsAmount: null,
+        proven: {
+            merkleRoot: leToBig(stmt.slice(BLS_STMT_N0_OFFSET, BLS_STMT_N0_OFFSET + 32)),
+            actionHash: leToBig(stmt.slice(BLS_STMT_N1_OFFSET, BLS_STMT_N1_OFFSET + 32)),
+        },
+        walkData: {
+            midRoot: binToHex(walkA[0]),
+            sibsA: sibsOf(walkA[1]),
+            sibsB: sibsOf(walkB[0]),
+        },
+        isBls: true,
+    }
+}
+
 /*
  * The verifier genesis input's INDEX is a BUILDER choice and differs between
  * pool deployments — do NOT hardcode it. The live gate3 SHIELD (f5927a0b)

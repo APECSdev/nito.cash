@@ -182,6 +182,18 @@ const RELEASE_ASSETS = {
     "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-v3-v1/verification_key_v3.json",
   "our-v3-user3.fixtures.json":
     "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-v3-v1/our-v3-user3.fixtures.json",
+  /* BLS12-381 (2026-12-08 — the BN254 migration target, the chipnet pool
+     56f3a4e1…): the THREE-CONTRIBUTION ceremony trio under
+     role2-proving-assets-bls12381-v1 (zkey 168,510,746 B / 757882be…,
+     wasm 2,310,864 B / 369ae198…, VK c30cf2f0…). The client pin table
+     (lib/pool/prover.js B4) pins these bytes; snarkjs 0.7.6 proves
+     bls12-381 natively. */
+  "pool4bls.wasm":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/pool4_bls12381.wasm",
+  "pool4bls_final.zkey":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/pool4_bls_final.zkey",
+  "verification_key_bls.json":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/verification_key_bls.json",
 };
 
 async function handleAsset(url) {

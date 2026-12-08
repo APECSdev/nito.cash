@@ -51,6 +51,14 @@ const CANONICAL = {
        2026-11-28. */
     zkeyV3mpc: 'de7875e33fa1625daad812fbeddc82901aef0e6adedd11dbf58c53bfad3844cc',
     vkeyV3mpc: 'f6b49cc06c474fd25fe749d5b1cf42947696fe0bfa6eecec2b4c25a1c08b9148',
+    /* BLS12-381 (2026-12-08, role2-proving-assets-bls12381-v1) — the THREE-
+       CONTRIBUTION ceremony trio (the BN254 migration target, the chipnet
+       pool 56f3a4e1…). Hash-verified on the ceremony VPS
+       (apecsdev-namecheap:/root/bls-test/) against the handoff §1 pins; the
+       VK == the committed fixture tests/fixtures/pool/verification_key_bls.json. */
+    wasmBls: '369ae1989830d032a63c960fac054aacb1449a1082a675373faeff3c564462b4',
+    zkeyBls: '757882beff8eeca3299f1aabf84d3eb432e29f1266daf5d9873e170d23c919c4',
+    vkeyBls: 'c30cf2f0681e55f8b4a0c291802419c652957abe4334a15e3cda05c1fadf2bfa',
 }
 
 /* The REAL committed verifying key (byte-exact the pin — asserted live in
@@ -112,6 +120,8 @@ describe('lib/pool/prover B4 — the proving-asset pins', () => {
             PROVING_WASM_V3_URL, PROVING_ZKEY_V3_URL, VERIFYING_KEY_V3_URL,
             PROVING_ZKEY_V3_MPC, VERIFYING_KEY_V3_MPC,
             PROVING_ZKEY_V3_MPC_URL, VERIFYING_KEY_V3_MPC_URL,
+            PROVING_WASM_BLS, PROVING_ZKEY_BLS, VERIFYING_KEY_BLS,
+            PROVING_WASM_BLS_URL, PROVING_ZKEY_BLS_URL, VERIFYING_KEY_BLS_URL,
         } = prover
 
         expect(prover.PROVING_ASSET_SHA256[PROVING_WASM]).toBe(CANONICAL.wasm2out)
@@ -136,9 +146,16 @@ describe('lib/pool/prover B4 — the proving-asset pins', () => {
         expect(prover.PROVING_ASSET_SHA256[VERIFYING_KEY_V3_MPC]).toBe(CANONICAL.vkeyV3mpc)
         expect(prover.PROVING_ASSET_SHA256[PROVING_ZKEY_V3_MPC_URL]).toBe(CANONICAL.zkeyV3mpc)
         expect(prover.PROVING_ASSET_SHA256[VERIFYING_KEY_V3_MPC_URL]).toBe(CANONICAL.vkeyV3mpc)
+        expect(prover.PROVING_ASSET_SHA256[PROVING_WASM_BLS]).toBe(CANONICAL.wasmBls)
+        expect(prover.PROVING_ASSET_SHA256[PROVING_ZKEY_BLS]).toBe(CANONICAL.zkeyBls)
+        expect(prover.PROVING_ASSET_SHA256[VERIFYING_KEY_BLS]).toBe(CANONICAL.vkeyBls)
+        expect(prover.PROVING_ASSET_SHA256[PROVING_WASM_BLS_URL]).toBe(CANONICAL.wasmBls)
+        expect(prover.PROVING_ASSET_SHA256[PROVING_ZKEY_BLS_URL]).toBe(CANONICAL.zkeyBls)
+        expect(prover.PROVING_ASSET_SHA256[VERIFYING_KEY_BLS_URL]).toBe(CANONICAL.vkeyBls)
 
-        /* 18 canonical locations + the 4 M2 mirrors, no strays. */
-        expect(Object.keys(prover.PROVING_ASSET_SHA256)).toHaveLength(22)
+        /* 18 canonical locations + the 4 M2 mirrors + the 6 BLS12-381
+           entries (the local trio + the mirror trio), no strays. */
+        expect(Object.keys(prover.PROVING_ASSET_SHA256)).toHaveLength(28)
     })
 
     it('keeps the committed vkey byte-exact to its pin and the old local zkey OUT of the table', () => {

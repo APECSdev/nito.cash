@@ -66,7 +66,15 @@ import { getNetwork } from '../bch/networks.js'
  *   action's proven n0.
  * `genesisLeafCount` — how many notes init() pre-seeded (the global leaf
  *   index OFFSET for every appended note).
+ * `curve` — the proving curve ('bn254' | 'bls12-381'). The EF's 2026-12-06
+ *   security notice (hushyourmoney docs/BN254-SECURITY-HANDOFF-2026-12-07-NITO.md)
+ *   flags BN254-based SNARKs as insecure-curve; every live BN254 pool carries
+ *   `securityNote` and the Wallet UI surfaces it on selection (the insecure-
+ *   curve labeling pass, owed since the EF-warning session).
+ * `securityNote` — the user-facing curve-security label (BN254 pools only).
  */
+export const BN254_SECURITY_NOTE = 'BN254 proving (demo-grade): the EF 2026-12-06 security notice flags the BN254 curve — this pool is demo/testnet-grade pending the BLS12-381 migration.'
+
 const POOLS = {
     mainnet: [
         {
@@ -118,6 +126,8 @@ const POOLS = {
                The flip is ON — the mainnet browser acceptance is next. */
             walletProverCompatible: true,
             status: 'live',
+            curve: 'bn254',
+            securityNote: BN254_SECURITY_NOTE,
             deployTxid: '61022b8b46087f2a5c5b49ae9782d05a316807726cc078995b2291e500efc944',
             categoryAnchorTxid: '324b1dbfb05c605937f7e68f62210102beacc8b0ece0537e5bde04e90a875814',
             mintTxid: 'f72aec0114299647454664a5d40ac0e3f853aafa649563f72698218e650be7cc',
@@ -195,6 +205,8 @@ const POOLS = {
             genesisStateCommitment: '3e1f1922dfb671d3f912f7ea461e0a88ee848fdde12b6c18ab1ad2c56ae73421e579b9be0b8f58daacc4f66c959ed3ec903884d1914e11e7e0c3bbf2a5627b430000000000000000000000000000000000000000000000000000000000000000',
             walletProverCompatible: true,
             status: 'live',
+            curve: 'bn254',
+            securityNote: BN254_SECURITY_NOTE,
             deployTxid: 'a97b754a078818215553c7f5dfb4f9f9a2810bece7a6e5053c049db83547a8fc',
             categoryAnchorTxid: 'fe906dd9ee934ff35709fc81b2a43987d3b81a3acd2fd6a1bda9dfd582523642',
             mintTxid: 'f6ea2959ee65f9ac128220910253f93140395448b1e99583c706d216176cea12',
@@ -250,6 +262,8 @@ const POOLS = {
                registry note records the run's txids when it lands). */
             walletProverCompatible: true,
             status: 'live',
+            curve: 'bn254',
+            securityNote: BN254_SECURITY_NOTE,
             deployTxid: '23909dc28ff10c8753d1c60b8775ad163481baac3b652db00094985e7200703a',
             categoryAnchorTxid: 'e56c0a8583e36092f20e54c9247f6b8e5a6afd391027aa70ae109c3c42377930',
             mintTxid: '85cd4780ea00d28a020e596b31b0832e0d274a893d1f756091f2980569afd473',
@@ -319,6 +333,8 @@ const POOLS = {
                UNSHIELD f52008f4…, 2026-11-26). */
             walletProverCompatible: true,
             status: 'live',
+            curve: 'bn254',
+            securityNote: BN254_SECURITY_NOTE,
             deployTxid: '2eaeb97f…',
             categoryAnchorTxid: '480e30ff1d3f5f0b6fe9dd2dbe363b1776f61566f29a395628d0b50abd01b9d0',
             mintTxid: '5ea499ff…',
@@ -365,6 +381,8 @@ const POOLS = {
                run yet, so the flag stays false until it passes. */
             walletProverCompatible: true,
             status: 'live',
+            curve: 'bn254',
+            securityNote: BN254_SECURITY_NOTE,
             deployTxid: '2f650791…',
             categoryAnchorTxid: 'bc607a96c8a21a1400263d437005d3f434c3c60674018119995dc6200072e635',
             mintTxid: '62d91e4c…',
@@ -555,14 +573,23 @@ const POOLS = {
             txInputCount: 6,
             outputs: 3,
             carrierBytes: 201,
+            curve: 'bls12-381',
             fuelSats: 30000,
             blanksPerLock: 2,
             /* walletProverCompatible stays FALSE until the §8 acceptance
-               (browser SHIELD → TRANSFER → UNSHIELD against THIS pool) passes
-               — the client port (the BLS Poseidon/notes/SMT landed; the
-               six-input builder + lock are next) is not yet wired. */
+               (browser SHIELD → TRANSFER → UNSHIELD against THIS pool) passes.
+               The client port is CODE-COMPLETE (2026-12-09): the scan decode
+               (the 64-B commitments + the on-chain walk validation, all
+               three live actions reproducing the state file), the prove-first
+               orchestrator (bls-actions.js — the witness oracle-pinned vs the
+               regenerated live ops), the store branch, the ceremony-asset pins
+               (prover.js PROVING_*_BLS — the Worker mirror of the
+               role2-proving-assets-bls12381-v1 release), and the Shield→
+               deposit verb mapping. The flip needs the funding (12 blanks +
+               500k sats + 5,000 FT — asked hushyourmoney dccdc11) + the
+               release ship + the browser run. */
             walletProverCompatible: false,
-            status: 'awaiting-client-port',
+            status: 'awaiting-acceptance',
             notes: 'THE BLS12-381 MIGRATION POOL — deployed 2026-12-07T22:37Z (anchor 56f3a4e1… = the category; mint 659b8c35… = minting NFT + 100,000,000 FT; deploy 22258f58…; program 7,089 B sha256 2c5b2538… in the 168-B-trampoline hidden layer, chunks 4229/2200/660 on inputs 1/2/3; born guarded — the guard batch 7ee14133… minted 64 blanks, K=64). SIX inputs (fuel pair 0/1 with the deposit FT on fuel0, tokenless STEP 2, the 64-B-commitment STATE NFT 3, walkA 4, walkB 5), NO signatures, fees ~65k sats/action value-independent. The nullifier set is ON-CHAIN-ENFORCED (the sha256 depth-254 SMT through the two walk inputs — replay dies at the old walk). LIVE CONFIRMED LIFECYCLE under the BLS ceremony VK: DEPOSIT 2771bfc3… (1,000 FT → notes 400+300+300 at leaves 0..2) → TRANSFER 213d5011… (spent 0,1 → 280+210+210) → UNSHIELD 42d2d655… (400 FT paid publicly at out2, 1,000 sats; final state 600 shielded, 5 notes, 6 nullifier keys). The FULL handoff review (2026-12-08, hushyourmoney 9f49db1): 97 chain/artifact checks + snarkjs verify — every claim reproduced byte-exact (the genesis commitment from first principles, the program assembly, the actionHash recompute from the raw carrier, the 4-walk SMT replay). 58 guard blanks remain at the Hush wallet — funding asked (hushyourmoney dccdc11): 12 blanks + 500k sats + 5,000 FT to the acceptance wallet A. NO vending covenant on this pool — blanks transfer on ask only. The client port lands piecewise: the BLS Poseidon + notes + nullset SMT (lib/pool/poseidon-bls.js, notes-bls.js, nullset-smt.js — oracle-pinned by tests/unit/pool-bls-crypto.spec.js) are IN; the six-input builder + lock + the witness encoders are NEXT.',
         },
     ],

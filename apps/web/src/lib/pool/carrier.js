@@ -256,11 +256,15 @@ export async function encryptNote(note, receiverDeliveryPoint) {
  * @param {Array<string|bigint>|Set<string|bigint>} knownLeaves — the pool's
  *   note-commitment leaves (decimal strings as persisted in store pool.leaves;
  *   BigInts also accepted). With an Array, the note's leafIndex is resolved.
+ * @param {object} [opts] — the pool-variant note cryptography: a BLS12-381
+ *   pool's commitments are Poseidon-over-Fr_BLS (notes-bls.js), so the scan
+ *   passes { noteCommitmentFn: noteCommitmentBls } for those pools. The
+ *   default (BN254 noteCommitment) preserves the existing behavior exactly.
  * @returns {Promise<object|null>} { value, ownerPub, rho, r, cm, leafIndex }
  *   (field elements as BigInt; leafIndex = position in the leaves array, or
  *   null when a Set / no match-by-index is provided), or null.
  */
-export async function decryptPacket(packet, spendKey, knownLeaves) {
+export async function decryptPacket(packet, spendKey, knownLeaves, { noteCommitmentFn = noteCommitment } = {}) {
     /* Header + size checks. */
     if (!packet || packet.length !== CARRIER_PACKET_SIZE) {
         return null
@@ -299,8 +303,9 @@ export async function decryptPacket(packet, spendKey, knownLeaves) {
     const r = fromBEBytes(plaintext.slice(3 * FIELD_SIZE, 4 * FIELD_SIZE))
 
     /* Validate by note-commitment membership: a wrong key / tampered packet
-       produces a commitment that matches no real leaf. */
-    const cm = await noteCommitment(value, ownerPub, rho, r)
+       produces a commitment that matches no real leaf. The commitment fn is
+       pool-variant (BN254 default; the BLS pools' Fr_BLS Poseidon on ask). */
+    const cm = await noteCommitmentFn(value, ownerPub, rho, r)
 
     const cmStr = cm.toString(10)
 
