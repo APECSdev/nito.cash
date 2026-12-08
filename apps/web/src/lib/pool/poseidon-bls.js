@@ -1,9 +1,11 @@
 // src/lib/pool/poseidon-bls.js
 //
 // The BLS12-381 Poseidon for the chipnet BLS pool — the OFFICIAL grain
-// parameters (t=3: R_F=8/R_P=57; t=5: R_F=8/R_P=60), a faithful JS port of
-// pusd-shielded-pool `bls12-381/poseidon-bls12381.mjs` (the Hush oracle,
-// itself the circomlib optimized wiring over the official grain constants).
+// parameters (t=3: R_F=8/R_P=57; t=5: R_F=8/R_P=60; t=7: R_F=8/R_P=63 — the
+// multi-asset note arity, Poseidon(6); the t=7 tranche = commit 2af6929), a
+// faithful JS port of pusd-shielded-pool `bls12-381/poseidon-bls12381.mjs` (the
+// Hush oracle, itself the circomlib optimized wiring over the official grain
+// constants).
 // The field arithmetic here is plain BigInt over the BLS12-381 SCALAR field
 // (Fr) — no ffjavascript in the browser bundle; the round constants are the
 // committed `poseidon-bls-constants.json` (derived from the official hadeshash
@@ -15,7 +17,9 @@
 // genesis state commitment — chain-verified during the 2026-12-08 handoff
 // review); note commitments == the live unshield's cm0/cm1/cm2 carrier limbs.
 // The t=3 path is exercised by both the ladder (Poseidon(zh[i], zh[i])) and
-// the nullifier (nk, rho); the t=5 path by the note commitment.
+// the nullifier (nk, rho); the t=5 path by the note commitment; the t=7 path
+// by the python-oracle vectors (the multi-asset Poseidon(6) prep — ceremony
+// package 2026-12-10 §5.1).
 
 import constants from './poseidon-bls-constants.js'
 
@@ -26,7 +30,7 @@ export const BLS_FR = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff
 const R_F = 8
 
 const TABLES = {}
-for (const t of ['3', '5']) {
+for (const t of ['3', '5', '7']) {
     TABLES[t] = {
         C: constants[t].C.map((x) => BigInt(x)),
         S: constants[t].S.map((x) => BigInt(x)),
@@ -57,14 +61,14 @@ function mix(M, v, t) {
     return out
 }
 
-/* The optimized Poseidon permutation over t-1 inputs (t = 3 or 5 — the two
-   tabulated states). Port of poseidon-bls12381.mjs's `poseidonBls` line for
+/* The optimized Poseidon permutation over t-1 inputs (t = 3, 5 or 7 — the
+   three tabulated states). Port of poseidon-bls12381.mjs's `poseidonBls` line for
    line: first ARC + R_F/2-1 full rounds, the middle M-mix, R_P partial
    rounds (S constants), then R_F/2-1 full rounds + the first-state output. */
 export function poseidonBls(inputs) {
     const t = inputs.length + 1
     const d = TABLES[String(t)]
-    if (!d) throw new Error(`unsupported t=${t} (only 3 and 5 are tabulated)`)
+    if (!d) throw new Error(`unsupported t=${t} (only 3, 5 and 7 are tabulated)`)
     const { C, S, M, P, R_P } = d
     const w = 2 * t - 1
 
