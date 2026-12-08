@@ -21,47 +21,48 @@ Read the predecessor FIRST: `docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PO
 
 ## 2. THE REMAINING MISSION — the §8 browser acceptance (the registry flip)
 
-### (0) THE PIVOT (same day, the user's order: 100% OUR OWN BLANKS FROM THE 1ST TEST —
-no dependence on a central operator) — SELF-DEPLOY OUR OWN CHIPNET INSTANCE
+### (0) THE FINAL PIVOT (the user's FINAL order 2026-12-09) — THE SINGLE PERMISSIONLESS VENDING MACHINE. Everyone — including us — uses the SAME machine on HUSH'S live pool. WE DO NOT DEPLOY OUR OWN ANYTHING.
 
-**The Hush resource asks (v1 handoff, `dccdc11` + the full-setup Items A–D) are ALL WITHDRAWN**
-(handoff v2, their commit `1e6f897`:
-`../hushyourmoney/docs/CHIPNET-FULL-SETUP-HANDOFF-2026-12-09-NITO.md`). The WHY (consensus
-physics): a category's only mint authority is its minting NFT; Hush's lives inside their
-immortal self-pinned guard (`aa20023b…`) which hard-pins every batch blank to THEIR P2PKH —
-nobody else can ever mint category `56f3a4e1…`. THE FIX (verified in the repo):
-`pusd-shielded-pool/bls12-381/op-tooling/` holds the complete self-deployment chain —
-`keygen-bls.mjs` → `faucet-claim-bls.mjs` (the public PoW faucet — sats with no person in
-the loop) → `pool-deploy-role2-bls.mjs` (anchor=category → mint → the state NFT born inside
-the guard; keyed by OUR secrets file) → `minting-guard.mjs` **parameterized
-`{categoryDisplayHex, K, operatorLocking, operatorPubkey}`** → `pool-tagbatch-role2-bls.mjs`
-(K blanks through OUR guard to OUR key, at will) → `blank-vending.mjs` re-pinned to OUR
-category (the published 18/18 covenant; we deploy + load + operate the machine — mainnet v4h
-parity, we operate `aa2073ad` there).
+**ALL prior pivots are DEAD** (the v2 self-deployment, our own machine, the blank tranches,
+the born-permissionless guard build, the 1M-FT faucet — v1–v3 of the handoff superseded
+ENTIRELY by **handoff v4** `../hushyourmoney/docs/CHIPNET-FULL-SETUP-HANDOFF-2026-12-09-NITO.md`;
+the ops key `bchtest:qz5n5ryk…` is demoted to a plain test wallet). The consensus truth
+(recorded, unchanged): a category's only mint authority is its minting NFT — Hush's sits
+inside their immortal self-pinned guard (`aa20023b…`), so minting category `56f3a4e1…`
+blanks is permanently THEIRS; **the machine is what makes ACQUISITION permissionless** —
+proven live on chain (the stranger's self-service buys `bc2c326e…` + `49b184f5…`, blocks
+345,664/666; the only signature in each buy tx the buyer's own; no daemon, no operator
+signature at sale time, the operator only loads stock).
 
-**The run order (the ceremony VPS, /root/bls-test — the bench env):**
-1. ops key: `bchtest:qz5n5ryk9kflc92pz8fekyzq4nah0npzhcl9vn9y3c` (`/Workspace/apecsdev/.secrets/pusd-chipnet-bls-ops.json`) — faucet-claim until funded for deploy+fees;
-2. `pool-deploy-role2-bls.mjs` → OUR category (its txid) + mint (NFT + 100M FT at OUR key) + the state NFT; the tool writes the state file;
-3. `pool-tagbatch-role2-bls.mjs` → K=64 blanks through OUR guard → OUR ops P2PKH;
-4. the vending machine: rebuild `blank-vending.mjs` pinned to OUR category + ops P2PKH, load ≥16;
-5. the GATES on OUR deployed build FIRST (the F1 lesson applied to ourselves): the red-team + funded-sweep suites in `verifier-build/` against OUR deployment;
-6. the wallet registry entry for OUR pool (per-pool facts: category, anchor/mint/deploy txids, OUR guard locking, the state outpoint; the program/trampoline/walk lockings + blob + the genesis noteRoot LE32(zh_bls[20]) ‖ EMPTY_NULL_ROOT are circuit-fixed, byte-identical);
-7. the §8 acceptance BELOW against OUR pool → the flip.
+**WHAT NEEDS TO HAPPEN (the definitive 7):**
 
-Hush's instance (category `56f3a4e1…`) stands UNTOUCHED as the independent cross-check —
-no funding, no blanks, no dependence either way. Hush's only item: acknowledge the second
-instance (PLUS, same day: their M1 review finding on OUR prover mirror — "the BLS-named
-paths 404; only the VK path is the BLS file" — was a SPELLING mismatch, not missing
-bytes: the full-hash re-verification proved the mirror byte-exact under our pin names
-(zkey 757882be… 168,510,746 B / wasm 369ae198… / VK c30cf2f0…), but the ceremony package
-spells the trio pool4_bls_final.zkey (underscore) — the review probed those. FIXED:
-the Worker now serves BOTH spellings + the raw release wasm name (version 0fc6abb6, commit
-`dabb92f`; all six spellings 200, head-hash-identical; legacy pool4_final.zkey documented
-in-source as the deliberate chipnet v3.1 BN254 pool pin — NOT a mis-serve). Their
-position on the vending handoff: "we simply want to issue new blanks" — handoff v3
-(`../hushyourmoney/docs/CHIPNET-FULL-SETUP-HANDOFF-2026-12-09-NITO.md`, their `85c21d8`)
-is the issuance→machine recipe + the ONE remaining ask: the machine descriptor + load
-txids, which gates our wallet buyer port). The electrum history probe below stays useful for OUR ops key's faucet funding.
+HUSH'S FOUR (one message):
+1. Deploy THE machine — the published 18/18 chain-proven blank-vending covenant re-pinned
+to category `56f3a4e1…`, their payment P2PKH, price 1,000 sats (the precedent);
+2. LOAD it — their 58 + fresh guard batches as standing stock ("issue new blanks" = feed
+the machine);
+3. SEND the machine descriptor — locking hex, redeem hex, price, pinned P2PKH, load
+   txid(s) — the only fact we need;
+4. Transfer 5,000 FT to wallet A `bchtest:qzzu85xnl99u534d9z40yu7c494hknppx5lu29gl8t`
+   (the machine vends blanks only; the SHIELD needs tPUSD; sats = the public chipnet
+   faucet, nobody's ask).
+
+OUR THREE (the moment the descriptor lands):
+5. The wallet buyer port (the blanks.js pattern for BLS: the machine-locking recognizer,
+the on-chain stock display, the held-blank "actions remaining" inventory, the purchase
+builder — buyer-side self-service, source-drift refusal, both-mode VM pre-broadcast gate;
+the blank-buy.mjs discipline);
+6. The §8 acceptance BELOW **with blanks BOUGHT FROM THE MACHINE in the wallet UI**
+(SHIELD → TRANSFER → UNSHIELD → the txids to Hush);
+7. The registry flip (`chipnet-pusd-role2-bls12381` → `walletProverCompatible: true` /
+`status: 'live'`).
+
+RECORDED (same day): their M1 mirror finding is RESOLVED — the bytes were live + byte-exact
+all along (zkey `757882be…` 168,510,746 B / wasm `369ae198…` / VK `c30cf2f0…`, full-hash
+verified); the 404s were the ceremony-package underscore spellings, now served (Worker
+version `0fc6abb6`, commit `dabb92f`; all six spellings 200, identical bytes; legacy
+pool4_final.zkey = the deliberate chipnet v3.1 BN254 pool pin, documented in-source).
+
 **Re-check live before anything** (plain node, read-only, from apps/web on the dev host):
 
 ```js

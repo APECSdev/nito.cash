@@ -863,7 +863,7 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-12-09, session end) — THE BLS12-381 MIGRATION: the client port COMPLETE (the scan + the orchestrator + the store + the assets release/mirror + the BN254 labels); the ONLY remaining gate is the §8 browser acceptance — blocked on the Hush funding
+## CURRENT MISSION (2026-12-09, FINAL) — the client port COMPLETE; the mission = THE SINGLE PERMISSIONLESS VENDING MACHINE: Hush deploys + loads it, we wire the wallet buyer port, the §8 acceptance buys its blanks FROM THE MACHINE, then the registry flip
 
 **The arc (2026-12-06 → 12-09):** the EF's BN254 warning → the migration dossier shipped
 (`../hushyourmoney` `83ae1a5`) → the 3-slot ceremony EXECUTED both phases (Nito → Hush →
@@ -889,42 +889,40 @@ the REGENERATED transfer/unshield circuit inputs EVERY FIELD. The release
 `role2-proving-assets-bls12381-v1` is SHIPPED + the prover.nito.cash mirror is
 byte-exact LIVE (zkey 757882be… streams 168.5 MB in ~15 s, CORS *).
 
-**NEXT SESSION'S MISSION:** THE SELF-DEPLOYMENT + the §8 acceptance — 100% OUR OWN BLANKS
-FROM THE 1ST TEST (the user's order 2026-12-09: no demonstrated dependence on a central
-operator; ALL Hush resource asks WITHDRAWN — handoff v2
-`../hushyourmoney/docs/CHIPNET-FULL-SETUP-HANDOFF-2026-12-09-NITO.md`, their `1e6f897`).
-THE VERIFIED CHAIN (`pusd-shielded-pool/bls12-381/op-tooling/`, run on the ceremony VPS
-`/root/bls-test`): `keygen-bls` → `faucet-claim-bls` (the public PoW faucet) →
-`pool-deploy-role2-bls` (anchor=OUR category's txid → mint NFT+100M FT → the state NFT born
-inside the guard) → `minting-guard.mjs` **PARAMETERIZED**
-`{categoryDisplayHex, K, operatorLocking, operatorPubkey}` (ours: the ops key
-`bchtest:qz5n5ryk…`, secrets at `/Workspace/apecsdev/.secrets/pusd-chipnet-bls-ops.json`) →
-`pool-tagbatch-role2-bls` (K blanks through OUR guard to OUR key) → the vending machine
-(`blank-vending.mjs` re-pinned to OUR category, we deploy/load/operate — mainnet v4h parity,
-we operate `aa2073ad` there) → the red-team+sweep gates on OUR DEPLOYED build (the F1 lesson
-applied to ourselves) → the wallet registry entry for OUR pool → the §8 browser SHIELD →
-TRANSFER → UNSHIELD via the real Wallet UI against OUR pool → flip
-`walletProverCompatible: true` / `status: 'live'`. WHY their category could never be
-self-minted: the minting NFT lives inside their immortal self-pinned guard which hard-pins
-batch blanks to their P2PKH — consensus physics, the same on mainnet v4h (where WE are the
-operator). Reused unchanged: the ceremony zkey/VK (bind only `[merkleRoot, actionHash]` —
-deployment-independent), the byte-identical program/trampoline/walk lockings, the
-pool-parameterized client. Hush's instance stands untouched as the cross-check; their only
-item: acknowledge the second instance. THEIR M1 REVIEW FINDING (the prover mirror "serves
-BN254 bytes; the BLS paths 404") is RESOLVED — it was a spelling mismatch: the mirror was
-byte-exact under our pin names all along (zkey 757882be… full-hash-verified; wasm 369ae198…;
-VK c30cf2f0…), but the ceremony package spells pool4_bls_final.zkey (underscore) — the fix
-(commit `dabb92f`, Worker version 0fc6abb6) serves BOTH spellings + the raw release wasm
-name; legacy pool4_final.zkey is the deliberate chipnet v3.1 BN254 pool pin, documented
-in-source. Their position: "we simply want to issue new blanks" — handoff v3 (their
-`85c21d8`) is the issuance→machine recipe (their batches → the 18/18 covenant re-pinned to
-their category → buyers self-serve, no daemon) + the ONE ask: the machine descriptor +
-load txids, gating our wallet buyer port. OUR SIDE also owes the buyer port (the blanks.js
-pattern for BLS — recognizer/inventory/purchase builder). Read
-`docs/SESSION-HANDOFF-2026-12-09-BLS12-381-ACCEPTANCE.md` FIRST (the updated runbook + the
-new landmines), with `docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PORT.md` §1/§4 for the
-verified facts + the original landmines. The 2026-12-04 chipnet multi-wallet mission (the
-WizardConnect signature NULLFAIL re-verify etc.) remains QUEUED behind this one.
+**NEXT SESSION'S MISSION — THE SINGLE PERMISSIONLESS VENDING MACHINE (the user's FINAL
+order 2026-12-09, verbatim in effect: ONE machine, permissionless, EVERYONE uses the same
+one, we do NOT need our own — nothing else until this is sorted):** handoff v4
+`../hushyourmoney/docs/CHIPNET-FULL-SETUP-HANDOFF-2026-12-09-NITO.md` is the complete,
+final ask (it SUPERSEDES v1–v3 ENTIRELY — the self-deployment, our own machine, the blank
+tranches, the born-permissionless guard build, and the 1M-FT faucet are ALL DEAD; the ops
+key `bchtest:qz5n5ryk…` is demoted to a plain test wallet). THEIR FOUR ITEMS: (1) deploy
+THE machine (the published 18/18 chain-proven blank-vending covenant re-pinned to category
+`56f3a4e1…`, their payment P2PKH, price 1,000 sats); (2) LOAD it (their 58 + fresh guard
+batches as stock — their stated position "we simply want to issue new blanks" IS the
+operator's whole job: batches → machine; buyers self-serve forever after — no signature,
+no daemon, no uptime); (3) SEND the machine descriptor (locking hex, redeem hex, price,
+pinned P2PKH, load txids — ONE message, the only fact we need); (4) transfer 5,000 FT to
+wallet A `bchtest:qzzu85xn…` (the machine vends blanks only; the SHIELD needs tPUSD;
+sats = the public chipnet faucet, nobody's ask). OUR THREE ITEMS the moment the descriptor
+lands: (5) the wallet buyer port (the blanks.js pattern for BLS: the machine-locking
+recognizer, the on-chain stock display, the held-blank "actions remaining" inventory, the
+purchase builder with the source-drift refusal + the both-mode VM pre-broadcast gate — the
+blank-buy.mjs discipline); (6) the §8 acceptance WITH BLANKS BOUGHT FROM THE MACHINE in
+the wallet UI (SHIELD → TRANSFER → UNSHIELD → the txids to Hush); (7) the registry flip
+(`chipnet-pusd-role2-bls12381` → `walletProverCompatible: true` / `status: 'live'`).
+RECORDED CONTEXT: their M1 (the mirror) is RESOLVED (the bytes were live + byte-exact all
+along — zkey 757882be… full-hash-verified; the 404s were the ceremony-package underscore
+spellings, now served by Worker 0fc6abb6 / commit dabb92f; legacy pool4_final.zkey = the
+deliberate chipnet v3.1 BN254 pool pin). THE CONSENSUS TRUTH (why the machine is the design
+correct answer): per-category minting is a single-operator power on every LIVE category
+(the minting NFT sits inside the immortal guard — consensus physics, the same on mainnet
+v4h where WE are the operator); the machine is what makes ACQUISITION permissionless —
+proven live on chain (the stranger's self-service buys bc2c326e + 49b184f5, blocks
+345,664/666, the only signature in each buy tx the buyer's own). Read
+`docs/SESSION-HANDOFF-2026-12-09-BLS12-381-ACCEPTANCE.md` FIRST (the updated runbook +
+the landmines), with `docs/SESSION-HANDOFF-2026-12-08-BLS12-381-CLIENT-PORT.md` §1/§4 for
+the verified facts. The 2026-12-04 chipnet multi-wallet mission (the WizardConnect NULLFAIL
+re-verify etc.) remains QUEUED behind this one.
 
 ## CURRENT MISSION (2026-12-04, session end) — UI/UX pass + MetaMask v1 shipped; NEXT: the CHIPNET MULTI-WALLET TEST (history)
 
