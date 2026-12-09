@@ -221,6 +221,26 @@ const RELEASE_ASSETS = {
     "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/fixtures-bls12381-deployed.tar.gz",
   "SHA256SUMS":
     "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-bls12381-v1/SHA256SUMS",
+  /* MULTI6 (2026-12-10 — the multi-asset fee-from-pool generation, the pool
+     category 7593befd…): the three-slot chain's M2-class release
+     role2-proving-assets-multi6-bls12381-v1 (final zkey 149,842,507 B /
+     f58b336d…, the wasm 2,585,771 B / 8efdc1e0… — BYTE-IDENTICAL to the
+     freeze pin, phase-2 never touches the circuit — VK 4,331 B / 2dead7ee…,
+     the five-fixture pair 0c7a9a6d… all REAL proofs under the final chain,
+     groth16-verified OK! ×5 + a tampered-actionHash control rejected during
+     the 2026-12-10 integration review). NOTE the manifest name: the bare
+     `SHA256SUMS` above stays pinned to the BLS single-asset release, so the
+     multi6 release's own manifest serves under `SHA256SUMS-multi6`. */
+  "pool-multi6_bls_final.zkey":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-multi6-bls12381-v1/pool-multi6_bls_final.zkey",
+  "pool-multi6_bls12381.wasm":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-multi6-bls12381-v1/pool-multi6_bls12381.wasm",
+  "verification_key_multi6.json":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-multi6-bls12381-v1/verification_key_multi6.json",
+  "our-multi6.fixtures.json":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-multi6-bls12381-v1/our-multi6.fixtures.json",
+  "SHA256SUMS-multi6":
+    "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-multi6-bls12381-v1/SHA256SUMS",
 };
 
 async function handleAsset(url) {
