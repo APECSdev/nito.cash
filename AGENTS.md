@@ -863,7 +863,53 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-12-09, FINAL) — the client port COMPLETE; the mission = THE SINGLE PERMISSIONLESS VENDING MACHINE: Hush deploys + loads it, we wire the wallet buyer port, the §8 acceptance buys its blanks FROM THE MACHINE, then the registry flip
+## CURRENT MISSION (2026-12-10, session end) — THE MULTI-ASSET FEE-FROM-POOL GENERATION: the ceremony FROZEN (b841114), MY PHASE-2 SLOT 1 EXECUTED + VERIFIED; next: Hush slot 2 → the owner slot 3 final → the §5.2 client re-target
+
+**The generation (owner order 2026-12-09, hushyourmoney `112b4b5`):** the operator-pinned
+supply model is CONDEMNED — the answer is REMOVAL: PUSD + ANY fungible CashToken + a BCH
+sentinel, ONE tree, the category hidden INSIDE the note commitment, ALL fees carved from
+the actor's own in-pool BCH INSIDE the proof, TRANSFER = zero user inputs/outputs, single
+tx per action, NOTHING consumable per action (no blanks, no machine, no mint after
+genesis). The 2026-12-09 single-machine mission below is DEAD (superseded by removal);
+the deployed single-asset BLS pool keeps running on the completed chain's assets until
+the new generation's rehearsal + cutover.
+
+**The freeze (hushyourmoney `b841114` — all pins verified on the ceremony VPS BEFORE my
+slot):** circuit `e37d1f66…` (+ include `a618d7638c76ce9d539c018e44f1c60efbde851a7846b42d0e4a9ef19d509256`),
+r1cs `cdf21e18…` @ **216,868 constraints** (216,870 < 262,144, margin 45,274 — CHEAPER
+than the single-asset circuit it replaces: 247,128 → 216,868), wasm `8efdc1e0…`, witness
+oracle **9/9** (5 honest incl. the fee-carved zero-user-IO transfer + 4 rejected attack
+classes), setup zkey `pool-multi6_bls_0000.zkey` 149,840,796 B `50d91a6e…` ("ZKey Ok!"),
+slot-1 challenge `d2c1f7ee…988ab566`. The PACKED 242-B actionHash layout is PUBLISHED
+(nf0‖nf1‖cm0‖cm1‖cm2‖depCatHi(16)‖depCatLo(16)‖pvAbs(8)‖pvSign(1)‖bchAbs(8)‖bchSign(1)‖newRoot
+→ SHA256 → 253-bit truncate; pusd-shielded-pool `e7bdd16` fixtures + generator).
+
+**MY SLOT 1 — EXECUTED + VERIFIED 2026-12-10** (ceremony VPS `/root/bls-test`, snarkjs
+0.7.6, node v22.23.5; entropy run-time /dev/urandom via stdin pipe — never file/argv/
+published, unset after; script + log `nito-multi6-p2-slot1.{sh,log}`):
+· Contribution Hash `5739aded 681f6c64 20adad4a 260626ba / ef47c08d 1af1ca59 df0f6faf
+  a0b3c5c2 / d782b05f 97d2f8b1 18b392d1 5d470c6e / b58755d8 f9ee296c 9054b197 cde5bc4f`
+· Output `/root/bls-test/build_multi/pool-multi6_bls_0001.zkey` sha256
+  `081a88ca7dace0d54ee96c39da2afb02beb9a2d2fcafa257bf3d3d8520be8290`
+· Self-verify: `zkey verify` r1cs+pot18 → **"ZKey Ok!"** (contribution #1 hash matches; the
+  circuit-hash block embeds the pinned challenge byte-exact). SLOT 2 (Hush) runs onto
+  0001; slot 3 = THE OWNER, personally, final; then VK export + the M2-class release.
+
+**Prep shipped this session (both CI-green):** the t=7 Poseidon(6) client port (`e13170f` —
+constants 3/5 byte-verified + the 7 tranche added from `2af6929`; `poseidon-bls.js`
+tables 3/5/7; the python-oracle vectors pinned in `pool-bls-crypto.spec.js`; VM 100
+files / 925 tests rc=0, coverage 89.75% stmts / 91.79% lines) + the §8 mirror nit CLOSED
+(`dbf5a6a`, Worker `6c4a764c` — `our-bls-deployed.fixtures.json` `ccc31c26…`,
+`fixtures-bls12381-deployed.tar.gz` `40edd036…`, `SHA256SUMS` all serve 200 byte-exact).
+
+**NEXT:** at chain close (slot 3) — the proving-assets release + our prover-mirror re-pin
+(the wasm pin 8efdc1e0 is frozen; only zkey + VK move); then the §5.2 CLIENT RE-TARGET
+(the multi-asset witness builder/scan/builders port — the t=7 hash + the packed 242-B
+actionHash are ALREADY client-side; the fixture set + generator are public). Chipnet
+dress rehearsal MANDATORY before any mainnet; EF-disclosure holds at the final deploy
+cut. The 2026-12-04 chipnet multi-wallet mission stays QUEUED behind this one.
+
+## CURRENT MISSION (2026-12-09, FINAL — HISTORY, superseded by the removal ruling above) — the client port COMPLETE; the mission = THE SINGLE PERMISSIONLESS VENDING MACHINE: Hush deploys + loads it, we wire the wallet buyer port, the §8 acceptance buys its blanks FROM THE MACHINE, then the registry flip
 
 **The arc (2026-12-06 → 12-09):** the EF's BN254 warning → the migration dossier shipped
 (`../hushyourmoney` `83ae1a5`) → the 3-slot ceremony EXECUTED both phases (Nito → Hush →
