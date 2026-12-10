@@ -59,6 +59,13 @@ const CANONICAL = {
     wasmBls: '369ae1989830d032a63c960fac054aacb1449a1082a675373faeff3c564462b4',
     zkeyBls: '757882beff8eeca3299f1aabf84d3eb432e29f1266daf5d9873e170d23c919c4',
     vkeyBls: 'c30cf2f0681e55f8b4a0c291802419c652957abe4334a15e3cda05c1fadf2bfa',
+    /* MULTI6 (2026-12-10 — the three-slot chain's M2-class release,
+       role2-proving-assets-multi6-bls12381-v1): the wasm is the FREEZE pin
+       (byte-identical pre/post-ceremony — a DIFFERENT circuit from the
+       single-asset BLS wasm above), the zkey/VK are the closed chain's. */
+    wasmMulti6: '8efdc1e07dc56021ae815a0f75250ac478cdc01bb0ab1038b9514e3bae3cfb02',
+    zkeyMulti6: 'f58b336d361bcf6fcf0c015bb9b7acfbce0704ce88590aa174ea72c56b59b59e',
+    vkeyMulti6: '2dead7eea8c35724dc8cbaf4e2fc155b5103c862b00846820ca396a1676fa590',
 }
 
 /* The REAL committed verifying key (byte-exact the pin — asserted live in
@@ -152,10 +159,17 @@ describe('lib/pool/prover B4 — the proving-asset pins', () => {
         expect(prover.PROVING_ASSET_SHA256[PROVING_WASM_BLS_URL]).toBe(CANONICAL.wasmBls)
         expect(prover.PROVING_ASSET_SHA256[PROVING_ZKEY_BLS_URL]).toBe(CANONICAL.zkeyBls)
         expect(prover.PROVING_ASSET_SHA256[VERIFYING_KEY_BLS_URL]).toBe(CANONICAL.vkeyBls)
+        expect(prover.PROVING_ASSET_SHA256[prover.PROVING_WASM_MULTI6]).toBe(CANONICAL.wasmMulti6)
+        expect(prover.PROVING_ASSET_SHA256[prover.PROVING_ZKEY_MULTI6]).toBe(CANONICAL.zkeyMulti6)
+        expect(prover.PROVING_ASSET_SHA256[prover.VERIFYING_KEY_MULTI6]).toBe(CANONICAL.vkeyMulti6)
+        expect(prover.PROVING_ASSET_SHA256[prover.PROVING_WASM_MULTI6_URL]).toBe(CANONICAL.wasmMulti6)
+        expect(prover.PROVING_ASSET_SHA256[prover.PROVING_ZKEY_MULTI6_URL]).toBe(CANONICAL.zkeyMulti6)
+        expect(prover.PROVING_ASSET_SHA256[prover.VERIFYING_KEY_MULTI6_URL]).toBe(CANONICAL.vkeyMulti6)
 
         /* 18 canonical locations + the 4 M2 mirrors + the 6 BLS12-381
-           entries (the local trio + the mirror trio), no strays. */
-        expect(Object.keys(prover.PROVING_ASSET_SHA256)).toHaveLength(28)
+           entries (the local trio + the mirror trio) + the 6 MULTI6 entries
+           (the local trio + the mirror trio), no strays. */
+        expect(Object.keys(prover.PROVING_ASSET_SHA256)).toHaveLength(34)
     })
 
     it('keeps the committed vkey byte-exact to its pin and the old local zkey OUT of the table', () => {

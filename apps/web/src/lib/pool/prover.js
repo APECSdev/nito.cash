@@ -115,6 +115,22 @@ export const PROVING_WASM_BLS_URL = ASSETS_BASE + 'pool4bls.wasm'
 export const PROVING_ZKEY_BLS_URL = ASSETS_BASE + 'pool4bls_final.zkey'
 export const VERIFYING_KEY_BLS_URL = ASSETS_BASE + 'verification_key_bls.json'
 
+/* MULTI6 (2026-12-10 — the multi-asset fee-from-pool generation; the chipnet
+ * pool category 7593befd…): the three-slot chain's M2-class release
+ * role2-proving-assets-multi6-bls12381-v1. NOTE the wasm is a DIFFERENT
+ * circuit from the single-asset BLS wasm above (216,868 vs 247,128
+ * constraints) — "the wasm pin never moves" means it stays 8efdc1e0…
+ * through phase-2 (frozen before the ceremony), NOT that it equals the
+ * single-asset bytes. The five-fixture pair (our-multi6.fixtures.json —
+ * all REAL proofs under the final chain, groth16-verified OK! ×5 during the
+ * 2026-12-10 integration review) mirrors under its release name. */
+export const PROVING_WASM_MULTI6 = 'proving/pool-multi6_bls12381.wasm'
+export const PROVING_ZKEY_MULTI6 = 'proving/pool-multi6_bls_final.zkey'
+export const VERIFYING_KEY_MULTI6 = 'proving/verification_key_multi6.json'
+export const PROVING_WASM_MULTI6_URL = ASSETS_BASE + 'pool-multi6_bls12381.wasm'
+export const PROVING_ZKEY_MULTI6_URL = ASSETS_BASE + 'pool-multi6_bls_final.zkey'
+export const VERIFYING_KEY_MULTI6_URL = ASSETS_BASE + 'verification_key_multi6.json'
+
 /*
  * B4 — THE PROVING-ASSET sha256 PINS (2026-11-27).
  *
@@ -187,6 +203,18 @@ export const PROVING_ASSET_SHA256 = {
     [PROVING_WASM_BLS_URL]: '369ae1989830d032a63c960fac054aacb1449a1082a675373faeff3c564462b4',
     [PROVING_ZKEY_BLS_URL]: '757882beff8eeca3299f1aabf84d3eb432e29f1266daf5d9873e170d23c919c4',
     [VERIFYING_KEY_BLS_URL]: 'c30cf2f0681e55f8b4a0c291802419c652957abe4334a15e3cda05c1fadf2bfa',
+    /* The MULTI6 trio — hash-verified against the release
+       role2-proving-assets-multi6-bls12381-v1 + the LIVE Worker mirror on
+       2026-12-10 (integration review): zkey f58b336d… (149,842,507 B — the
+       closed 3-slot chain), wasm 8efdc1e0… (2,585,771 B — the FREEZE pin,
+       byte-identical pre/post-ceremony), VK 2dead7ee… (groth16/bls12381,
+       nPublic 2). */
+    [PROVING_WASM_MULTI6]: '8efdc1e07dc56021ae815a0f75250ac478cdc01bb0ab1038b9514e3bae3cfb02',
+    [PROVING_ZKEY_MULTI6]: 'f58b336d361bcf6fcf0c015bb9b7acfbce0704ce88590aa174ea72c56b59b59e',
+    [VERIFYING_KEY_MULTI6]: '2dead7eea8c35724dc8cbaf4e2fc155b5103c862b00846820ca396a1676fa590',
+    [PROVING_WASM_MULTI6_URL]: '8efdc1e07dc56021ae815a0f75250ac478cdc01bb0ab1038b9514e3bae3cfb02',
+    [PROVING_ZKEY_MULTI6_URL]: 'f58b336d361bcf6fcf0c015bb9b7acfbce0704ce88590aa174ea72c56b59b59e',
+    [VERIFYING_KEY_MULTI6_URL]: '2dead7eea8c35724dc8cbaf4e2fc155b5103c862b00846820ca396a1676fa590',
 }
 
 /* The pinned sha256 for a canonical asset location (null = unpinned). */
