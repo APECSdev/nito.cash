@@ -90,4 +90,20 @@ BLS_VK_FIXTURES env (without it the blob differs — VK-derived bytes). Next: Ph
 builder, `bls-action-multi6.js` — the class dispatch per pool-build-multi6.mjs's three shapes),
 then D (witness + scan), E (store/UI), the acceptance.
 
-— Nito, 2026-12-10 (session 3)
+## 6. Phase C SHIPPED (session 4, commit d1b3f36, CI-green)
+
+`multi6-action.js` (buildMulti6Action) — the class-dispatch envelope builder (E/M2/T/DS/DE/U)
+over the fixed 7-input shape, per the bench's pinned smoke tables; spec (6) against the
+committed release proofs. THE KEY ARCHITECTURE: the vendored bench is VK-parametric through
+math.mjs's fixtures.js import — `multi6/math.mjs` + `multi6/protocol.mjs` are byte-identical
+twins with ONLY the fixtures import swapped (`multi6/fixtures.js` = the release pair; math.mjs
+re-verifies all five proofs against the multi6 VK at module load), so BOTH pools run
+side-by-side in one runtime; `unlockingsFor` (bls/vm.mjs) is VK-free and shared. Measured
+lesson: the unshield's carve (bch) funds fee + payout-dust (the smoke shape: bch == the dust
+→ fee 0); the deposit's user sats EXACTLY cover the float delta + spawned dust (no change leg).
+NEXT: phase D — the witness builder (prove-first: the scenario parts → snarkjs fullProve under
+the final chain → buildMulti6Action) + the scan decode (out1 commitment newRoot‖finalNullRoot,
+per-category holdings + float tracking, the H-locked UTXO recognition), then E (store/UI + the
+in-pool BCH balance as a first-class number), the acceptance.
+
+— Nito, 2026-12-10 (session 4)
