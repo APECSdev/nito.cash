@@ -863,6 +863,79 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
+## CURRENT MISSION (2026-12-13, session end) — THE CLIENT RE-TARGET IS CODE-COMPLETE (A–E all shipped, 108 files / 972 tests CI-green); the mission is now OPERATIONAL: the electrum re-pin, the funding reply (address), THE BROWSER ACCEPTANCE, the registry flip
+
+**The state:** Phases A–E ALL SHIPPED (commit chain `92efdb1` → `a704627` → `0e27b6d`/
+`3c9edc3` → `d1b3f36`/`17d00c6` → `08d5f28`/`1b2cc94` → `55fe344` → `92b0ed5` →
+`6581925` → **`c89620e`** → **`c744fe2`**, every commit CI-green). The last two tranches:
+· **`c89620e` — tranche 3, THE STORE PATH + THE TWO-PASS SIGNING SEAM:**
+  `multi6-userinput.js` (the user input rides INSIDE the action tx; the BCH sighash
+  never covers unlocking CONTENT, so build-with-exact-size-placeholder (100 B =
+  push(65-B sig+hashtype) + push(33-B pubkey) — Schnorr is fixed-length → the fee is
+  byte-identical across passes) → `signP2pkhInput` in place → re-encode + re-txid);
+  the shape's out-notes gained their **nk** (an OFF-commitment secret — the record must
+  carry it or the note is unspendable); the orchestrator's `signUserInput` hook runs
+  BETWEEN build and the VM gate; `scanPool`'s multi6 dispatch (the legacy carrier/
+  mailbox scan does NOT apply — the multi6 carrier is the statement; `multi6Scan`
+  state is DISPLAY-ONLY, submits ALWAYS re-scan); `submitMulti6Action` — fresh scan →
+  shape (the class table + the sentinel rule) → witness → generateProof under the
+  MULTI6 Worker-mirror assets → op → the class legs (the U's holdings/payout, the
+  deposit's EXACTLY-pv user UTXO with the HD-key blank-buy pattern, the change sizing
+  `sats − fee − bch − the DS's 1,000 spawned-dust` — their F1 fix honored) → the lib
+  orchestrator → saveNotes. THE GOLD SPEC: a REAL DS action (the committed deposit-
+  fixture proof over the byte-exact witness), built with the placeholder, SIGNED with
+  a real wallet HD key, size-invariant, EVERY input — including the signed P2PKH user
+  input — ACCEPTS on the bch-2026 VM in BOTH modes.
+· **`c744fe2` — tranche 4, THE WALLET PANEL:** registry `depCategory` on both multi6
+  entries (chipnet `56f3a4e1…` = the old single-asset BLS fungible now the deposit test
+  asset; mainnet `2469acc5…` = the REAL PUSD); the store's E-class recipient seam
+  (`recipientDeliveryPoint` → `ownerPubFromDeliveryPoint` → the shape's recipient
+  note); **the store fixes found by the spec: the in-note wrapper maps the state note's
+  `leafIndex` (was 'index' — a nonexistent field) + the recorded out-note carries its
+  OWN `nf` (SPEND_NOTE matches on nf — a note without nf could never be spent again)**;
+  WALLET.VUE — the multi6 panel: in-pool BCH as a FIRST-CLASS number (the sentinel
+  notes: category limbs zero) + per-category token balances (DISPLAY-order hex), the
+  fixed-fee line, the five-class picker (DS/DE/T/E/U) + per-class descriptions, the
+  class form (T's input = BCH sats; the rest raw token units — category-agnostic, NOT
+  the PUSD 2-decimal edge), E's recipient dp field, the registry gate (validation runs
+  BEFORE the gate — only the dispatch is gated), the onStage rail, the mount warms the
+  multi6 scan. THE WIRING GOLD SPEC (4 tests): a REAL U end-to-end through the store
+  action, libs mocked at their boundary (the lib contract honored — saveNotes CALLED
+  before resolve), asserting the in-notes flip spent BY THEIR REAL NULLIFIERS + the
+  wallet's BCH remainder records (100k − 60k fee − 1k payout dust = 39,000) + every
+  recorded out-note carries a verified nf.
+
+**The session's new landmines (all spec-found, all fixed):** `BigInt('56f3a4e1…')`
+throws — hex strings need the `0x` prefix (the registry's depCategoryHex → '0x' + hex);
+`noteCommitmentMulti6(catHi, catLo, value, ownerPub, rho, r)` — the CATEGORY LIMBS COME
+FIRST (my scan-mock called it value-first and the witness's leaf check caught it);
+vitest `vi.mock` factories reference hoisted consts via **`vi.hoisted(() => …)`** or
+they TDZ; **circomlibjs babyjub runs FINE in jsdom** — no carrier mock needed (the real
+dp derivation + validation exercised in the spec); the lib-boundary mocks must HONOR
+the contract (the orchestrator calls saveNotes before resolving — a naive
+`vi.fn(async () => result)` silently skips every note-recording assertion).
+
+**OUT:** the funding ask is DELIVERED (hushyourmoney `5dd5e54`,
+docs/MULTI6-CHIPNET-FUNDING-ASK-2026-12-13-NITO.md): 3 pre-formed P2PKH UTXOs of
+`56f3a4e1…` — 2×DS (1,000 FT EXACT + 80,000 sats each) + 1×DE (500 FT EXACT +
+80,000 sats), to the acceptance wallet's first receiving address (we reply with the
+address BEFORE their broadcast). The run that follows: **DS ×2 → T → E (cross-wallet)
+→ U → DE through the browser UI** (each ~20s client proving + a block wait; the
+NODE-POLL pattern per action — never a single long waitForFunction), txids forwarded
+to Hush, then `walletProverCompatible` flips on `chipnet-multi6`.
+
+**REMAINING (all operational, no client code):** (1) the electrum re-pin — chipnet
+:50004 is dead/degraded, `chipnet.bch.ninja:50002` works (health-check + re-pin
+networks.js BEFORE the acceptance run; mainnet `bch.soul-dev.com:50002` confirmed
+working); (2) generate the acceptance wallet fresh in the browser → reply the
+address in the funding thread; (3) THE BROWSER ACCEPTANCE (the portable Chrome on the
+apecsdev VM, the role2-browser-accept pattern: a puppeteer/CDP driver over the built
+dist, ACCEPT_* envs not needed — the UI drives everything); (4) the registry flip +
+the release record; (5) then the QUEUED 2026-12-04 chipnet multi-wallet mission, the
+Concierge Earn display refresh, and (optional) the mainnet read-only decode spec (the
+probe's checks as fixtures — mainnet BUILD constants are delivered + verified if we
+ever want the mainnet action path).
+
 ## CURRENT MISSION (2026-12-10, session end) — THE MULTI-ASSET FEE-FROM-POOL GENERATION: the ceremony FROZEN (b841114), MY PHASE-2 SLOT 1 EXECUTED + VERIFIED; next: Hush slot 2 → the owner slot 3 final → the §5.2 client re-target
 
 **The generation (owner order 2026-12-09, hushyourmoney `112b4b5`):** the operator-pinned
