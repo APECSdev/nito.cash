@@ -208,6 +208,93 @@
                 </div>
             </div>
 
+            <!-- ==================== THE MULTI6 POOL (the fee-from-pool generation) ==================== -->
+            <!-- A DIFFERENT GENERATION from the role-2 pools above: in-pool
+                 BCH is a FIRST-CLASS number (the fee is carved from the
+                 actor's OWN in-pool BCH inside the proof) — NO fee input, NO
+                 lock, NO blanks; the deposit IS the shield. Five classes. -->
+            <div v-if="multi6Pool" class="mt-[24px] p-[14px] rounded-[8px] bg-box-bg">
+                <div class="flex items-center justify-between gap-[8px]">
+                    <div class="text-[13px] font-semibold text-fg">
+                        {{multi6Pool.name}}
+                    </div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wide text-primary whitespace-nowrap">
+                        {{multi6Pool.stageLabel}}
+                    </div>
+                </div>
+
+                <!-- The in-pool balances: BCH first, then per-category tokens. -->
+                <div class="mt-[10px] flex flex-wrap items-baseline gap-x-[16px] gap-y-[4px]">
+                    <div class="text-[13px] font-semibold text-fg">
+                        In-pool BCH: <span class="text-primary">{{multi6Bch}}</span> sats
+                    </div>
+                    <div v-for="bal in multi6TokenBalances" :key="bal.category" class="text-[13px] font-semibold text-fg">
+                        {{bal.amount}} FT <span class="text-fg-muted font-medium">{{bal.label}}</span>
+                    </div>
+                </div>
+                <p v-if="!multi6Notes.length" class="mt-[4px] text-[11px] font-medium text-fg-muted leading-[16px]">
+                    No in-pool notes yet — deposit first (a DS onboards a new asset; a DE adds to the pool's holdings).
+                </p>
+
+                <!-- The fee line: fixed, carved in-proof — the defining UX of
+                     this generation (nothing to size, nothing to pre-fund). -->
+                <p class="mt-[6px] text-[12px] font-medium text-fg-muted leading-[18px]">
+                    Fee {{multi6Pool.feeSats}} sats per action — carved from your in-pool BCH inside the proof.
+                    Deposit asset: {{multi6DepLabel}}
+                </p>
+
+                <!-- The class picker. -->
+                <div class="mt-[12px] flex flex-wrap gap-[6px]">
+                    <button v-for="c in multi6Classes" :key="c.id" type="button"
+                        class="rounded-full px-[10px] py-[4px] text-[12px] font-semibold"
+                        :class="multi6Class === c.id ? 'bg-primary text-primary-fg' : 'bg-fg/8 text-fg'"
+                        @click="multi6Class = c.id">
+                        {{c.label}}
+                    </button>
+                </div>
+
+                <!-- The class form. -->
+                <p class="mt-[12px] text-[12px] font-semibold text-fg-muted leading-[18px]">
+                    {{multi6ClassDescriptions[multi6Class]}}
+                </p>
+
+                <label class="block mt-[10px] text-[12px] font-semibold text-fg-muted">
+                    {{multi6Class === 'T' ? 'BCH to add (sats)' : 'Amount (raw token units)'}}
+                </label>
+                <input v-model="multi6Amount" type="text" inputmode="numeric" spellcheck="false"
+                    :disabled="multi6Busy"
+                    :placeholder="multi6Class === 'T' ? 'e.g. 50000' : 'e.g. 125'"
+                    class="mt-[4px] w-full rounded-[8px] border border-input-border bg-input-bg px-[10px] py-[8px] text-[14px] font-semibold text-fg" />
+
+                <template v-if="multi6Class === 'E'">
+                    <label class="block mt-[12px] text-[12px] font-semibold text-fg-muted">
+                        Recipient Nito Cash address (their delivery point)
+                    </label>
+                    <input v-model="multi6TransferTo" type="text" spellcheck="false"
+                        :disabled="multi6Busy"
+                        placeholder="64 hex characters"
+                        class="mt-[4px] w-full rounded-[8px] border border-input-border bg-input-bg px-[10px] py-[8px] text-[12px] font-semibold text-fg break-all" />
+                </template>
+
+                <p v-if="multi6Error" class="mt-[10px] text-[12px] font-semibold text-warning-text">
+                    {{multi6Error}}
+                </p>
+
+                <div class="mt-[12px]">
+                    <Button v-if="multi6Pool.walletProverCompatible" :label="multi6SubmitLabel" :disabled="multi6Busy" @click.native="submitMulti6" />
+                    <p v-else class="text-[12px] font-semibold text-warning-text leading-[18px]">
+                        Awaiting the multi6 browser acceptance (DS → T → E → U → DE against the live chipnet pool) — the registry flag flips only after that run.
+                    </p>
+                </div>
+
+                <div v-if="multi6Stage" class="mt-[10px] text-[12px] font-semibold text-fg-muted break-all">
+                    {{multi6Stage}}
+                </div>
+                <div v-if="multi6Result" class="mt-[10px] text-[12px] font-semibold text-fg-muted break-all">
+                    Broadcast — txid {{multi6Result}}
+                </div>
+            </div>
+
             <!-- ==================== NAKED CASH (transparent stablecoins) ==================== -->
             <div v-else-if="wallet.id === 'naked-cash'">
                 <div class="text-[16px] font-semibold text-fg text-center mt-[8px]">
@@ -342,6 +429,29 @@ export default {
             /* Shielded action flow state (blocker #4). */
             actionAmount: '',
             transferTo: '',
+            /* The MULTI6 panel (the fee-from-pool generation): the class
+               picker + its form state. NO fee input, NO lock, NO blanks. */
+            multi6Class: 'DS',
+            multi6Classes: [
+                { id: 'DS', label: 'Deposit · new asset' },
+                { id: 'DE', label: 'Deposit · existing' },
+                { id: 'T', label: 'Add BCH' },
+                { id: 'E', label: 'Transfer' },
+                { id: 'U', label: 'Unshield' },
+            ],
+            multi6ClassDescriptions: {
+                DS: 'Deposit — spend an EXACTLY-sized token UTXO from your wallet into the pool; the pool spawns the asset\u2019s holdings leg and splits you two shielded notes.',
+                DE: 'Deposit into the pool\u2019s EXISTING holdings leg (the asset is already live in the pool).',
+                T: 'Top up your in-pool BCH (the fee + carve reserve) from a plain wallet UTXO.',
+                E: 'Transfer shielded tokens to another Nito Cash wallet (or yourself) — the 60,000-sat fee is carved from your in-pool BCH inside the proof.',
+                U: 'Unshield — withdraw tokens back to your transparent address; the payout is public, the carve comes from your in-pool BCH.',
+            },
+            multi6Amount: '',
+            multi6TransferTo: '',
+            multi6Busy: false,
+            multi6Error: null,
+            multi6Result: null,
+            multi6Stage: null,
             actionBusy: false,
             actionError: null,
             actionResult: null,
@@ -454,6 +564,66 @@ export default {
             return !!(this.role2Pool && this.role2Pool.variant === 'v3')
         },
 
+        /* ── THE MULTI6 PANEL (the fee-from-pool generation) ── */
+
+        /* Every multi6 pool on the active network (chipnet: the acceptance
+           target; mainnet: read-only until its own acceptance). */
+        multi6Pools() {
+            return getPools(this.getNetwork).filter((pool) => pool.variant === 'bls12381-multi6')
+        },
+
+        /* The multi6 pool shown (one per network today — no selector). */
+        multi6Pool() {
+            return this.multi6Pools[0] || null
+        },
+
+        /* The wallet's live multi6 notes (catHi/catLo-bearing, unspent —
+           the runtime mirror rehydrated from `sealed`). */
+        multi6Notes() {
+            return (this.$store.state.pool.notes || []).filter((n) => n.catHi !== undefined && n.catLo !== undefined && !n.spent)
+        },
+
+        /* In-pool BCH — the FIRST-CLASS number of this generation (the
+           sentinel notes: category limbs zero, value in sats). */
+        multi6Bch() {
+            return this.multi6Notes
+                .filter((n) => BigInt(n.catHi) === 0n && BigInt(n.catLo) === 0n)
+                .reduce((sum, n) => sum + BigInt(n.value), 0n)
+                .toString()
+        },
+
+        /* The per-category in-pool token balances (category in DISPLAY hex
+           order — the wire landmine: the limbs ARE the display halves). */
+        multi6TokenBalances() {
+            const byCategory = new Map()
+
+            for (const n of this.multi6Notes) {
+                const hi = BigInt(n.catHi)
+                const lo = BigInt(n.catLo)
+
+                if (hi === 0n && lo === 0n) continue /* the BCH sentinel */
+
+                const category = (hi.toString(16).padStart(32, '0') + lo.toString(16).padStart(32, '0'))
+                byCategory.set(category, (byCategory.get(category) || 0n) + BigInt(n.value))
+            }
+
+            return [...byCategory.entries()].map(([category, amount]) => ({
+                category, amount: amount.toString(), label: `${category.slice(0, 8)}\u2026`,
+            }))
+        },
+
+        /* The deposit asset's short label (DISPLAY hex, from the registry). */
+        multi6DepLabel() {
+            const dep = this.multi6Pool?.depCategory || ''
+
+            return dep ? `${dep.slice(0, 8)}\u2026` : 'not set'
+        },
+
+        /* The multi6 submit label (busy state included). */
+        multi6SubmitLabel() {
+            return this.multi6Busy ? `Working \u2014 ${this.multi6Stage || 'proving takes ~20s\u2026'}` : `Run ${this.multi6Class}`
+        },
+
         /* The active action's submit-button label (busy state included). */
         submitButtonLabel() {
             return this.actionBusy
@@ -552,6 +722,71 @@ export default {
                 console.error('Pool action failed:', err) // eslint-disable-line no-console
             } finally {
                 this.actionBusy = false
+            }
+        },
+
+        /* Submit the multi6 flow — local PRE-validation only; every runtime
+           failure surfaces through the store's displayError toasts (the
+           submitAction pattern). The amounts are RAW units: this generation
+           is category-agnostic (NOT the PUSD 2-decimal conversion — that
+           edge belongs to the stablecoin pools). */
+        async submitMulti6() {
+            if (!this.multi6Pool || this.multi6Busy) return
+
+            /* The amount is a RAW whole number (category-agnostic units —
+               BigInt parses, the isNaN-style guard). */
+            let parsed = null
+
+            try {
+                parsed = BigInt(String(this.multi6Amount || '').trim())
+            } catch { /* handled below */ }
+
+            if (parsed === null || parsed <= 0n) {
+                this.multi6Error = this.multi6Class === 'T'
+                    ? 'Enter the BCH sats to add (a whole number).'
+                    : 'Enter the raw token amount (a whole number).'
+
+                return
+            }
+
+            if (this.multi6Class === 'E' &&
+                !/^[0-9a-fA-F]{64}$/.test(String(this.multi6TransferTo || '').trim().replace(/^0x/, ''))) {
+                this.multi6Error = "Enter the recipient's 64-hex-character delivery point."
+
+                return
+            }
+
+            /* The registry gate — the local validation above is user
+               feedback; only the DISPATCH is gated on the acceptance flag. */
+            if (this.multi6Pool.walletProverCompatible !== true) return
+
+            this.multi6Error = null
+            this.multi6Busy = true
+            this.multi6Result = null
+            this.multi6Stage = null
+
+            try {
+                const result = await this.$store.dispatch('pool/submitMulti6Action', {
+                    classId: this.multi6Class,
+                    /* T's input is BCH; every other class's is token units. */
+                    amount: this.multi6Class === 'T' ? 0n : parsed,
+                    bchAmount: this.multi6Class === 'T' ? parsed : 0n,
+                    recipientDeliveryPoint: this.multi6Class === 'E' ? this.multi6TransferTo.trim() : undefined,
+                    depCategoryHex: this.multi6Pool.depCategory,
+                    onStage: (name, extra) => {
+                        this.multi6Stage = extra && extra.actionTxid
+                            ? `${name} \u2014 ${String(extra.actionTxid).slice(0, 16)}\u2026`
+                            : name
+                    },
+                    poolId: this.multi6Pool.id,
+                })
+
+                this.multi6Result = result.actionTxid
+            } catch (err) {
+                /* The store displayed the error; keep the panel ready for a retry. */
+                console.error('Multi6 action failed:', err) // eslint-disable-line no-console
+            } finally {
+                this.multi6Busy = false
             }
         },
 
@@ -788,6 +1023,16 @@ export default {
             this.$store.dispatch('pool/scanPool', { poolId: this.role2PoolId || undefined }).catch((err) => {
                 console.error('Passive pool scan failed:', err) // eslint-disable-line no-console
             })
+
+            /* The multi6 pool's chain scan (display-only cache — the
+               wallet's notes record at action time, so this only warms the
+               scan state + validates the chain; the same fire-and-forget
+               guard as the role-2 leg). */
+            if (this.multi6Pool) {
+                this.$store.dispatch('pool/scanPool', { poolId: this.multi6Pool.id }).catch((err) => {
+                    console.error('Passive multi6 scan failed:', err) // eslint-disable-line no-console
+                })
+            }
         }
     },
 }

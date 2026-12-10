@@ -172,6 +172,8 @@ const POOLS = {
             stageLabel: 'Mainnet multi6',
             lockingBytecode: 'aa20154008aab5c4865d28ce5b89c13ce731716db055e440c50d7fa94ee51fb7e70a87',
             assetCategory: '4849888b607807b60b9d508de1867cbc4cbb92f0e88b8dba19e2faaac028eb3a',
+            /* the REAL PUSD (mainnet) — the DE/U payout asset (DISPLAY hex). */
+            depCategory: '2469acc5afa4b10cb5b5c04afb89c3a3ffd61c5da9c01e26d00951cae2a02544',
             categoryOnChain: '3aeb28c0aafae219ba8d8be8f092bb4cbc7c86e18d509d0bb60778608b884948',
             genesisRootLE: '9748c1843548e5219269eff95885decf16c7ba4b1901276004823fae97af1809',
             genesisStateCommitment: '9748c1843548e5219269eff95885decf16c7ba4b1901276004823fae97af1809e579b9be0b8f58daacc4f66c959ed3ec903884d1914e11e7e0c3bbf2a5627b43',
@@ -630,6 +632,10 @@ const POOLS = {
             stageLabel: 'Chipnet multi6',
             lockingBytecode: 'aa20509f4d66b33a17334d70f6dab0c082d18ae39762c68c1be06ef04636f0704e8187',
             assetCategory: '7593befdbbd0afa5b8711d4169e1d41a00986ab59ee881d4590a79e56d9c021b',
+            /* the DEPOSIT/UNSHIELD asset for the acceptance (DISPLAY hex —
+               the old single-asset BLS pool's fungible, now the chipnet
+               deposit test asset; holdings 7,000 FT at the DE outpoints). */
+            depCategory: '56f3a4e1e6fb1ca7bf53230fb8dc7a8da432102399ffe0280891c244a9efb94f',
             categoryOnChain: '1b029c6de5790a59d481e89eb56a98001ad4e169411d71b8a5afd0bbfdbe9375',
             genesisRootLE: '9748c1843548e5219269eff95885decf16c7ba4b1901276004823fae97af1809',
             genesisStateCommitment: '9748c1843548e5219269eff95885decf16c7ba4b1901276004823fae97af1809e579b9be0b8f58daacc4f66c959ed3ec903884d1914e11e7e0c3bbf2a5627b43',

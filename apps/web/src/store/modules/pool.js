@@ -1650,7 +1650,7 @@ const actions = {
      *   bchAmount, depCategoryHex (the deposit/payout category, DISPLAY
      *   hex — REQUIRED), onStage, poolId }.
      */
-    async submitMulti6Action({ commit, state, dispatch, rootGetters }, { classId, amount = 0n, bchAmount = 0n, depCategoryHex, onStage, poolId = 'chipnet-multi6' }) {
+    async submitMulti6Action({ commit, state, dispatch, rootGetters }, { classId, amount = 0n, bchAmount = 0n, depCategoryHex, recipientDeliveryPoint, onStage, poolId = 'chipnet-multi6' }) {
         const entropyHex = rootGetters['profile/getMasterSeed']
 
         if (!entropyHex) {
@@ -1680,7 +1680,7 @@ const actions = {
             throw error
         }
 
-        const depCategory = BigInt(depCategoryHex)
+        const depCategory = BigInt('0x' + depCategoryHex)
 
         /* ALWAYS a fresh scan (the cached multi6Scan is display-only). */
         const scanned = (await dispatch('scanPool', { poolId: pool.id })).scan
@@ -1691,14 +1691,22 @@ const actions = {
         const ownDeliveryPoint = Array.from(ownDeliveryPointBytes, (b) => b.toString(16).padStart(2, '0')).join('')
         const ownerPub = await ownerPubFromDeliveryPoint(parseDeliveryPoint(ownDeliveryPoint))
 
+        /* the E-class recipient (a cross-wallet transfer): the delivery
+           point → the note-owner scalar (the role2 recipient pattern). */
+        let recipientOwnerPub = null
+
+        if (classId === 'E' && recipientDeliveryPoint) {
+            recipientOwnerPub = await ownerPubFromDeliveryPoint(parseDeliveryPoint(recipientDeliveryPoint.replace(/^0x/, '')))
+        }
+
         /* the shape (the class table; the sentinel rule refuses an
            over-carve wallet-side). */
         const ownNotes = state.notes.filter((n) => n.catHi !== undefined && n.catLo !== undefined && !n.spent)
-        const shape = shapeMulti6Action({ classId, ownNotes, amount, bchAmount, feeSats: pool.feeSats, depCategory, ownerPub })
+        const shape = shapeMulti6Action({ classId, ownNotes, amount, bchAmount, feeSats: pool.feeSats, depCategory, ownerPub, recipientOwnerPub })
 
         /* the witness (the in-notes wrapped for the builder). */
         const inNotes = shape.inNotes
-            ? shape.inNotes.map((n) => ({ note: { value: n.value, ownerPub: n.ownerPub, rho: n.rho, r: n.r, catHi: n.catHi, catLo: n.catLo }, nk: n.nk, index: n.index }))
+            ? shape.inNotes.map((n) => ({ note: { value: n.value, ownerPub: n.ownerPub, rho: n.rho, r: n.r, catHi: n.catHi, catLo: n.catLo }, nk: n.nk, index: n.leafIndex }))
             : null
         const witness = buildMulti6Witness({
             inNotes,
@@ -1822,6 +1830,7 @@ const actions = {
                         note: {
                             value: String(n.value), ownerPub: String(n.ownerPub), rho: String(n.rho), r: String(n.r),
                             nk: String(n.nk), catHi: String(n.catHi), catLo: String(n.catLo),
+                            nf: String(nullifierMulti6(BigInt(n.nk), BigInt(n.rho))),
                             cm: String(witness.cm[i]), leafIndex: startIndex + i, spent: false, txid: actionTxid,
                         },
                     })
