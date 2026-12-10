@@ -90,6 +90,26 @@ BLS_VK_FIXTURES env (without it the blob differs — VK-derived bytes). Next: Ph
 builder, `bls-action-multi6.js` — the class dispatch per pool-build-multi6.mjs's three shapes),
 then D (witness + scan), E (store/UI), the acceptance.
 
+## 7. Phase D SHIPPED (session 5, commit 08d5f28, CI-green — 104 files / 958 tests, 92.03%)
+
+`multi6-witness.js` (buildMulti6Witness) — the gen recipe ported: category-bearing in/out notes,
+the phantom-pair deposit (provided = deterministic / omitted = CSPRNG), the 3-append ladder,
+THE SLOT SOLVER (assignOut/tokenSlot/bchSlot one-hots + the exact per-slot conservation —
+deposit depCat-outs force slot 2; a carve requires a sentinel in-note; zero-flow relaxation
+preserved). **ORACLE: all FIVE generator inputs reproduced BYTE-EXACT** (the input-*.json set
+fetched from the VPS + committed at tests/fixtures/pool/multi6-witness/). `multi6-actions.js`
+(submitMulti6Action): prove-first, NO lock/tag/blanks — publicSignals bind + the sc re-fold
+cross-check → buildMulti6Action → the BOTH-modes bch-2026 VM gate → broadcast → the note hook.
+`multi6-decode.js`: the carrier read-back (frozen LE offsets), the 64-B state commitment, the
+actionHash fold over carrier + the OFF-WIRE newRoot, the class-leg extraction (holdings/payout/
+float) — the scan's per-action record. NOTE: actionHashMulti6 is POSITIONAL — route through
+actionHashOfMulti6(sc). NEXT: phase E — the scan.js multi6 branch (decodeMulti6Action over the
+scripthash history + root continuity + the append recompute + the nullset chain + per-category
+holdings/float tracking), the store module + Wallet.vue (in-pool BCH as a FIRST-CLASS number;
+NO fee input, NO lock; deposit = the shield), the registry entry `chipnet-multi6` LAST with
+`walletProverCompatible: false` until the acceptance flips it; then the §6 browser acceptance
+(AFTER Hush's on-chain matrix; electrum 50004/50002 health re-check first).
+
 ## 6. Phase C SHIPPED (session 4, commit d1b3f36, CI-green)
 
 `multi6-action.js` (buildMulti6Action) — the class-dispatch envelope builder (E/M2/T/DS/DE/U)
