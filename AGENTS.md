@@ -924,10 +924,14 @@ address BEFORE their broadcast). The run that follows: **DS ×2 → T → E (cro
 NODE-POLL pattern per action — never a single long waitForFunction), txids forwarded
 to Hush, then `walletProverCompatible` flips on `chipnet-multi6`.
 
-**REMAINING (all operational, no client code):** (1) the electrum re-pin — chipnet
-:50004 is dead/degraded, `chipnet.bch.ninja:50002` works (health-check + re-pin
-networks.js BEFORE the acceptance run; mainnet `bch.soul-dev.com:50002` confirmed
-working); (2) generate the acceptance wallet fresh in the browser → reply the
+**REMAINING (all operational, no client code):** (1) RESOLVED 2026-12-13 — the
+electrum WSS health-check: ALL FIVE PINS ARE HEALTHY + IN SYNC (a raw-WSS probe:
+chipnet.bch.ninja:50004 + chipnet.imaginary.cash:50004 both at height 368,837, the
+mainnet trio at 981,155; version 1.5 accepted everywhere). NO RE-PIN: the earlier
+":50004 degraded / use 50002" note was transient + a PORT-CLASS confusion — 50002 is
+raw TCP (node-probe-only); the BROWSER wallet speaks WSS and 50004 is the only usable
+port, and it works. The acceptance runs on the current pins; (2) generate the
+acceptance wallet fresh in the browser → reply the
 address in the funding thread; (3) THE BROWSER ACCEPTANCE (the portable Chrome on the
 apecsdev VM, the role2-browser-accept pattern: a puppeteer/CDP driver over the built
 dist, ACCEPT_* envs not needed — the UI drives everything); (4) the registry flip +
