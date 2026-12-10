@@ -32,12 +32,18 @@ import { ownerPubFromDeliveryPoint } from '@/lib/pool/carrier.js'
 /* The role-2 (3-input tagged pool) pipeline: the orchestrator, the real prover
    chain, the witness generator, the carrier, and the blank selection. */
 import { submitRole2Action as submitRole2ActionLib, submitRole2ActionV3 as submitRole2ActionV3Lib, submitRole2ActionV4h as submitRole2ActionV4HLib, matchStandingFuelNotes } from '@/lib/pool/role2-actions.js'
-import { PROVING_WASM_URL, PROVING_ZKEY_URL, PROVING_WASM_3OUT_URL, PROVING_ZKEY_3OUT_URL, PROVING_WASM_V3_URL, PROVING_ZKEY_V3_URL, PROVING_ZKEY_V3_MPC_URL, PROVING_WASM_BLS_URL, PROVING_ZKEY_BLS_URL, buildPoolWitness, buildPoolWitness3out, buildPoolWitnessV3, generateProof } from '@/lib/pool/prover.js'
+import { PROVING_WASM_URL, PROVING_ZKEY_URL, PROVING_WASM_3OUT_URL, PROVING_ZKEY_3OUT_URL, PROVING_WASM_V3_URL, PROVING_ZKEY_V3_URL, PROVING_ZKEY_V3_MPC_URL, PROVING_WASM_BLS_URL, PROVING_ZKEY_BLS_URL, PROVING_WASM_MULTI6_URL, PROVING_ZKEY_MULTI6_URL, buildPoolWitness, buildPoolWitness3out, buildPoolWitnessV3, generateProof } from '@/lib/pool/prover.js'
 import { nullifierWalkData } from '@/lib/pool/smt.js'
 /* The BLS12-381 pipeline (the BN254 migration target): the witness/op/op
    orchestrator + the BLS note cryptography (the store's note records carry
    the pool-variant cm/nf). */
 import { submitBlsAction as submitBlsActionLib, buildBlsWitness, buildBlsOp } from '@/lib/pool/bls-actions.js'
+import { scanMulti6Pool } from '@/lib/pool/multi6-scan'
+import { submitMulti6Action as submitMulti6ActionLib, buildMulti6Op } from '@/lib/pool/multi6-actions'
+import { buildMulti6Witness } from '@/lib/pool/multi6-witness'
+import { shapeMulti6Action } from '@/lib/pool/multi6-shape'
+import { nullifierMulti6 } from '@/lib/pool/notes-multi6'
+import { signMulti6UserInput, multi6UserInputPlaceholder } from '@/lib/pool/multi6-userinput'
 import { noteCommitmentBls, nullifierBls } from '@/lib/pool/notes-bls.js'
 /* verifier-role2 is the node-side witness generator (it reads its fixtures
    with node:fs); the store imports it lazily inside prove(). */
@@ -86,6 +92,12 @@ const state = {
     /* Last note-detection scan checkpoint (informational; the scan is a
        full rescan by design — chipnet-scale). { height, txid, actionCount }. */
     scan: null,
+
+    /* The last MULTI6 pool scan (scanMulti6Pool's result — the leaves/
+       spentKeys/prevouts/holdings/float). DISPLAY-ONLY cache: submits
+       ALWAYS dispatch a fresh scan (a stale prevout would die at the VM
+       gate — never worth it). */
+    multi6Scan: null,
 
     /* B3 — the TRANSFER outbox: NP01 packets this wallet has SENT that are
        not yet acknowledged. Each: { packetHex, actionTxid, dpTag, eventId,
@@ -215,6 +227,17 @@ const actions = {
                 return packets
             }
             : null
+
+        /* The MULTI6 pool: its OWN scan engine (the state-chain-ordered
+           fold validation + the tip legs). The legacy scan (carriers/
+           mailbox) does not apply — the multi6 carrier is the statement,
+           not a note packet; the wallet's notes record at action time. */
+        if (pool.variant === 'bls12381-multi6') {
+            const result = await scanMulti6Pool({ pool, cluster })
+            commit('SET_MULTI6_SCAN', { scan: result })
+            console.log('scanPool: multi6 done —', result.actions.length, 'actions,', result.leaves.length, 'leaves,', result.spentKeys.length, 'nullifier keys') // eslint-disable-line no-console
+            return { scan: result, actions: result.actions, received: [] }
+        }
 
         /* Scan + detect (throws on any chain/validation break). */
         const result = await scanPool({
@@ -1612,6 +1635,206 @@ const actions = {
 
         commit('RESET_POOL')
     },
+
+    /*
+     * submitMulti6Action — the MULTI-ASSET generation's action path (the
+     * fee-from-pool architecture: NO lock, NO blanks, NO fee input):
+     *   fresh scan → shape (the class table + the sentinel rule) → witness →
+     *   groth16 fullProve under the MULTI6 assets → the op → the lib
+     *   orchestrator (build with the exact-size user-input PLACEHOLDER →
+     *   the two-pass signing seam → the BOTH-modes VM gate → broadcast) →
+     *   the note records (the out-notes with their nk + the in-note
+     *   spends).
+     *
+     * @param {object} payload — { classId: 'DS'|'DE'|'T'|'E'|'U', amount,
+     *   bchAmount, depCategoryHex (the deposit/payout category, DISPLAY
+     *   hex — REQUIRED), onStage, poolId }.
+     */
+    async submitMulti6Action({ commit, state, dispatch, rootGetters }, { classId, amount = 0n, bchAmount = 0n, depCategoryHex, onStage, poolId = 'chipnet-multi6' }) {
+        const entropyHex = rootGetters['profile/getMasterSeed']
+
+        if (!entropyHex) {
+            const error = new Error('Open your wallet first (no seed set).')
+
+            dispatch('displayError', error, { root: true })
+
+            throw error
+        }
+
+        const network = rootGetters['profile/getNetwork']
+        const pool = getPools(network).find((p) => p.id === poolId)
+
+        if (!pool || pool.variant !== 'bls12381-multi6') {
+            const error = new Error(`The multi6 pool ${poolId} is not registered on ${network}.`)
+
+            dispatch('displayError', error, { root: true })
+
+            throw error
+        }
+
+        if (!depCategoryHex) {
+            const error = new Error('The action needs its asset category (depCategoryHex).')
+
+            dispatch('displayError', error, { root: true })
+
+            throw error
+        }
+
+        const depCategory = BigInt(depCategoryHex)
+
+        /* ALWAYS a fresh scan (the cached multi6Scan is display-only). */
+        const scanned = (await dispatch('scanPool', { poolId: pool.id })).scan
+
+        /* the wallet's own note owner (the delivery-point scalar). */
+        const spendKey = deriveSpendKey(hexToBytes(entropyHex))
+        const ownDeliveryPointBytes = await deriveDeliveryPoint(spendKey)
+        const ownDeliveryPoint = Array.from(ownDeliveryPointBytes, (b) => b.toString(16).padStart(2, '0')).join('')
+        const ownerPub = await ownerPubFromDeliveryPoint(parseDeliveryPoint(ownDeliveryPoint))
+
+        /* the shape (the class table; the sentinel rule refuses an
+           over-carve wallet-side). */
+        const ownNotes = state.notes.filter((n) => n.catHi !== undefined && n.catLo !== undefined && !n.spent)
+        const shape = shapeMulti6Action({ classId, ownNotes, amount, bchAmount, feeSats: pool.feeSats, depCategory, ownerPub })
+
+        /* the witness (the in-notes wrapped for the builder). */
+        const inNotes = shape.inNotes
+            ? shape.inNotes.map((n) => ({ note: { value: n.value, ownerPub: n.ownerPub, rho: n.rho, r: n.r, catHi: n.catHi, catLo: n.catLo }, nk: n.nk, index: n.index }))
+            : null
+        const witness = buildMulti6Witness({
+            inNotes,
+            outNotes: shape.outNotes,
+            leaves: scanned.leaves,
+            spentKeys: scanned.spentKeys,
+            pvAbs: shape.pvAbs,
+            pvSign: shape.pvSign,
+            bchAbs: shape.bchAbs,
+            bchSign: shape.bchSign,
+            depCategory,
+            isDeposit: shape.inNotes === null,
+        })
+
+        /* the proof + the op. */
+        const proofResult = await generateProof(witness.input, PROVING_WASM_MULTI6_URL, PROVING_ZKEY_MULTI6_URL)
+        const op = buildMulti6Op(witness, proofResult)
+
+        /* the class legs. */
+        const cluster = await getCluster(network)
+        let userInput = null
+        let holdingsPrevout = null
+        let walletLockingHex = null
+        let change = null
+
+        if (classId === 'U') {
+            /* the payout destination: the wallet's first BCH address. */
+            const accounts = rootGetters['wallets/getAddresses']('BCH') || []
+
+            if (!accounts[0]) throw new Error('multi6: no wallet address for the unshield payout')
+            walletLockingHex = bytesToHex(addressToLockingBytecode(accounts[0].address))
+            const h = (scanned.holdings || []).find((x) => x.category === depCategoryHex)
+
+            if (!h) throw new Error(`multi6: no ${depCategoryHex.slice(0, 8)}… holdings leg at the pool tip — deposit first`)
+            holdingsPrevout = { txid: h.txid, vout: h.vout, sats: h.sats, ftAmount: h.ftAmount }
+        }
+
+        if (shape.needsUserInput) {
+            /* the deposit/topup user UTXO: EXACTLY pvAbs FT of the dep
+               category (DS/DE) or a tokenless BCH UTXO (T), signed with its
+               address's HD key (the blank-buy pattern). */
+            const accounts = rootGetters['wallets/getAddresses']('BCH') || []
+            const hdNode = rootGetters['wallets/getHDNode']
+            const derivationPath = rootGetters['wallets/getDerivationPath']('BCH')
+            const accountBase = derivationPath.split('/').slice(0, 4).join('/')
+            let found = null
+            let account = null
+
+            for (const acc of accounts) {
+                const utxos = (await cluster.getUtxosWithTokens(acc.address)).map((u) => ({
+                    txid: u.txid || u.tx_hash, vout: u.vout ?? u.tx_pos, sats: BigInt(u.sats ?? u.value),
+                    token: u.token || (u.token_data ? { category: u.token_data.category, amount: BigInt(u.token_data.amount) } : undefined),
+                }))
+                const cand = classId === 'T'
+                    ? utxos.find((u) => !u.token && u.sats >= BigInt(pool.feeSats) + bchAmount + 1000n)
+                    : utxos.find((u) => u.token && u.token.category === depCategoryHex && BigInt(u.token.amount) === shape.pvAbs && u.sats >= BigInt(pool.feeSats) + bchAmount + 1000n + (classId === 'DS' ? 1000n : 0n))
+                if (cand) { found = cand; account = acc; break }
+            }
+
+            if (!found) throw new Error(`multi6: no wallet UTXO shaped for a ${classId} (need ${shape.pvAbs} FT exactly${classId === 'T' ? ' + sats' : ' + ' + (BigInt(pool.feeSats) + bchAmount + 1000n + (classId === 'DS' ? 1000n : 0n)) + ' sats'})`)
+
+            const keyPath = account.branch === 1
+                ? `${accountBase}/1/${account.index}`
+                : `${derivationPath}/${account.index}`
+            const keyNode = derivePath(hdNode, keyPath)
+            const privateKey = toPrivateKeyBytes(keyNode)
+            const publicKey = toPublicKeyBytes(keyNode)
+
+            /* the change: sats − fee − bch leg − the spawned-holdings dust
+               (DS only — the DE's tokH' is self-funded, their F1 fix). */
+            const fee = BigInt(pool.feeSats)
+            const bch = BigInt(bchAmount)
+            change = { lockingHex: bytesToHex(addressToLockingBytecode(account.address)), sats: found.sats - fee - bch - (classId === 'DS' ? 1000n : 0n) }
+            if (BigInt(change.sats) < 1000n) throw new Error(`multi6: the user UTXO is too small for a ${classId} (change ${change.sats} < the 1,000-sat floor)`)
+
+            userInput = {
+                spec: { txid: found.txid, vout: found.vout, sats: found.sats, ftAmount: classId === 'T' ? 0n : shape.pvAbs },
+                unlocking: multi6UserInputPlaceholder(),
+                sourceLockingHex: bytesToHex(addressToLockingBytecode(account.address)),
+                address: account.address,
+            }
+        }
+
+        /* the submit (the lib orchestrator: build → the two-pass sign → the
+           VM gate → broadcast). */
+        const result = await submitMulti6ActionLib({
+            pool,
+            poolPrevouts: scanned.prevouts,
+            userInput,
+            holdingsPrevout,
+            walletLockingHex,
+            change,
+            prove: async () => op,
+            broadcast: async (hex, label) => {
+                console.log('multi6: broadcasting', label) // eslint-disable-line no-console
+                return cluster.broadcast(hex)
+            },
+            onStage,
+            signUserInput: shape.needsUserInput
+                ? async (action) => {
+                    const accounts = rootGetters['wallets/getAddresses']('BCH') || []
+                    const hdNode = rootGetters['wallets/getHDNode']
+                    const derivationPath = rootGetters['wallets/getDerivationPath']('BCH')
+                    const accountBase = derivationPath.split('/').slice(0, 4).join('/')
+                    const account = accounts.find((a) => a.address === userInput.address)
+                    if (!account) throw new Error('multi6: the user-input address is no longer in the wallet')
+                    const keyPath = account.branch === 1
+                        ? `${accountBase}/1/${account.index}`
+                        : `${derivationPath}/${account.index}`
+                    const keyNode = derivePath(hdNode, keyPath)
+                    await signMulti6UserInput(action, { privateKey: toPrivateKeyBytes(keyNode), publicKey: toPublicKeyBytes(keyNode) })
+                }
+                : null,
+            saveNotes: async ({ actionTxid, op: savedOp }) => {
+                /* record the wallet's OWN out-notes (with their nk) + mark
+                   the in-notes spent. */
+                const startIndex = Number(savedOp.appendIndex ?? witness.appendIndex)
+                for (const [i, n] of witness.outNotes.entries()) {
+                    if (BigInt(n.ownerPub) !== ownerPub) continue /* the recipient's note is not ours to hold */
+                    commit('ADD_NOTE', {
+                        note: {
+                            value: String(n.value), ownerPub: String(n.ownerPub), rho: String(n.rho), r: String(n.r),
+                            nk: String(n.nk), catHi: String(n.catHi), catLo: String(n.catLo),
+                            cm: String(witness.cm[i]), leafIndex: startIndex + i, spent: false, txid: actionTxid,
+                        },
+                    })
+                }
+                for (const n of (shape.inNotes ?? [])) {
+                    commit('SPEND_NOTE', { nf: String(nullifierMulti6(BigInt(n.nk), BigInt(n.rho))) })
+                }
+            },
+        })
+
+        dispatch('displayNotification', `Multi6 ${classId} broadcast — ${result.actionTxid.slice(0, 12)}…`, { root: true })
+        return result
+    },
 }
 
 /* Re-seal the runtime notes into the persisted ciphertext (no-op while locked). */
@@ -1678,6 +1901,11 @@ const mutations = {
        delivery appends both rewrite it wholesale). */
     SET_OUTBOX(state, { outbox }) {
         state.outbox = outbox || []
+    },
+
+    /* The multi6 scan cache (display-only — see the state comment). */
+    SET_MULTI6_SCAN(state, { scan }) {
+        state.multi6Scan = scan
     },
 }
 

@@ -34,6 +34,10 @@ const catEq = (n, cat) => BigInt(n.catHi) === (cat >> 128n) && BigInt(n.catLo) =
 const freshNote = (catHi, catLo, value, ownerPub) => ({
     value: BigInt(value), ownerPub: BigInt(ownerPub), rho: randomFrBls(), r: randomFrBls(),
     catHi: BigInt(catHi), catLo: BigInt(catLo),
+    /* the nullifier key — an OFF-COMMITMENT secret (the commitment binds
+       rho; the nullifier H(nk, rho) binds the spend); the note record MUST
+       carry it or the note is unspendable. */
+    nk: randomFrBls(),
 })
 
 /* pick the largest unspent note matching a predicate. */

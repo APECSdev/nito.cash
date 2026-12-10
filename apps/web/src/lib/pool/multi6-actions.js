@@ -84,6 +84,7 @@ export async function submitMulti6Action({
     broadcast,
     onStage,
     saveNotes,
+    signUserInput,
 }) {
     if (!pool) throw new Error('multi6-actions: pool is required')
     if (!poolPrevouts || !poolPrevouts.inFloat) throw new Error('multi6-actions: the seven fixed prevouts are required (inFloat missing)')
@@ -108,6 +109,14 @@ export async function submitMulti6Action({
         walletLockingHex,
         change,
     })
+
+    /* THE TWO-PASS SIGNING SEAM (deposit/topup classes): the user input
+       arrives with the exact-size PLACEHOLDER; the hook signs it IN PLACE
+       (the sighash never covers unlocking CONTENT — see
+       multi6-userinput.js) and refreshes the hex/txid before the gate. */
+    if (typeof signUserInput === 'function' && userInput) {
+        await signUserInput(action)
+    }
 
     stage(onStage, 'gating')
     /* The pre-broadcast gate — every input ACCEPTS on the real bch-2026 VM
