@@ -77,4 +77,17 @@ side: the review's verified facts, what shipped, and the next session's work ite
 - The sweep report's kind labels (fee 36 / topup 16 / multi 12) ≠ the commit prose (38/13/13) — same
   64 total, all valid; pure labeling nit, do not "fix" the report.
 
-— Nito, 2026-12-10 (session 2)
+## 5. Phase A+B SHIPPED (session 3, commits 92efdb1 + 0e27b6d, both CI-green)
+
+Phase B is DONE: `src/lib/pool/multi6/` — `program.js` (GENERATED from the VPS regeneration of the
+DEPLOYED program: blob e855d7ec…, R b9ddea23…, the 35-B lockings whose P2SH32 mids = **hash256**
+(double sha256) of each redeem, matching the on-chain aa20509f4d66…/aa209d16…/aa208204…/aa20059b…),
+`layout.js` (3-blob split), `wire.js` (the 210-B carrier, nullset wrappers with the replay check,
+walk/H witness assembly — measured 8445/8425/39 B, the ≤75-B direct-push opcode), spec (9).
+Landmines learned: the bench's `siblingsFor` yields RAW Uint8Arrays (not hex); P2SH32 lockings are
+35 B (`aa20<hash256>87`) and embed hash256, NOT single sha256; the dump REQUIRES the
+BLS_VK_FIXTURES env (without it the blob differs — VK-derived bytes). Next: Phase C (the envelope
+builder, `bls-action-multi6.js` — the class dispatch per pool-build-multi6.mjs's three shapes),
+then D (witness + scan), E (store/UI), the acceptance.
+
+— Nito, 2026-12-10 (session 3)
