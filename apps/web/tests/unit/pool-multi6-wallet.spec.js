@@ -248,5 +248,17 @@ describe('the multi6 wallet panel', () => {
         /* the recorded out-notes carry their nullifier (SPEND_NOTE-ready). */
         const fresh = notes.filter((n) => !n.spent)
         expect(fresh.every((n) => n.nf && BigInt(n.nf) === nullifierMulti6(BigInt(n.nk), BigInt(n.rho)))).toBe(true)
+
+        /* the RECIPIENT's out-note (ownerPub 444 — not this wallet's) is
+           exported to the out-of-band outbox with its full secrets + the
+           REAL leaf position (recordNote imports it on the other side). */
+        const outbox = wrapper.vm.$store.state.pool.m6Outbox
+        expect(outbox).toHaveLength(1)
+        expect(outbox[0].to).toBe('444')
+        expect(outbox[0].value).toBe('6500') /* the 7,000 − 500 remainder */
+        expect(outbox[0].txid).toBe('d'.repeat(64))
+        expect(BigInt(outbox[0].catHi)).toBe(DEP_HI)
+        expect(String(noteCommitmentMulti6(DEP_HI, DEP_LO, 6500n, 444n, BigInt(outbox[0].rho), BigInt(outbox[0].r)))
+            ).toBe(outbox[0].cm) /* the packet's cm is the on-chain leaf */
     })
 })

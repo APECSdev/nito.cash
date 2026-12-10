@@ -99,6 +99,14 @@ const state = {
        gate — never worth it). */
     multi6Scan: null,
 
+    /* The MULTI6 out-of-band outbox: note packets for RECIPIENT out-notes
+       (this generation has NO mailbox — the carrier is the statement, so
+       the sender exports the note secrets for the recipient to import
+       via recordNote; runtime-only for now — the receive-flow UX is a
+       separate product work item). Each: { to, value, rho, r, nk, catHi,
+       catLo, cm, leafIndex, txid } (field elements as decimal strings). */
+    m6Outbox: [],
+
     /* B3 — the TRANSFER outbox: NP01 packets this wallet has SENT that are
        not yet acknowledged. Each: { packetHex, actionTxid, dpTag, eventId,
        eventKeys: { publicKey, privateKey }, receiptSeen, publishedAt }.
@@ -1825,7 +1833,20 @@ const actions = {
                    the in-notes spent. */
                 const startIndex = Number(savedOp.appendIndex ?? witness.appendIndex)
                 for (const [i, n] of witness.outNotes.entries()) {
-                    if (BigInt(n.ownerPub) !== ownerPub) continue /* the recipient's note is not ours to hold */
+                    if (BigInt(n.ownerPub) !== ownerPub) {
+                        /* the recipient's note is not ours to HOLD — export the
+                           packet for out-of-band delivery (recordNote on the
+                           other side; the multi6 carrier carries the statement,
+                           not the note secrets). */
+                        commit('ADD_M6_OUTBOX', {
+                            packet: {
+                                to: String(n.ownerPub), value: String(n.value), rho: String(n.rho), r: String(n.r),
+                                nk: String(n.nk), catHi: String(n.catHi), catLo: String(n.catLo),
+                                cm: String(witness.cm[i]), leafIndex: startIndex + i, txid: actionTxid,
+                            },
+                        })
+                        continue
+                    }
                     commit('ADD_NOTE', {
                         note: {
                             value: String(n.value), ownerPub: String(n.ownerPub), rho: String(n.rho), r: String(n.r),
@@ -1900,6 +1921,11 @@ const mutations = {
            packets are undeliverable (the recipient's receipt can never clear
            them) and the entries carry delivery metadata. */
         state.outbox = []
+
+        /* Reset the multi6 caches + the out-of-band outbox (same rationale:
+           the packets are only meaningful to THIS wallet's recipients). */
+        state.multi6Scan = null
+        state.m6Outbox = []
     },
 
     SET_SCAN(state, { height, txid, actionCount }) {
@@ -1915,6 +1941,11 @@ const mutations = {
     /* The multi6 scan cache (display-only — see the state comment). */
     SET_MULTI6_SCAN(state, { scan }) {
         state.multi6Scan = scan
+    },
+
+    /* Append one out-of-band delivery packet (the multi6 recipient export). */
+    ADD_M6_OUTBOX(state, { packet }) {
+        state.m6Outbox.push(packet)
     },
 }
 
