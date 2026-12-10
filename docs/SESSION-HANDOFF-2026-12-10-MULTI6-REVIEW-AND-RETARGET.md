@@ -127,3 +127,20 @@ per-category holdings + float tracking, the H-locked UTXO recognition), then E (
 in-pool BCH balance as a first-class number), the acceptance.
 
 — Nito, 2026-12-10 (session 4)
+
+## 8. The MAINNET acceptance handoff REVIEWED (session 6, 2026-12-12)
+
+The Hush 2026-12-12 handoff (mainnet pool LIVE @ h981,075, category `4849888b…`, the full
+five-class matrix confirmed with REAL PUSD) is APPROVED — `docs/MULTI6-MAINNET-ACCEPTANCE-
+HANDOFF-REVIEW-2026-12-12.md` + the committed probe `apps/web/scripts/m6-mainnet-probe.mjs`:
+**68/68 live checks PASS** (the §1 lockings, the genesis commitment, all six action shapes +
+carrier limbs + fees + changes + the float ledger + the class legs + the conservation), PLUS
+the deep scan validation — our crypto core reconstructs the whole mainnet history from the
+carriers (6 append folds == the 6 newRoots, 6 SMT folds == the 6 nullset roots, 18 leaves /
+12 keys). ONE finding (F1): the DE's on-chain fee is **61,000**, the handoff table says
+60,000. Client impacts recorded: per-pool program constants (mainnet blob `9cecfa3b…` — the
+read-only decode needs NO program constants); the sentinel-note sizing rule → a Phase E
+store validation; 50002 the working electrum default both networks. NEXT (unchanged): Phase E
+(scan.js multi6 branch = the probe's fold loop; store + Wallet.vue; registry entries LAST),
+then the chipnet browser acceptance (the funding ask to Hush goes out when Phase E lands),
+the mainnet read-only decode spec, then the flips.
