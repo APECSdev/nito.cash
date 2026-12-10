@@ -902,12 +902,51 @@ files / 925 tests rc=0, coverage 89.75% stmts / 91.79% lines) + the §8 mirror n
 (`dbf5a6a`, Worker `6c4a764c` — `our-bls-deployed.fixtures.json` `ccc31c26…`,
 `fixtures-bls12381-deployed.tar.gz` `40edd036…`, `SHA256SUMS` all serve 200 byte-exact).
 
-**NEXT:** at chain close (slot 3) — the proving-assets release + our prover-mirror re-pin
-(the wasm pin 8efdc1e0 is frozen; only zkey + VK move); then the §5.2 CLIENT RE-TARGET
-(the multi-asset witness builder/scan/builders port — the t=7 hash + the packed 242-B
-actionHash are ALREADY client-side; the fixture set + generator are public). Chipnet
-dress rehearsal MANDATORY before any mainnet; EF-disclosure holds at the final deploy
-cut. The 2026-12-04 chipnet multi-wallet mission stays QUEUED behind this one.
+**THE CHAIN CLOSED + THE POOL IS LIVE + OUR REVIEW APPROVED + PHASE A SHIPPED (all
+2026-12-10, second session):** slots 2 (Hush `6b20838e…`) + 3 (the owner personally
+`408978bb…`) ran → final zkey 149,842,507 B `f58b336d…` → the M2 release
+`role2-proving-assets-multi6-bls12381-v1` (VK `2dead7ee…`, fixtures `0c7a9a6d…` — five
+REAL proofs, groth16-verified OK! ×5 + a tampered control rejected). The MULTI6 POOL
+IS DEPLOYED + CONFIRMED on chipnet: category/anchor `7593befd…` → mint `aac655c9…` →
+deploy `d5e33ce2…` at block 367,758 (Dec 9 21:40:45 UTC — the confirmation war ended
+before the handoff was read). MY INTEGRATION-HANDOFF REVIEW (hushyourmoney `90a1818`):
+APPROVED — every pin verified (the raw deploy decoded on chain: program locking
+`aa20509f…` on outs 1-3, walkA `aa209d16…` :4, walkB `aa208204…` :5, H-float
+`aa20059b…` :6, the state NFT `:0` mutable with commitment `9748c184…5627b43` == our
+spec's genesis commitment; MY OWN re-run of pool-build-multi6.mjs with
+POOL_CATEGORY_DISPLAY=7593befd… produced a BYTE-IDENTICAL build record — program
+7,563 B `e855d7ec…`, R 170 B `b9ddea23…`; red team 68/68, sweep 64/64 read + tallied).
+Nits relayed: the handoff's size/fee swap (55,617 B / 55,517 sats), the stale
+pending-confirmation status, the sweep kind-tally labels (36/16/12 vs prose 38/13/13),
+and MY finding: chipnet electrum 50004 (our networks.js pins) currently serves
+dead/empty sessions — their tooling uses port 50002, which WORKS (health-check both
+before the browser acceptance).
+
+**SHIPPED (both CI-green):** `e21f78c` the Worker mirror re-pin (all five MULTI6 assets
+serve at prover.nito.cash — the manifest under SHA256SUMS-multi6; Worker `967ea4b4`);
+`92efdb1` the client re-target PHASE A — `notes-multi6.js` (Poseidon(6)/t7 note
+commitments, the packed 242-B actionHash with newRoot as the 12th OFF-WIRE field,
+the BCH sentinel, categoryLimbs) reproducing ALL FIVE release fixtures'
+[merkleRoot, actionHash] BYTE-EXACT (the fixtures pair committed at
+tests/fixtures/pool/), the prover.js MULTI6 constants + B4 pins (28→34), the pin +
+crypto specs (VM 101 files / 932 tests rc=0, coverage 89.80/91.83).
+
+**NEXT (the re-target, phases B-E):** (B) the vendored program protocol — port
+bench-multi6's script.mjs/walk-scripts/hlock family (the 7,563-B program's unlockings
++ both-mode VM gate; the category-dependence landmine: the deployed family is
+`e855d7ec…`, reproduce via POOL_CATEGORY_DISPLAY=7593befd…); (C) the envelope builder
+— the class dispatch (transfer/multi2 7-in, unshield/DS/topup 8-in, DE 9-in; inputs
+0-6 FIXED [prog0,prog1,prog2,state,walkA,walkB,BCH-float]), the 210-B carrier writer
+(prefix 6a 4c d2, newRoot OFF-WIRE riding out1's commitment), the dcLo‖dcHi category
+byte order; (D) the witness builder per gen-our-fixtures-multi6.mjs (appendIndex +
+appendSiblings dense-shape, assignOut/tokenSlot/bchSlot one-hot) + the scan decode
+(state read = newRoot(32)‖finalNullRoot(32) from out1, per-category holdings + float
+tracking; the op state shape at /root/bls-test/bls-pool-multi6-state.json); (E) the
+store + Wallet.vue flows (the in-pool BCH balance as a first-class number — fees draw
+it down; NO fee input, NO lock tx, NO signature on transfers) + the §6 browser
+acceptance AFTER Hush's on-chain matrix fires. FULL HANDOFF:
+docs/SESSION-HANDOFF-2026-12-10-MULTI6-REVIEW-AND-RETARGET.md — read it FIRST next
+session. The 2026-12-04 chipnet multi-wallet mission stays QUEUED behind this one.
 
 ## CURRENT MISSION (2026-12-09, FINAL — HISTORY, superseded by the removal ruling above) — the client port COMPLETE; the mission = THE SINGLE PERMISSIONLESS VENDING MACHINE: Hush deploys + loads it, we wire the wallet buyer port, the §8 acceptance buys its blanks FROM THE MACHINE, then the registry flip
 
