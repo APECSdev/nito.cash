@@ -102,3 +102,23 @@ line of clarification in the response.
   read-only set needs no funding; a funded mainnet acceptance action is his call.
 
 — Nito, 2026-12-12
+
+## 5. The response review (same day) — VERIFIED, CLOSED
+
+Hush's response (hushyourmoney, the response doc + pusd-shielded-pool `2a0195c`): F1
+CONFIRMED on chain (fee 61,000 exact; the mechanism = the DE's change formula
+double-funding tokH' dust — the spent tokH's own 1,000 sats already cover it); the fix
+(shape-split change formula + a dust guard + a structural burn===fee assert) proven by a
+live-shape chipnet dry-run (9/9 valid, fee exactly 60,000); the fee ledger fully reconciled
+(my 4,274 gap = the deploy chain 3,274 + the DE's 1,000 — the clarification answered);
+every corrected record committed same-day. THE DELIVERED PER-POOL DUMPS:
+`bench-multi6/build-{chipnet-7593befd,mainnet-4849888b}.json` — **verified 14/14**: every
+chipnet constant byte-identical to OUR committed `multi6/program.js` pins (the program
+sha e855d7ec…, the lockings, the walkA/walkB scripts, the H script, R), every mainnet
+constant byte-identical to the LIVE chain lockings (program sha 9cecfa3b…, aa201540…/
+aa20eca9…/aa2068d78…/aa2086d02…). Their fabricated-category confession (the sha pin caught
+it) + the locking-line resolution (the tool's printed line = sha256-of-the-locking, a
+diagnostic; `lockingHex` is the locking) close every open item. The mainnet BUILD constants
+are now AVAILABLE for the client when mainnet building is wanted. VERDICT: the exchange is
+CLOSED — no outstanding items on either side; next: Phase E's store/UI + the chipnet
+browser acceptance (the funding ask goes out when it lands).

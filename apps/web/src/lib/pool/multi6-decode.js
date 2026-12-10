@@ -66,14 +66,17 @@ export function decodeStateCommitmentMulti6(commitment) {
  * decodeMulti6Action — the validated per-action record.
  *
  * @param {object} opts — { outputs: the tx's libauth outputs array (or a
- *   minimal [{ lockingBytecode, valueSatoshis, token }]), txid }.
+ *   minimal [{ lockingBytecode, valueSatoshis, token }]), txid, inputCount? }.
+ *   NOTE: DS and DE are INDISTINGUISHABLE from the carrier limbs alone (both
+ *   pv>0/pvSign=0 — holdingsIn is a WITNESS fact); the record's classId uses
+ *   the input count when provided (9 in = DE, 8 in = DS).
  * @returns { object } { txid, sc, newRoot, nullSetRootHex, actionHash,
  *   stateCommit (hex), holdings (the out8 H-locked token leg, or null),
  *   payout (the out9 unshield leg, or null), change (the last non-pool
  *   output, or null), floatSats (out7's sats) }.
  *   Throws when the carrier/commitment shapes or the actionHash fold break.
  */
-export function decodeMulti6Action({ outputs, txid }) {
+export function decodeMulti6Action({ outputs, txid, inputCount }) {
     const outs = outputs || []
     if (outs.length < 8) throw new Error(`multi6-decode: ${txid ?? 'tx'} has ${outs.length} outputs — not a multi6 action`)
     if (!isMulti6Carrier(outs[0].lockingBytecode)) throw new Error(`multi6-decode: out0 is not the 210-B multi6 carrier (${txid ?? 'tx'})`)
@@ -103,8 +106,16 @@ export function decodeMulti6Action({ outputs, txid }) {
         : null
     const floatSats = BigInt(outs[7].valueSatoshis)
 
+    /* the shape-aware class: the deposit classes split on the input count
+       (the carrier limbs alone cannot tell DS from DE). */
+    const classId = sc.pv > 0n && sc.pvSign === 0n
+        ? (inputCount === 9 ? 'DE' : 'DS')
+        : sc.pv > 0n && sc.pvSign === 1n ? 'U'
+            : sc.bch > 0n && sc.bchSign === 0n ? 'T'
+                : sc.bch > 0n && sc.bchSign === 1n ? 'E' : 'M2'
     return {
         txid,
+        classId,
         sc,
         newRoot,
         nullSetRootHex,

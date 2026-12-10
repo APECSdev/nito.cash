@@ -606,8 +606,11 @@ describe('pool scan edge + guard paths', () => {
     })
 
     it('registry: getPools/getDefaultPool lookups + malformed pool throws', () => {
-        /* the mainnet list: the legacy demo pool + the v4h Preview v0 pool. */
-        expect(getPools('mainnet').length).toEqual(2)
+        /* the mainnet list: the legacy demo pool + the v4h Preview v0 pool +
+           the multi6 generation-4 (READ-ONLY — walletProverCompatible false,
+           so the v4h REMAINS the default). */
+        expect(getPools('mainnet').length).toEqual(3)
+        expect(getPools('mainnet').some((p) => p.id === 'mainnet-multi6' && p.walletProverCompatible === false)).toBe(true)
         expect(getDefaultPool('mainnet').id).toEqual('mainnet-role2-pool4-v4h')
         expect(getPools('nonexistent-network')).toEqual([])
         expect(getDefaultPool('nonexistent-network')).toBeNull()
