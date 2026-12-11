@@ -1164,3 +1164,83 @@ are PUBLIC DETERMINISTIC circuit artifacts: synthesize ONCE, mirror, fetch.
 - SDK LANDMINE: the docstring says `keyProvider.fetchKeys(...)` — the
   REAL method is `fetchRemoteKeys(proverUrl, verifierUrl, cacheKey)`,
   POSITIONAL (a docstring-vs-API mismatch in 0.13.2).
+
+
+### 13.16 THE SESSION STATE AT COMPACTION (2026-12-11, fourth session end — READ FIRST next session)
+
+**HEAD = `5e51611` (CI-green). THE SESSION'S COMMIT CHAIN (all pushed, all
+CI-green):**
+- `1a02710` — the seedless getHDNode/getAddresses guards (the CI unblock —
+  the OTHER team's deploy was red on my receive-assets mount's unhandled
+  rejection; owned + fixed; the wallets-store spec pin updated toBeNull).
+- `edf5181` — the freezelist proof gate (freezelist.js + 11 golden tests;
+  the SDK empty-tree root == the live on-chain testnet root).
+- `5283c4d` — the send path v1 (send.js: parseTokenRecord +
+  buildUsdcxTransfer + submitUsdcxTransaction; the apiBase pin; 10 tests).
+- `26e80d4` — THE GAS NOTICES (scanAleoCredits both sides → the store's
+  fetchCredits (NO displayError — the aux-state deviation) → getGasState →
+  the two persistent M3 banners on Receive.vue) + §13.13-13.14 (the
+  gas-token ruling + the DEX-watch goal + the funded-pipeline results).
+- `1ee34a1` — docs: the funded pipeline COMPLETE (the flat ~2.3k-micro fee
+  measurement).
+- `5e51611` — THE KEY MIRROR (§13.15): send.js keyMode mirror (default) +
+  the 272 MB testnet key LIVE at prover.nito.cash + the 54.7s-vs-919s
+  validation.
+(The parallel team's ledger/Sidecoin workstream landed interleaved:
+`e06bc55`, `0bcc00d`, `eb59021`, `9ee200e`, `3020612` — their files, never
+touched by the aleo commits; STAGE EXPLICIT PATHS ALWAYS.)
+
+**THE GOLDEN TESTNET ACCOUNT (funded by the owner, 2026-12-11):**
+`aleo1ja4vpq9q4wjws3tkwdwxcd0hvudyaake978lr5lg99lfzv3d5g8qwg9e9v` —
+public balance **8,995,388 microcredits (~9 credits)** + private credits
+records (100,000 + 900,000 micro, both ours, unspent). The keys derive
+from entropy 'ab'×32 via the production chain (src/lib/aleo/account.js).
+PLENTY for thousands more testnet transactions.
+
+**WHAT IS LIVE (all verified on-chain this session):** the full credits
+pipeline — transfer_public_to_private CONFIRMED (fee 2,304), the
+RecordScanner record scan (0.9s), transfer_private the REAL record spend
+CONFIRMED (tx at1lsatt…q8cmh83, fee 2,308) — plus the freezelist proofs
+(empty root == live root), the key mirror (byte-exact through the Worker),
+and the gas notices in the product UI.
+
+**THE NEXT SESSION'S MISSION — in order:**
+1. **THE USDCx END-TO-END ACCEPTANCE** (blocked on the owner's Circle dev
+   key → Sepolia test-USDC → the xReserve testnet bridge → mint test-USDCx
+   to the golden address; OR any existing holder sends us some). Then:
+   the scanner finds the USDCx record → buildUsdcxTransfer (the key
+   mirror on) → submit → CONFIRMED — the product-path proof + the
+   USDCx-specific fee measurement (expected ~flat ~2.3k micro).
+2. **THE SEND-UI WIRING** (after the acceptance): the store action
+   (submitUsdcxAction mirroring scanUsdcx's pattern) + the Send.vue USDCx
+   panel (the recipient field, the amount in USDCx 6-decimal units, the
+   gas-state display, the onStage-style progress for the ~1-min build).
+3. **THE MAINNET KEYS**: mirror the mainnet usdcx_stablecoin.aleo pair the
+   same way (synthesize once via executeFunctionOffline → release
+   `aleo-keys-mainnet-v1` → the Worker pins + USDCX_KEY_MIRROR.mainnet
+   already points at the names).
+4. ⭐ **THE DEX-WATCH** (the standing goal): re-check for ALEO on
+   ChangeNOW/SimpleSwap/side-shift/Aleo-native swap programs; today only
+   Gate.io (native withdrawals) + MEXC.
+5. **THE RECEIVE-PAGE REDESIGN DISCUSSION** (the owner's model):
+   default = PUSD, MUSD, USDCx; BCH hidden (Cauldron swap); credits hidden
+   (CEX acquire) but surfaced contextually on send.
+
+**THE LANDMINES THAT MATTER (this session's crop):** the SDK docstring's
+`fetchKeys` does not exist (use `fetchRemoteKeys`, POSITIONAL); the wasm
+package needs the SDK imported FIRST in node (the polyfill);
+`synthesizeKeyPair` runs the full trace (needs a live state path — use
+`executeFunctionOffline` + `QueryOption.offlineQuery(new OfflineQuery(h,
+sr1…))` with prove=false + cache=true → response.getKeys()); the
+OfflineQuery stateRoot must be the bech32m `sr1…` form from
+/stateRoot/latest; the record literal REQUIRES `_nonce`; the
+ProgramManager host is the UNSCOPED apiBase; pkill -f self-matches your own
+command line; vitest vi.hoisted factories TDZ on self-reference (factory
+locals only); an unhandled rejection in a spec run is a red-CI seed — fix
+it the session it appears.
+
+**THE STANDING TRUST/UX RULINGS (owner, 2026-12-11):** the delegated
+prover service is DEAD (NXDOMAIN — the key mirror replaces it); gas =
+credits, fees FLAT ~2.3k micro ≈ $0.000041 (ALEO ≈ $0.018, Gate+MEXC); the
+mainnet acquire model PUSD|MUSD→BCH→ALEO with the CEX hop; the thresholds
+25k/250k validated conservative; receive is always free (senders pay).
