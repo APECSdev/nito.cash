@@ -1,0 +1,66 @@
+{
+ "hybrid": {
+  "txid": "aebd17ed98e54d0175371052c1798bf49a47f300d8d4ae5be00a6949c5987732",
+  "size": 10036,
+  "vin0_prevout": "efe37f6a1cd9b6d415e7c06c1671c41aae0b11a997d30406febc9f1f240649df",
+  "vin0_vout": 0,
+  "pushes": {
+   "0": 7922,
+   "1": 32,
+   "2": 66,
+   "3": 613,
+   "4": 800,
+   "5": 1,
+   "6": 317
+  },
+  "hashes": {
+   "0": "b48996d4a3a38eb6e3112182f53c5347aa7551f5e23a297fc3383508a28c56df",
+   "1": "79e4b2f8f4afe5508a5ccd4db8cae2db94376d8193e67ba03eddf39d608dea62",
+   "2": "f55949b190f219e976de0a27f29f44e172c2d64c6981287ee804e30b9d658c27",
+   "3": "8ecc835c00c712cdccd365813294507f90388f3a255c30a486b23dd2f44b5b37",
+   "4": "67042dfda5683aead81b6055d19c4dba238341f9dd82f49c0e7cc0c19c5f10d1",
+   "5": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+   "6": "4b350c80f5acffcc61c580fbafc5cb7edaefe5d54b66754efec0f55a073133a9"
+  }
+ },
+ "escape": {
+  "txid": "265b690d764ea3ce0a16fd1600335a160d45468b3359b1f982993cdf03e44535",
+  "size": 10016,
+  "vin0_prevout": "aebd17ed98e54d0175371052c1798bf49a47f300d8d4ae5be00a6949c5987732",
+  "vin0_vout": 1,
+  "pushes": {
+   "0": 7856,
+   "1": 32,
+   "2": 32,
+   "3": 613,
+   "4": 118,
+   "5": 800,
+   "6": 0,
+   "7": 317
+  },
+  "hashes": {
+   "0": "126d6ccdb3ca507b30e99dd070a141378ad3f9bce2f126810f4c4870a36ddca2",
+   "1": "b46579ccec82579fcdd769e24675d2019badebcf22af90e2b2669812b8a01f73",
+   "2": "7cc32f7c80b70ece7c46844e0b62405dd2708eca31b6b0d5ec88b57298b127ec",
+   "3": "8ecc835c00c712cdccd365813294507f90388f3a255c30a486b23dd2f44b5b37",
+   "4": "6c7e005a07012b0720fe2e08c1a928c0f50fc493c1e20fdba286e17bb76931ba",
+   "5": "67042dfda5683aead81b6055d19c4dba238341f9dd82f49c0e7cc0c19c5f10d1",
+   "6": null,
+   "7": "4b350c80f5acffcc61c580fbafc5cb7edaefe5d54b66754efec0f55a073133a9"
+  }
+ },
+ "pure": {
+  "txid": "6302dd40acf9af4ead81d75f8042e878c9670d0bc65c6b5930f5e78e3321cf86",
+  "size": 9497,
+  "vin0_prevout": "b55a54690eb22a0d7190ea1fb56209175a56db37b6d9e266729b4093e59fa39b",
+  "vin0_vout": 0,
+  "pushes": {
+   "0": 7856,
+   "1": 1412
+  },
+  "hashes": {
+   "0": "1e1c353a910232870623b8083e028084012faa23c5ce161c5ea6377077059dff",
+   "1": "3f1049f745fa0f8df3c237168d8a7ff39ce4f21f6951a1accc286a51b851f8d9"
+  }
+ }
+}
