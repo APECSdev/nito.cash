@@ -781,3 +781,82 @@ transfer_private to it; (4) the "Check for incoming USDCx" button scans the
 TESTNET scanner gateway (verified live: /api/scanner/testnet/pubkey 200).
 Testnet CREDITS for future send-path fees: the Aleo faucet
 (faucet.aleo.org).
+
+
+### 13.8 THE DEPS VERDICT, FINAL (owner follow-up: "move them to devDependencies?")
+
+**Answer: the operation does not exist for these deps — and the only removal
+lever is provably unsafe. Verified facts:**
+
+- `xmlhttprequest-ssl` is NOT in our package.json at all. It is declared in
+  **@provablehq/sdk's own `dependencies`** (their manifest: `@provablehq/wasm`,
+  `@scure/base`, `@serenity-kit/noble-sodium`, `comlink`, `core-js`, `mime`,
+  `xmlhttprequest-ssl`). A transitive dep's prod/dev classification belongs
+  to ITS declaring package — we have no declaration to move.
+- Our own two aleo deps (`@provablehq/sdk`, `@provablehq/wasm`) are genuinely
+  RUNTIME — the user's browser executes the wasm — so they cannot move to
+  devDependencies either (that would be manifest-lying with zero effect: the
+  SPA never installs prod-only).
+- The removal lever (a pnpm override stub) is UNSAFE, mechanically: the SDK's
+  node entry line 1 is `import './node-polyfill.js'`, and the polyfill does
+  `globalThis.XMLHttpRequest = class extends $xmlhttprequest.XMLHttpRequest`
+  AT MODULE LOAD, guarded only by native-XHR-missing — and **Node 24 has no
+  native XHR** (`typeof globalThis.XMLHttpRequest === 'undefined'` on
+  v24.18.1, verified). A stub therefore throws at import → the golden spec
+  and every node-side tool dies. A "safe" shim means re-implementing XHR.
+- Payoff of removal: zero — grep-proved it never reaches the browser bundle.
+- **DECISION: keep. (The owner's "if so, then proceed" condition failed.)**
+
+### 13.9 LIVE TESTNET VERIFICATION of the RECEIVE RAIL (2026-12-11)
+
+Probe: the app's EXACT derivation preimage + scan flow, run against the LIVE
+testnet scanner (node, @provablehq/sdk/testnet.js):
+
+```
+address : aleo1ja4vpq9q4wjws3tkwdwxcd0hvudyaake978lr5lg99lfzv3d5g8qwg9e9v   (== golden vector ✓)
+registration RAW: {"ok":true,"data":{"uuid":"5923929857295209163119872765451427618031183655894797464348794619895423877752field","status":"accepted"}}
+re-run (idempotent):   {"ok":true,"data":{same uuid,"status":"view key already registered"}}   ✓ both shapes pass the app's registration.ok check
+owned RAW: {"ok":true,"data":[]}    ✓ the envelope shape the committed scan.js already handles (owned.ok + owned.data)
+balance: 0 (fresh account, correct)
+```
+
+The whole phase-1 pipeline (derive → CryptoBox-sealed registration → owned
+query → parse) is proven against the live testnet service. Funding recipe
+for REAL test USDCx (needs the FREE Circle dev API key): Sepolia USDC →
+xReserve testnet deposit → our derived aleo1 address; or any existing
+test-USDCx holder `transfer_private`s to us.
+
+### 13.10 THE SEND-PATH BLUEPRINT (from the LIVE testnet bytecode)
+
+The full `test_usdcx_stablecoin.aleo` AVM bytecode is fetched and read.
+`transfer_private`:
+- inputs: recipient `address.private`, amount `u128.private`, the sender's
+  `Token.record`, and `[MerkleProof; 2].private` — the freezelist
+  NON-MEMBERSHIP proofs for (a) the record owner (sender) and (b) the
+  recipient. Proof shape: `{ leaf_index: u32, siblings: [field; 16] }`
+  (2^15 sparse tree); both proofs must fold to the SAME (root, depth).
+- outputs: a ComplianceRecord to the compliance address
+  (`aleo1mnldqs…`), sender change Token, recipient Token.
+- finalize: pause must be false + the proven root must equal
+  `test_usdcx_freezelist.aleo/freeze_list_root[1u8]` — with a `[2u8]`
+  fallback inside `block_height_window` after a root rotation (testnet
+  `root_updated_height` is currently `null` — never rotated).
+- LIVE testnet root (verified): `freeze_list_root[1u8]` =
+  `3642222252059314292809609689035560016959342421640560347114299934615987159853field`.
+- WORK ITEM #1 (the open feasibility gate): freezelist tree acquisition for
+  proof generation. The explorer API has NO mapping-key enumeration (4
+  route shapes tried, all 404). Candidates, in order: (a) if the testnet
+  freezelist is EMPTY, the empty-tree root should equal the live root and
+  proofs are computable with ZERO tree data (reconstruct the empty root from
+  `test_usdcx_freezelist.aleo` + its `merkle_tree.aleo` import and compare);
+  (b) inspect how the official usdcx.aleo.org bridge frontend obtains its
+  proofs (a Circle-hosted proof endpoint?); (c) block-scan mirror. The SDK
+  ships a `SealanceMerkleTree` sparse-merkle helper — evaluate it against
+  the freezelist's scheme.
+- WORK ITEM #2: the SnarkVM execution request + fee (SDK exports:
+  ProgramManager, PreparedProcess, buildExecutionRequestFromExternallySignedData,
+  encryptProvingRequest, ProgramManagerBase in the wasm; fees = credits —
+  the Aleo faucet faucet.aleo.org for testnet credits).
+- WORK ITEM #3: the input record comes from our own scanner's
+  `record_plaintext` (decryptEnabled) — the wasm consumes it as the
+  Token.record input.
