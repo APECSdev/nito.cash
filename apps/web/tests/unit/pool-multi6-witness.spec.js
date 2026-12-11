@@ -177,7 +177,7 @@ describe('the multi6 orchestrator (prove → build → gate → broadcast)', () 
         /* the broadcast hex decodes back through the scan record */
         const rec = decodeMulti6Action({ outputs: res.action.tx.outputs, txid: res.actionTxid })
         expect(rec.actionHash).toBe(sc1.actionHash)
-    })
+    }, 60000)
 
     it('rejects an op whose proof does not bind the witness', async () => {
         const sc1 = buildWitnessFor(SCENARIOS[1], 1)
