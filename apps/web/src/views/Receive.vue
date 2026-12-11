@@ -64,6 +64,36 @@
                         <template v-else>No USDCx scan yet this session.</template>
                     </div>
 
+                    <!-- THE ALEO GAS NOTICE (the owner order 2026-12-11):
+                         PERSISTENT while the state holds — NOT a toast. It
+                         shows whenever the wallet's ALEO (credits) balance
+                         cannot cover (or can barely cover) future SEND/swap
+                         fees — receiving itself is always free (senders
+                         pay). Insufficient = the prominent error-container
+                         banner; low = the softer secondary-container one. -->
+                    <div v-if="aleoGasState === 'insufficient'" class="rounded-[12px] bg-error-container text-on-error-container px-[16px] py-[14px] mt-[16px]">
+                        <div class="text-[14px] leading-[20px] font-medium">
+                            Not enough ALEO (credits) to send or swap USDCx
+                        </div>
+                        <div class="text-[12px] leading-[16px] font-normal mt-[6px]">
+                            Receiving works — senders pay the fees. But moving
+                            this USDCx later (sending, swapping, bridging out)
+                            needs ALEO credits for gas. Acquire ALEO from an
+                            exchange that lists it (Gate.io, MEXC) and withdraw
+                            to this same aleo1 address.
+                        </div>
+                    </div>
+                    <div v-else-if="aleoGasState === 'low'" class="rounded-[12px] bg-secondary-container text-on-secondary-container px-[16px] py-[14px] mt-[16px]">
+                        <div class="text-[14px] leading-[20px] font-medium">
+                            Low ALEO balance for gas
+                        </div>
+                        <div class="text-[12px] leading-[16px] font-normal mt-[6px]">
+                            {{aleoCreditsDisplay}} ALEO — receiving works, but a
+                            few more sends/swaps may exhaust it. Top up from an
+                            exchange that lists ALEO when convenient.
+                        </div>
+                    </div>
+
                     <!-- First-time USDCx recipients: this is NOT the BCH
                          address — USDCx lives on Aleo with its own account. -->
                     <div class="text-[12px] leading-[16px] font-normal text-fg-muted text-center mt-[10px] px-[24px]">
@@ -107,6 +137,9 @@ import { mapActions, mapGetters, mapState } from 'vuex'
 /* Import components. */
 import { Button, Footer, Modal, QR, Tabs } from '@/components'
 
+/* The credits formatter for the gas notice (lib — pure, no wasm). */
+import { formatCredits } from '@/lib/aleo/account.js'
+
 export default {
     components: {
         Button,
@@ -145,11 +178,23 @@ export default {
             'getUsdcxBalance',
             'isAleoReady',
             'isAleoBusy',
+            'getGasState',
+            'getCreditsTotalMicro',
         ]),
 
         /* The test-mode badge (mainnet shows no badge). */
         isAleoTestnet() {
             return this.$store.getters['aleo/getAleoNetwork'] === 'testnet'
+        },
+
+        /* The gas-notice state ('insufficient' | 'low' | 'ok' | 'unknown'). */
+        aleoGasState() {
+            return this.getGasState
+        },
+
+        /* The ALEO credits balance as a display string ('0.25'). */
+        aleoCreditsDisplay() {
+            return formatCredits(this.getCreditsTotalMicro || '0')
         },
 
         /* The raw record count rides the store state (a count display, not
@@ -206,6 +251,7 @@ export default {
         ...mapActions('aleo', [
             'initAleo',
             'scanUsdcx',
+            'fetchCredits',
         ]),
 
         /**
@@ -218,6 +264,13 @@ export default {
             if (this.isAleoReady || this.isAleoBusy) return
 
             await this.initAleo()
+
+            /* The gas check rides the account boot (the owner order
+               2026-12-11): fire-and-forget — a failed gas fetch never
+               blocks the receive surface (the store surfaced the error). */
+            if (this.isAleoReady) {
+                this.fetchCredits().catch(() => {})
+            }
         },
 
         /**
@@ -243,6 +296,10 @@ export default {
             } catch (_error) {
                 /* displayError already informed the user. */
             }
+
+            /* Refresh the gas balance alongside (fire-and-forget — the
+               USDCx check must not fail because the gas fetch did). */
+            this.fetchCredits().catch(() => {})
         },
 
         /**

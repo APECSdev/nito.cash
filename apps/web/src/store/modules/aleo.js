@@ -25,7 +25,13 @@
    through the same SDK loader — both libs dynamic-import the SDK, so a
    static import of them here stays cheap: NO wasm is loaded at module
    evaluation time). */
-import { deriveAleoAccount, formatUsdcx, isAleoAddress } from '@/lib/aleo/account.js'
+import {
+    ALEO_GAS_INSUFFICIENT_MICRO,
+    ALEO_GAS_LOW_MICRO,
+    deriveAleoAccount,
+    formatUsdcx,
+    isAleoAddress,
+} from '@/lib/aleo/account.js'
 
 /* Initialize state. */
 const state = {
@@ -50,6 +56,14 @@ const state = {
     balanceMicro: null,
     recordCount: null,
     lastScan: null,
+
+    /* The last ALEO (credits) GAS scan: public + private + total
+       microcredits (strings — BigInt-safe) + the timestamp. Drives the
+       receive/send gas notices (the owner order 2026-12-11). */
+    creditsPublicMicro: null,
+    creditsPrivateMicro: null,
+    creditsTotalMicro: null,
+    lastCreditsScan: null,
 }
 
 /* Getters. */
@@ -99,6 +113,39 @@ const getters = {
      * The raw micro-unit USDCx balance (string) or null.
      */
     getUsdcxBalanceMicro: (state) => state.balanceMicro,
+
+    /**
+     * The total ALEO (credits) gas balance in microcredits (string) or
+     * null before the first fetch of the session.
+     */
+    getCreditsTotalMicro: (state) => state.creditsTotalMicro,
+
+    /**
+     * The GAS STATE for the notices (the owner order 2026-12-11):
+     *   'insufficient' — cannot transact (below the conservative floor);
+     *   'low'          — present but likely not enough for many actions;
+     *   'ok'           — comfortably funded;
+     *   'unknown'      — not fetched yet this session (no notice shown).
+     * The thresholds are provisional-pending-measurement — see
+     * lib/aleo/account.js (ALEO_GAS_*).
+     */
+    getGasState: (state) => {
+        if (state.creditsTotalMicro === null) {
+            return 'unknown'
+        }
+
+        const total = BigInt(state.creditsTotalMicro)
+
+        if (total < BigInt(ALEO_GAS_INSUFFICIENT_MICRO)) {
+            return 'insufficient'
+        }
+
+        if (total < BigInt(ALEO_GAS_LOW_MICRO)) {
+            return 'low'
+        }
+
+        return 'ok'
+    },
 }
 
 /* Actions. */
@@ -193,6 +240,51 @@ const actions = {
     },
 
     /**
+     * Fetch the ALEO (credits) GAS balance — the public mapping + the
+     * private credits records (the funded-probe-verified path). Drives
+     * the gas notices.
+     *
+     * ERROR HANDLING — a DELIBERATE deviation from the house pattern: NO
+     * displayError. The gas check is AUXILIARY state (a transient fetch
+     * failure means no notice this round — the next check refreshes; a
+     * toast over the receive surface would be noise, and it would CLOBBER
+     * a real error toast from the USDCx scan). Logged + RETHROWN so
+     * callers that care can catch; the view fire-and-forgets.
+     */
+    async fetchCredits({ commit, state, getters, dispatch }) {
+        if (!state.ready || !state.viewKey || !state.address) {
+            throw new Error('ALEO gas check: the Aleo account is not initialized')
+        }
+
+        commit('setBusy', true)
+
+        try {
+            const { scanAleoCredits } = await import('@/lib/aleo/scan.js')
+
+            const result = await scanAleoCredits({
+                viewKey: state.viewKey,
+                address: state.address,
+                network: getters.getAleoNetwork,
+            })
+
+            commit('setCreditsScan', {
+                publicMicro: result.publicMicro,
+                privateMicro: result.privateMicro,
+                totalMicro: result.totalMicro,
+            })
+
+            return result
+        } catch (error) {
+            console.error('ALEO gas check failed:', error) // eslint-disable-line no-console
+
+            /* NO displayError — see the action's ERROR HANDLING note. */
+            throw error
+        } finally {
+            commit('setBusy', false)
+        }
+    },
+
+    /**
      * Clear the session's Aleo state (logout / wallet destroy / tests).
      * The account re-derives from the seed on the next initAleo.
      */
@@ -220,6 +312,13 @@ const mutations = {
         state.lastScan = Date.now()
     },
 
+    setCreditsScan(state, scan) {
+        state.creditsPublicMicro = scan.publicMicro
+        state.creditsPrivateMicro = scan.privateMicro
+        state.creditsTotalMicro = scan.totalMicro
+        state.lastCreditsScan = Date.now()
+    },
+
     setReset(state) {
         state.address = null
         state.viewKey = null
@@ -229,6 +328,10 @@ const mutations = {
         state.balanceMicro = null
         state.recordCount = null
         state.lastScan = null
+        state.creditsPublicMicro = null
+        state.creditsPrivateMicro = null
+        state.creditsTotalMicro = null
+        state.lastCreditsScan = null
     },
 }
 

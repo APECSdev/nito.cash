@@ -958,3 +958,118 @@ the wallets-store spec pin updated (toBeNull, was toThrow) + the
 live-failure shape asserted. CI GREEN on `1a02710`. LESSON RECORDED: an
 unhandled rejection in a spec run is NEVER background noise to defer —
 it is a red-CI seed; fix it in the same session it appears.
+
+
+### 13.13 THE SEND PATH SHIPPED (send.js) + THE LIVE EXECUTION PROBE (2026-12-11, third session)
+
+**THE PROBE (offline build against the LIVE testnet program, the golden
+entropy account):** `buildExecutionTransaction(transfer_private)` with our
+freezelist proofs + a synthetic Token record. THREE findings:
+1. **The record literal REQUIRES the `_nonce`** —
+   `{ owner: aleo1….private, amount: 1000u128.private }` fails 'Failed to
+   parse input #2'; the wasm plaintext parser wants the on-chain shape
+   WITH `_nonce: …group.public` (the scanner's record_plaintext carries it).
+2. **The execution builder queries the chain for the input record's
+   STATE PATH** (`/testnet/statePaths?commitments=…`) — Aleo executions
+   prove record INCLUSION at synthesis time. A synthetic record can never
+   have one (the probe's endpoint 502s — the ONLY failure in an otherwise
+   complete build chain); a REAL record's commitment is on-chain and the
+   path serves in seconds. THE REAL SEND IS NOT BUILDABLE OFFLINE — it
+   needs the scanner's real record first.
+3. **The measured phase cost: ~15 MINUTES single-threaded (node) for
+   `ensureInclusionKeys`** (the inclusion/fee proving keys — one-time per
+   session, `inclusionKeysLoaded` caches them) — the phase where the probe
+   lives longest. The transfer_private function-key synthesis + proof is
+   UNMEASURED (only reachable with a real record — the funded test
+   measures it). Browser wasm multi-threads via initThreadPool (faster);
+   the DELEGATED prover (Provable's encrypted `/prove/request` — the
+   witness CryptoBox-sealed to the service's ephemeral `/pubkey` key) is
+   the fast path at the cost of the same trust class as the scanner
+   service — OWNER DECISION, not wired.
+
+**THE SHIP — `src/lib/aleo/send.js`:** `parseTokenRecord` (the scanner
+record_plaintext → { owner, amountMicro } pre-flight parse),
+`buildUsdcxTransfer` (the fail-closed build: recipient validation, positive
+bigint amount, the record-owner-must-match-the-signing-key check, the
+amount-cover check, the LIVE freezelist root fetch + the record OWNER's
+bracket proofs, then `buildExecutionTransaction` with the EXACT four
+inputs `[recipient, amountu128, recordPlaintext, proofs]`, public-fee mode
+`privateFee: false` + `priorityFee` passthrough) and
+`submitUsdcxTransaction` (broadcast via the network client). The
+ProgramManager is CACHED per network (the synthesized keys ride it) and is
+constructed on the UNSCOPED `apiBase` — the ProgramManager's NetworkClient
+appends the `/testnet` segment ITSELF; passing the network-scoped url
+DOUBLES it (a live-caught 404) — `apiBase` added to ALEO_NETWORKS.
+Spec `aleo-send.spec.js`: 10 tests (the record parse + the fail-closed
+gates + the exact wiring + the apiBase pin + the manager cache + the
+submit path), SDK + freezelist mocked at their boundaries.
+
+**THE FUNDED-TEST RECIPE (the next live milestone):** the golden account
+`aleo1ja4vpq…` needs testnet CREDITS (faucet.aleo.org — Cloudflare-
+protected, browser-only; drive it with the VM's portable Chrome if the
+direct API fails) → a `credits.aleo/transfer_private` measures the FULL
+local-proving pipeline with a REAL record (state path + function keys +
+proof) → then a REAL USDCx record (the xReserve Sepolia bridge with a
+free Circle dev key, or an existing holder's transfer) exercises
+`buildUsdcxTransfer` end-to-end. The send-path UI (the Send surface) is
+deliberately NOT wired yet — the funded testnet test first proves the lib,
+then the store action + the Send panel follow.
+
+
+### 13.14 THE GAS MODEL RULING + THE DEX-WATCH STANDING GOAL (owner orders, 2026-12-11)
+
+**THE GAS TOKEN: `credits`** — Aleo's native fee token (the `credits.aleo`
+program, microcredits; 1M = 1 credit). Every Aleo transaction consumes a
+fee: publicly (the account's public credit balance — send.js v1's
+`privateFee: false`) or privately (a credits record spent into the fee).
+
+**THE ACQUISITION REALITY (researched live, 2026-12-11):**
+- NO instant-swap DEX carries ALEO: ChangeNOW (1,337 currencies — BCH
+  listed, ALEO ABSENT), SimpleSwap (absent), SideShift (none).
+- NO trustless BCH↔Aleo bridge exists (unrelated chains, no shared trust
+  root; nothing found on either network).
+- What EXISTS: CEX listings — **Gate.io (ALEO spot ACTIVE + NATIVE Aleo
+  credits withdrawals: deposit/withdraw/trade all enabled — verified via
+  the public API)** and **MEXC (ALEOUSDT — verified)**. The ecosystem's
+  actual gas-acquisition rail today.
+- NO on-chain conversion inside USDCx: the full function list
+  (mint/burn/transfers/approve/pause/join/split/token_info) has NO
+  credits-conversion function; credits.aleo is transfers/fees/bonding
+  only. USDCx cannot be swapped for gas on-chain.
+
+**THE MAINNET MODEL (the owner's ruling): `PUSD`|`MUSD` → `BCH` → `ALEO`**
+— Cauldron.Quest for the stable→BCH leg (non-custodial, in-wallet), then
+the CEX hop (custodial: sell BCH for ALEO, withdraw credits to the
+wallet's aleo1 address). The CEX hop is unavoidable today; the wallet
+deep-links + instructs it and is HONEST that it is a third-party rail.
+
+**⭐ STANDING GOAL FOR THIS INTEGRATION (the owner's NOTE, verbatim
+order 2026-12-11): keep a lookout AND inquire about DEX options for
+ALEO.** A non-CEX (ideally non-custodial) BCH→ALEO rail replaces the CEX
+hop in the model above. Check: new instant-swap listings (ChangeNOW/
+SimpleSwap/SideShift pairs), Aleo-native DEX programs (a credits↔token
+swap program on-chain), and the official ecosystem (Circle/Provable
+announcements). Re-verify at every Aleo session.
+
+**THE RECEIVE-PAGE DESIGN RULING (the owner's model, for the upcoming
+UI/UX discussion):** the default list = the STABLECOINS ONLY (PUSD, MUSD,
+USDCx); BCH hidden (Cauldron swap exists), credits hidden (the CEX
+acquisition route exists) — receiving USDCx costs ZERO credits (verified:
+the scanner is passive, the SENDER pays), so hiding gas breaks nothing on
+the receive rail. The gas token is surfaced CONTEXTUALLY on the SEND
+side (the fee row + the insufficient-gas state with the acquire flow) —
+hiding ≠ never showing; every mainnet send/bridge-out consumes real
+credits. Testnet/Sepolia: an "additional assets" list/search covers the
+long tail.
+
+**THE FUNDED TEST (the owner sent 10 testnet credits, public):** balance
+10,000,000u64 microcredits verified at the golden address. PHASE 1
+CONFIRMED ON-CHAIN: `transfer_public_to_private` 1,000,000u64 → the
+private record (balance mapping 10,000,000 → 8,997,696 = the conversion
++ **2,304 micro FEE — the measured execution fee**); the full build ran
+fee execution → inclusion proofs → proof → broadcast in 458s
+single-threaded node (including the one-time credits function-key
+synthesis). PHASE 2: the production RecordScanner found the record
+(1,000,000 microcredits + the real _nonce) in 0.9s. PHASE 3 (the REAL
+record spend — the state-path inclusion proof, the exact machine a USDCx
+send uses): in flight at session note time.

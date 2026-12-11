@@ -30,6 +30,122 @@
 import { getAleoNetwork, loadAleoSdk } from '@/lib/aleo/account.js'
 
 /*
+ * Parse the PUBLIC credit balance mapping response — the explorer serves
+ * the value as a Leo literal string ('"10000000u64"' — a JSON string whose
+ * body is `<n>u64`); tolerate a raw JSON number too (PURE — unit-tested).
+ */
+export function parsePublicCredits(value) {
+    if (value === null || value === undefined) {
+        return '0'
+    }
+
+    const match = String(value).match(/(\d+)u64/)
+
+    if (match) {
+        return match[1]
+    }
+
+    if (/^\d+$/.test(String(value).trim())) {
+        return String(value).trim()
+    }
+
+    return '0'
+}
+
+/*
+ * Parse owned credits.aleo records into a private-balance summary (PURE).
+ * A credits plaintext looks like:
+ *   { owner: aleo1….private, microcredits: 1000000u64.private, _nonce: …group.public }
+ */
+export function parseCreditsRecords(records, address) {
+    let balanceMicro = BigInt(0)
+    let recordCount = 0
+
+    for (const record of Array.isArray(records) ? records : []) {
+        const plaintext = record && record.record_plaintext
+
+        if (typeof plaintext !== 'string' || plaintext.indexOf('microcredits:') === -1) {
+            continue
+        }
+
+        const ownerMatch = plaintext.match(/owner:\s*(aleo1[a-z0-9]{58})/)
+        const amountMatch = plaintext.match(/microcredits:\s*(\d+)u64/)
+
+        if (!ownerMatch || !amountMatch || ownerMatch[1] !== address) {
+            continue
+        }
+
+        balanceMicro += BigInt(amountMatch[1])
+        recordCount += 1
+    }
+
+    return { balanceMicro: balanceMicro.toString(), recordCount }
+}
+
+/*
+ * Scan the account's ALEO (credits) gas balance — BOTH sides (verified
+ * live on testnet 2026-12-11, the funded probe):
+ *  · the PUBLIC credit balance: the explorer mapping
+ *    {api}/program/credits.aleo/mapping/account/{address} (a plain GET);
+ *  · the PRIVATE credits records: the same RecordScanner machinery as
+ *    the USDCx scan, filtered to credits.aleo / credits records, unspent.
+ * Returns { publicMicro, privateMicro, totalMicro } — strings (BigInt-safe).
+ */
+export async function scanAleoCredits({ viewKey, address, network = 'mainnet' }) {
+    if (!viewKey || !address) {
+        throw new Error('aleo scan: the account keys are required')
+    }
+
+    const net = getAleoNetwork(network)
+
+    /* The public balance (a fetch-shaped call — the network-scoped api). */
+    const response = await fetch(`${net.api}/program/credits.aleo/mapping/account/${address}`)
+
+    if (!response.ok) {
+        throw new Error(`aleo scan: the credits mapping fetch failed (${response.status})`)
+    }
+
+    const publicMicro = parsePublicCredits(await response.json())
+
+    /* The private records (the production RecordScanner path). */
+    const { ViewKey, RecordScanner } = await loadAleoSdk(net.key)
+
+    const viewKeyObj = ViewKey.from_string(viewKey)
+
+    const scanner = new RecordScanner({
+        url: net.scanner,
+        viewKeys: [viewKeyObj],
+        decryptEnabled: true,
+    })
+
+    const registration = await scanner.register(viewKeyObj, 0)
+
+    if (!registration || registration.ok !== true) {
+        throw new Error(`aleo scan: registration failed — ${JSON.stringify(registration && registration.error)}`)
+    }
+
+    const owned = await scanner.owned({
+        filter: { programs: ['credits.aleo'], records: ['credits'] },
+        unspent: true,
+    })
+
+    if (!owned || owned.ok !== true) {
+        throw new Error(`aleo scan: the credits scan failed — ${JSON.stringify(owned && owned.error)}`)
+    }
+
+    const parsed = parseCreditsRecords(owned.data, address)
+
+    const totalMicro = BigInt(publicMicro) + BigInt(parsed.balanceMicro)
+
+    return {
+        publicMicro,
+        privateMicro: parsed.balanceMicro,
+        recordCount: parsed.recordCount,
+        totalMicro: totalMicro.toString(),
+    }
+}
+
+/*
  * Parse owned usdcx Token records into a balance summary (PURE — exported
  * for direct unit testing).
  *

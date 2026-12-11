@@ -51,9 +51,10 @@ const ALEO_ACCOUNT = {
     address: ALEO_ADDRESS,
 }
 
-const { deriveAleoMock, scanAleoMock } = vi.hoisted(() => ({
+const { deriveAleoMock, scanAleoMock, creditsAleoMock } = vi.hoisted(() => ({
     deriveAleoMock: vi.fn(),
     scanAleoMock: vi.fn(),
+    creditsAleoMock: vi.fn(),
 }))
 
 vi.mock('@/lib/aleo/account.js', async (importOriginal) => {
@@ -65,6 +66,7 @@ vi.mock('@/lib/aleo/account.js', async (importOriginal) => {
 
 vi.mock('@/lib/aleo/scan.js', () => ({
     scanUsdcxRecords: scanAleoMock,
+    scanAleoCredits: creditsAleoMock,
     parseTokenRecords: vi.fn(),
 }))
 
@@ -127,6 +129,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         deriveAleoMock.mockReset()
         deriveAleoMock.mockResolvedValue(ALEO_ACCOUNT)
         scanAleoMock.mockReset()
+        creditsAleoMock.mockReset()
     })
 
     it('offers exactly PUSD, MUSD then USDCx — in the owner-specified order', () => {
@@ -217,6 +220,53 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         /* The 2-decimal balance + the record count. */
         expect(wrapper.text()).toContain('USDCx balance: 2.50')
         expect(wrapper.text()).toContain('2 records')
+    })
+
+    it('shows the PERSISTENT insufficient-gas notice when ALEO cannot cover future fees (owner order 2026-12-11)', async () => {
+        creditsAleoMock.mockResolvedValue({ publicMicro: '10000', privateMicro: '0', recordCount: 0, totalMicro: '10000' })
+
+        const wrapper = mountReceive()
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+
+        /* The prominent error-container banner — persistent state, not a toast. */
+        expect(wrapper.text()).toContain('Not enough ALEO (credits) to send or swap USDCx')
+        expect(wrapper.text()).toContain('Receiving works — senders pay the fees')
+        expect(wrapper.text()).not.toContain('Low ALEO balance for gas')
+    })
+
+    it('shows the SOFTER low-gas notice when the balance is present but thin', async () => {
+        creditsAleoMock.mockResolvedValue({ publicMicro: '100000', privateMicro: '0', recordCount: 0, totalMicro: '100000' })
+
+        const wrapper = mountReceive()
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+
+        expect(wrapper.text()).toContain('Low ALEO balance for gas')
+        expect(wrapper.text()).toContain('0.10 ALEO')
+        expect(wrapper.text()).not.toContain('Not enough ALEO (credits)')
+    })
+
+    it('shows NO gas notice when the gas is comfortable (or not yet fetched)', async () => {
+        /* Comfortable: the funded balance shape (the golden account's real
+           testnet state after the owner's 10-credit top-up). */
+        creditsAleoMock.mockResolvedValue({ publicMicro: '8997696', privateMicro: '1000000', recordCount: 1, totalMicro: '9997696' })
+
+        const wrapper = mountReceive()
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+
+        expect(wrapper.text()).not.toContain('Not enough ALEO')
+        expect(wrapper.text()).not.toContain('Low ALEO balance')
+
+        /* Not-yet-fetched (unknown) also renders no notice. */
+        creditsAleoMock.mockResolvedValue(null)
+        const wrapper2 = mountReceive()
+        await tabButtons(wrapper2)[2].trigger('click')
+        await flushPromises()
+
+        expect(wrapper2.text()).not.toContain('Not enough ALEO')
+        expect(wrapper2.text()).not.toContain('Low ALEO balance')
     })
 
     it('USDCx scan failures keep the view usable (displayError carries the message)', async () => {

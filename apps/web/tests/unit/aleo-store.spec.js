@@ -10,9 +10,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 
-const { deriveMock, scanMock } = vi.hoisted(() => ({
+const { deriveMock, scanMock, creditsMock } = vi.hoisted(() => ({
     deriveMock: vi.fn(),
     scanMock: vi.fn(),
+    creditsMock: vi.fn(),
 }))
 
 vi.mock('@/lib/aleo/account.js', async (importOriginal) => {
@@ -24,6 +25,7 @@ vi.mock('@/lib/aleo/account.js', async (importOriginal) => {
 
 vi.mock('@/lib/aleo/scan.js', () => ({
     scanUsdcxRecords: scanMock,
+    scanAleoCredits: creditsMock,
     parseTokenRecords: vi.fn(),
 }))
 
@@ -227,5 +229,73 @@ describe('store/modules/aleo — resetAleo (the logout/teardown path)', () => {
         const persisted = JSON.parse(raw)
 
         expect(persisted.aleo).toBeUndefined()
+    })
+})
+
+
+describe('store/modules/aleo — fetchCredits (the ALEO gas balance + the gas-state getter)', () => {
+    beforeEach(async () => {
+        store.profile.ms = ENTROPY
+        deriveMock.mockResolvedValue(ACCOUNT)
+        await facade.dispatch('aleo/initAleo')
+    })
+
+    it('scans BOTH sides (public mapping + private records) and records the totals', async () => {
+        creditsMock.mockResolvedValue({ publicMicro: '8997696', privateMicro: '1000000', recordCount: 1, totalMicro: '9997696' })
+
+        const result = await facade.dispatch('aleo/fetchCredits')
+
+        expect(creditsMock).toHaveBeenCalledWith({
+            viewKey: ACCOUNT.viewKey,
+            address: ACCOUNT.address,
+            network: 'mainnet',
+        })
+
+        expect(result.totalMicro).toBe('9997696')
+        expect(facade.state.aleo.creditsPublicMicro).toBe('8997696')
+        expect(facade.state.aleo.creditsPrivateMicro).toBe('1000000')
+        expect(facade.getters['aleo/getCreditsTotalMicro']).toBe('9997696')
+    })
+
+    it('classifies the gas state: unknown → insufficient → low → ok (the provisional thresholds)', async () => {
+        /* unknown before any fetch. */
+        expect(facade.getters['aleo/getGasState']).toBe('unknown')
+
+        /* insufficient: 10,000 < 25,000 micro. */
+        facade.commit('aleo/setCreditsScan', { publicMicro: '10000', privateMicro: '0', totalMicro: '10000' })
+        expect(facade.getters['aleo/getGasState']).toBe('insufficient')
+
+        /* low: 100,000 < 250,000 micro. */
+        facade.commit('aleo/setCreditsScan', { publicMicro: '100000', privateMicro: '0', totalMicro: '100000' })
+        expect(facade.getters['aleo/getGasState']).toBe('low')
+
+        /* ok: the funded golden-account shape. */
+        facade.commit('aleo/setCreditsScan', { publicMicro: '8997696', privateMicro: '1000000', totalMicro: '9997696' })
+        expect(facade.getters['aleo/getGasState']).toBe('ok')
+    })
+
+    it('throws (not a silent no-op) before the account is initialized', async () => {
+        facade.commit('aleo/setReset')
+
+        await expect(facade.dispatch('aleo/fetchCredits')).rejects.toThrow('not initialized')
+    })
+
+    it('rethrows WITHOUT displayError (the aux-state deviation — a failed gas check never clobbers a real toast)', async () => {
+        creditsMock.mockRejectedValue(new Error('mapping down'))
+
+        await expect(facade.dispatch('aleo/fetchCredits')).rejects.toThrow('mapping down')
+
+        expect(facade.state.system.em).toBeNull()
+    })
+
+    it('resetAleo clears the credits state', async () => {
+        facade.commit('aleo/setCreditsScan', { publicMicro: '1', privateMicro: '2', totalMicro: '3' })
+
+        facade.commit('aleo/setReset')
+
+        expect(facade.state.aleo.creditsPublicMicro).toBeNull()
+        expect(facade.state.aleo.creditsPrivateMicro).toBeNull()
+        expect(facade.state.aleo.creditsTotalMicro).toBeNull()
+        expect(facade.getters['aleo/getGasState']).toBe('unknown')
     })
 })
