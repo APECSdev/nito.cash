@@ -1304,3 +1304,53 @@ changes (mapping balances / record scans) are the confirmation oracle.
 microcredits public (+ the old private credits records); account #1 =
 3 USDCx private. Test-USDCx acquisition is SOLVED (faucet → bridge →
 mint; repeatable at will).
+
+
+### 13.18 THE FINAL SESSION STATE (2026-12-11, fifth session end — READ FIRST next session)
+
+**HEAD = `d8079e3` (pushed). This window's commits:** `5e51611` (the key
+mirror — send.js mirror mode + the 272 MB/76 MB testnet keys live on
+prover.nito.cash + the 54.7s-vs-919s validation) · `8d6c5ac` (docs §13.16)
+· `d8079e3` (docs §13.17 — the funded acceptance). The AGENTS.md now carries
+a dedicated Aleo USDCx rail section (the shipped state, the key mirror, the
+fees, the landmines, the remaining work) + the roadmap bullet is updated
+(all milestones SHIPPED); docs/USDCX-ALEO.md carries the verified CURRENT
+acquisition flow + the integration status.
+
+**THE MISSION IS COMPLETE — every acceptance gate passed on-chain:**
+- The Circle rail acquisition: faucet → usdcx.aleo.org testnet bridge →
+  the AUTOMATIC ~15-min mint (PUBLIC USDCx). Repeatable at will.
+- The full private lifecycle with the PRODUCTION lib: conversion (76 MB
+  key) → masked cross-account transfer (272 MB key + freezelist proofs)
+  → both sides' production scans (§13.17).
+- The key mirror: the design, the synthesis path, the live byte-exact
+  serving, the warm-key validation (§13.15).
+
+**THE NEXT SESSION'S ALEO WORK, in order:**
+1. **THE SEND-UI WIRING** — the store action (submitUsdcxAction mirroring
+   the scan wiring; gas-state display; the onStage-style progress for the
+   ~1-2-min browser build) + the Send.vue USDCx panel (recipient, amount
+   in USDCx 6-decimal units, a SMALL per-weight priority fee default
+   per §13.17's landmine, the gas surfaced contextually per the owner's
+   receive-page ruling).
+2. **THE RECEIVE-SIDE CONVERSION surface** — bridge funds arrive PUBLIC;
+   surface the shield-into-the-private-rail action (the 76 MB key is
+   already mirrored; add its USDCX_KEY_MIRROR entry when the lib lands).
+3. **THE MAINNET MIRROR** — synthesize the usdcx_stablecoin.aleo pairs via
+   executeFunctionOffline (same recipe, the mainnet wasm import), release
+   aleo-keys-mainnet-v1, the Worker pins, `USDCX_KEY_MIRROR.mainnet`.
+4. **THE MAINNET FROZEN-LIST ACQUISITION** (§13.10's open item — the
+   rotation-window handling).
+5. **THE RECEIVE-PAGE REDESIGN** (the owner's model: stablecoins default
+   — PUSD, MUSD, USDCx; BCH hidden behind the Cauldron swap; credits
+   surfaced contextually; testnet/Sepolia gets the additional-assets
+   list).
+6. ⭐ **THE DEX-WATCH** (the standing owner goal): re-check ALEO carriers
+   on ChangeNOW/SimpleSwap/SideShift + Aleo-native swap programs.
+
+**THE STANDING DISCIPLINES (unchanged + the new ones):** the literal SDK
+specifiers; the unscoped apiBase; the scanner as the PULL index; the
+per-weight priority-fee rule; the fresh-view-key ~10-min scanner lag in
+the receive UX; state changes (not the explorer's tx JSON) as the
+confirmation oracle; frozen lockfile; VM for builds/tests; stage explicit
+paths (the parallel team's Ledger/PQAI work shares the tree).

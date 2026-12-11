@@ -20,7 +20,9 @@ live). This informs the wallet's private-stablecoin rail decision (Milestone 1).
   deposits/withdrawals, and enables seamless 1:1 transfers between USDCx and the
   broader USDC ecosystem.
 - **Acquisition:** bridge existing USDC from a supported network (e.g. Ethereum) to
-  Aleo via xReserve.
+  Aleo via xReserve. (Verified current flow: `usdcx.aleo.org` / `developers.circle.com/xreserve`;
+  the older `xreserve.xyz` domain is EXPIRED. Testnet delivers PUBLIC USDCx — see the
+  integration-status section below.)
 - **Caveat:** USDCx is private ONLY on Aleo. "Transactions involving USDCx on
   non-Aleo chains are not private by default."
 - Hardware-wallet support exists: private USDCx transactions on **Ledger** (per
@@ -53,12 +55,28 @@ the **sovereign BCH-native** path (no foreign-chain bridge, keeps value on BCH).
 They are complementary: USDCx for mainstream private-USD, the BCH pool for
 BCH-native privacy. Both fit the 4-wallet model as "Privacy" rail options.
 
-## Integration implications (if adopted)
+## Integration status — ALL MILESTONES SHIPPED + THE FUNDED ACCEPTANCE PASSED (2026-12-11)
 
-- Aleo account support (Aleo key/address scheme, record model, view keys).
-- xReserve bridging (USDC from Ethereum → Aleo).
-- Aleo client-side proving (SnarkVM) — analogous to our `lib/pool/prover.js` but
-  for Aleo's zkVM.
+Every item below from "Integration implications" is DONE and proven live on-chain —
+full dossier in `docs/ZANO-FUSD-INTEGRATION-HANDOFF-2026-12-11-NITO.md` (§13.6–§13.17):
+
+- **Aleo account support**: local key derivation from the wallet entropy, view keys,
+  the record model — `src/lib/aleo/account.js` + the production RecordScanner scan
+  (`scan.js`), verified live both sides.
+- **xReserve bridging**: the CURRENT flow verified end-to-end — `faucet.circle.com`
+  (test-USDC on Sepolia) → the bridge (ui: `usdcx.aleo.org`; docs:
+  `developers.circle.com/xreserve` — **`xreserve.xyz` is an EXPIRED parked domain**) →
+  the mint is AUTOMATIC (~15 min on testnet) and delivers a **PUBLIC USDCx balance**;
+  `transfer_public_to_private` (our mirrored key) converts to the private rail.
+  Mainnet: deposit real USDC → real USDCx on Aleo mainnet.
+- **Client-side SnarkVM proving**: in-browser wasm proving with our **key mirror**
+  (the proving/verifying pairs pre-synthesized ONCE and served from
+  `prover.nito.cash/assets/` — 272 MB transfer_private + 76 MB conversion — the BCH
+  zkey pattern; a one-time download replaces a ~20-minute in-wasm synthesis).
+- **The funded acceptance**: bridge → public → private conversion → the production
+  `buildUsdcxTransfer` → **3 USDCx delivered MASKED cross-account** → the recipient's
+  production scan decrypted its record. Fees flat: conversion ~2,304 · transfer_private
+  **4,611 micro** ≈ $0.00008.
 
 ## Sources
 

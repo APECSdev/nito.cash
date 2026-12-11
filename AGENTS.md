@@ -339,6 +339,62 @@ from a Ledger are UPSTREAM-BLOCKED; what shipped instead):**
   encoder — takes the category in DISPLAY order, reverses it on-chain; verified byte-exact vs
   the real 3221e712… out0). Keep it in mind for any future token-output construction.
 
+## The Aleo USDCx Rail (the 2nd privacy stablecoin — THE FUNDED ACCEPTANCE PASSED 2026-12-11)
+
+**The complete state, verified live on Aleo testnet. The full session-by-session dossier is
+`docs/ZANO-FUSD-INTEGRATION-HANDOFF-2026-12-11-NITO.md` (§13.6–§13.17) — READ §13.17 + §13.16
+FIRST in any Aleo session.**
+
+- **Architecture**: same client-side-SPA discipline as the rest of the app — the Aleo keys derive
+  LOCALLY from the wallet entropy (domain `nito-aleo/v1/account`, account index — `src/lib/aleo/account.js`),
+  the `@provablehq/wasm` SDK does the SnarkVM proving IN THE BROWSER, and the public explorer
+  (`api.explorer.provable.com/v1/{network}`) + the record scanner (`edge.provable.com/api/scanner`)
+  are read-only indexers. **Literal SDK specifiers** (`@provablehq/sdk/testnet.js` etc.) — rolldown
+  rejects the alias forms; NEVER swap them.
+- **Programs (pinned)**: testnet `test_usdcx_stablecoin.aleo` (+ `test_usdcx_freezelist.aleo`,
+  `test_usdcx_multisig_core.aleo`, `merkle_tree.aleo`) / mainnet `usdcx_stablecoin.aleo` —
+  USDCx is Circle-issued via xReserve (the mint authority is their multisig; NOBODY else can mint).
+  6 decimals. The testnet freezelist root is the EMPTY tree (everyone permitted; provable from the
+  root alone); mainnet's frozen-list ACQUISITION remains the open mainnet work item.
+- **THE KEY MIRROR (the perf design)**: the USDCx proving keys are NOT on Circle's CDN — the wallet
+  FETCHES our pre-synthesized pairs from `prover.nito.cash/assets/` (release `aleo-keys-testnet-v1`;
+  the BCH zkey pattern): `transfer_private` 272 MB (sha256 3c2f8dc9…) + `transfer_public_to_private`
+  76 MB (188e44aa…). One-time download, persisted in the keyProvider store; sends then skip the
+  ~20-min in-wasm synthesis. `src/lib/aleo/send.js` (`USDCX_KEY_MIRROR` + `loadUsdcxKeys` +
+  `keyMode: 'mirror'|'local'`, mirror default, outage → in-wasm fallback). The credits.aleo +
+  inclusion keys come from Provable's official CDN (parameters.provable.com — the SDK fetches
+  them natively in the browser).
+- **THE ACCEPTANCE (all on-chain, §13.17)**: the owner bridged 10 test-USDCx via the CURRENT
+  Circle flow → **public balance** → `transfer_public_to_private` (our 76 MB key) → **private Token
+  record** → the production `buildUsdcxTransfer` (the 272 MB key + the freezelist proofs) → **3 USDCx
+  delivered MASKED cross-account** (7 change back) → the recipient's production scan DECRYPTED its
+  record. Fees: conversion ~2,304 · USDCx transfer_private **4,611 micro** (≈ $0.00008) — flat.
+- **The shipped lib surface** (`src/lib/aleo/`): `account.js` (derivation + `formatCredits` + the gas
+  constants), `scan.js` (`scanAleoCredits` + `scanUsdcxRecords` — the RecordScanner, both verified
+  live), `freezelist.js` (the root-pinned proof gate), `send.js` (`parseTokenRecord`,
+  `buildUsdcxTransfer`, `submitUsdcxTransaction`, the per-network ProgramManager on the UNSCOPED
+  `apiBase`). Store: the `aleo` module (`fetchCredits`, `getGasState` — thresholds 25k/250k) + the
+  persistent M3 gas banners on Receive (the owner order: never toasts).
+- **The golden testnet account**: `aleo1ja4vpq9q4wjws3tkwdwxcd0hvudyaake978lr5lg99lfzv3d5g8qwg9e9v`
+  (entropy `ab`×32) — ~8.99M microcredits public + 7 USDCx private; the account-#1 sibling
+  `aleo1psuefm…` holds 3 USDCx. Acquisition is SOLVED + repeatable: faucet.circle.com → the
+  xReserve bridge (usdcx.aleo.org / developers.circle.com/xreserve — **xreserve.xyz is an EXPIRED
+  parked domain**) → ~15-min automatic mint. The bridge delivers PUBLIC — the conversion is part of
+  the product surface.
+- **The landmines (§13.15–13.17)**: Aleo's priority fee is **PER WEIGHT UNIT** (a naive 50,000 on
+  the heavy transfer = 9 credits = broadcast-REJECTED "insufficient balance"; sized 1,000–5,000
+  it is ~0.2–0.9 credits and dominant — the send UI must size it per-weight); zero-priority heavy txs
+  can starve ~2h on mostly-empty testnet blocks; a fresh view key's records take ~10 min to surface
+  in the scanner; the explorer's execute-tx JSON NEVER carries a block field (state changes are the
+  confirmation oracle); `synthesizeKeyPair` runs the full trace (use `executeFunctionOffline` +
+  `QueryOption.offlineQuery(new OfflineQuery(h, sr1…))`, prove=false + cache=true → `getKeys()`);
+  the SDK docstring's `fetchKeys` does not exist (the real API is `fetchRemoteKeys(proverUrl,
+  verifierUrl, cacheKey)`, POSITIONAL); the record plaintext REQUIRES `_nonce`.
+- **Remaining**: the send-path UI (store action + Send panel — the lib is fully proven), the
+  receive-side conversion surface, the mainnet key pair mirror, the mainnet frozen-list
+  acquisition, and the receive-page redesign per the owner's model (stablecoins default; BCH hidden
+  behind the Cauldron swap; credits surfaced contextually).
+
 ## In-Flight: Responsive UI (Tablet + Desktop)
 
 The app was designed mobile-first; a responsive pass for **larger screens (Tablet and Desktop)**
@@ -368,10 +424,13 @@ Items on the **immediate roadmap** (informed by a feature-parity review of the S
   COMPLEMENTARY to the BCH-native pool — USDCx for mainstream private-USD, the BCH pool for
   BCH-native privacy (the framing in docs/USDCX-ALEO.md). It is an Aleo-NATIVE ZK asset
   (SnarkVM records — NOT an EVM asset): MetaMask only serves the xReserve bridge's SOURCE side
-  (USDC on Ethereum), never for holding/using USDCx. Integration milestones: Aleo account/
-  view-key support, xReserve bridging, client-side SnarkVM proving. MetaMask integration v1
-  SHIPPED (commits 9e4a859 + f246fea): EIP-1193 connect + live session + Settings UI + the
-  'Connect your wallet' modal row — the EVM side door for bridged assets.
+  (USDC on Ethereum), never for holding/using USDCx. **ALL original integration milestones are
+  SHIPPED (2026-12-11) — the funded end-to-end acceptance PASSED on-chain: bridge → public
+  balance → private conversion → masked cross-account transfer → recipient-side record decrypt
+  (§13.17 of docs/ZANO-FUSD-INTEGRATION-HANDOFF-2026-12-11-NITO.md). See the dedicated section
+  below for the current state.** MetaMask integration v1 SHIPPED (commits 9e4a859 + f246fea):
+  EIP-1193 connect + live session + Settings UI + the 'Connect your wallet' modal row — the EVM
+  side door for bridged assets.
 - **WalletConnect v2 — NOTED FOR A FUTURE INTEGRATION** (user's order, 2026-12-04, explicitly
   deferred, NOT today): the mobile-wallet reach (MetaMask mobile, Trust, … — no browser
   extension exists on phones). When it lands it needs: the @walletconnect SDK dependency
