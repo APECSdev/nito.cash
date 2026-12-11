@@ -507,8 +507,8 @@ this is the next Aleo session's mission, spec'd.
 
 ### 12.3 WC v2 WITHOUT packages — PROCEEDED; the foundation is BUILT
 
-**Shipped this session (35/35 spec tests passing on the dev host; the full VM
-suite + build gate pending — see 12.6):**
+**Shipped this session (41/41 spec tests passing locally; the full VM suite +
+build VERIFIED GREEN — see 12.6; commits `3e16d5c` + `86840aa`):**
 - `apps/web/src/lib/wc2/crypto.js` — the envelope codec pinned BYTE-FOR-BYTE
   against the DEPLOYED SDK (@walletconnect/utils@2.26.1 + relay-auth@1.1.0
   tarballs, fetched + inspected today): chacha20poly1305 envelopes, type
@@ -529,13 +529,18 @@ suite + build gate pending — see 12.6):**
   DID-JWT sample as a format oracle), `tests/unit/wc2-pairing-relay.spec.js`
   (MockWebSocket JSON-RPC contract), `tests/unit/receive-assets.spec.js` (12.5).
 
-**The next WC v2 increment (recorded):** the Sign-client state machine
-(wc_sessionPropose → settle → request/response; specs at
-docs/specs/clients/sign), the store module + QR pairing UI (the metamask.js
-pattern), a FREE WalletConnect Cloud projectId (cloud.walletconnect.com — the
-current relay infra expects one; whether it connects without one is
-UNVERIFIED), and LIVE interop (scan the pairing QR with MetaMask mobile —
-needs a phone; the codec is SDK-pinned so risk is bounded to protocol details).
+**The SignClient IS included in this session's build** (`wc2/sign.js`): the
+full dApp-side connect flow per session-proposal.md (propose → responder key →
+derived session topic → settle → ACK) + wc_sessionRequest / wc_sessionPing /
+wc_sessionDelete with the IRN ttl/tags from rpc-methods.md — pinned by
+`wc2-sign.spec.js` (a protocol-level scripted-wallet simulation).
+
+**The next WC v2 increment (recorded):** the store module + QR pairing UI
+(the metamask.js pattern — session-only, never persisted), a FREE WalletConnect
+Cloud projectId (cloud.walletconnect.com — the current relay infra expects
+one; whether it connects without one is UNVERIFIED), and LIVE interop (scan
+the pairing QR with MetaMask mobile — needs a phone; the codec is SDK-pinned
+so risk is bounded to protocol details).
 
 ### 12.4 The FINAL Zano verdict — DROPPED ENTIRELY (the owner's round-3 rule)
 
@@ -574,19 +579,21 @@ needs a phone; the codec is SDK-pinned so risk is bounded to protocol details).
 - MUSD's chain-side recognition (category ID pin, balance labeling) is the
   "next round of updates" work (12.1.5 + §1) — the receive surface ships now.
 
-### 12.6 Verification state at handoff time (the honest record)
+### 12.6 Verification — GREEN (the honest record, updated at session end)
 
-- The three new spec files: **35/35 passing on the dev host** (targeted
-  `vitest run`, 2026-12-11).
-- The FULL VM suite + coverage ratchet + `vite build`: **QUEUED, NOT RUN** —
-  the other team's multi6 browser acceptance is LIVE on the apecsdev VM
-  (two headless Chromes + the pq-pool prover + fusion rounds, load ~13/4
-  CPUs) and a full suite/build would interfere with their timing-sensitive
-  run. **DO NOT rebuild `dist-vite/` on the VM while their chromes are up.**
-- The commits for 12.3/12.5 land ONLY after: full VM suite ≥ the ratchet +
-  `vite build` clean + the new specs included. The rsync of the new files to
-  the VM tree is DONE (source-only; their run uses the pre-built dist and is
-  unaffected).
+- First VM attempt: a NICED 2-worker full-suite run while the other team's
+  multi6 browser acceptance was LIVE (load ~13/4 CPUs) — **7 files / 13
+  tests failed, ALL CPU-starvation flakes**: identical file checksums VM↔dev
+  host, and every one of the 5 affected non-multi6 spec files passed 109/109
+  locally with the same code (the timing-marginal specs the AGENTS itself
+  warns about + the heavy multi6 VM-gate tests). The multi6 failures belong
+  to the other team's WIP specs under load, not to this session's files.
+- Clean re-run on the quiet VM: **112 files / 1017 tests PASSED ·
+  coverage 89.53% statements / 91.94% lines (above the 88.9% ratchet) ·
+  `vite build` clean (2020 modules, 10.51s)**.
+- Committed: `3e16d5c` (the Receive picker + its 5-test spec) and `86840aa`
+  (the wc2 protocol core: crypto/pairing/relay/sign + the 3 wc2 specs, 41
+  tests total across this session's four new spec files).
 
 ### 12.7 Round-3 source additions (fetched 2026-12-11)
 
