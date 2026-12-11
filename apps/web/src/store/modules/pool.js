@@ -1764,12 +1764,25 @@ const actions = {
             let account = null
 
             for (const acc of accounts) {
-                const utxos = (await cluster.getUtxosWithTokens(acc.address)).map((u) => ({
+                const rawUtxos = await cluster.getUtxosWithTokens(acc.address)
+                console.log('multi6 hunt:', classId, acc.address.slice(0, 16), 'raw utxos:', Array.isArray(rawUtxos) ? rawUtxos.length + ' [' + rawUtxos.map((u) => (u.txid || u.tx_hash || '').slice(0, 6) + ':' + (u.vout ?? u.tx_pos) + ' ' + String(u.sats ?? u.value) + (u.token || u.token_data ? ' FT' : '')).join(', ') + ']' : String(rawUtxos).slice(0, 160))
+                if (Array.isArray(rawUtxos) && rawUtxos.length && acc === accounts[0]) {
+                    console.log('multi6 hunt row0 FULL:', JSON.stringify(rawUtxos[0], (k, v) => typeof v === 'bigint' ? String(v) + 'n' : v))
+                }
+                const utxos = rawUtxos.map((u) => ({
                     txid: u.txid || u.tx_hash, vout: u.vout ?? u.tx_pos, sats: BigInt(u.sats ?? u.value),
                     token: u.token || (u.token_data ? { category: u.token_data.category, amount: BigInt(u.token_data.amount) } : undefined),
                 }))
+                const tNeed = BigInt(pool.feeSats) + bchAmount + 1000n
+                if (classId === 'T') {
+                    const rows = []
+                    for (const u of utxos) {
+                        rows.push(String(u.sats) + (u.token ? 'FT' : '-') + ':' + String(!u.token && u.sats >= tNeed))
+                    }
+                    console.log('multi6 hunt T rows:', rows.join(' '), '| need:', String(tNeed), '| bch:', String(bchAmount), '| fee:', String(pool.feeSats), '| type:', typeof bchAmount)
+                }
                 const cand = classId === 'T'
-                    ? utxos.find((u) => !u.token && u.sats >= BigInt(pool.feeSats) + bchAmount + 1000n)
+                    ? utxos.find((u) => !u.token && u.sats >= tNeed)
                     : utxos.find((u) => u.token && u.token.category === depCategoryHex && BigInt(u.token.amount) === shape.pvAbs && u.sats >= BigInt(pool.feeSats) + bchAmount + 1000n + (classId === 'DS' ? 1000n : 0n))
                 if (cand) { found = cand; account = acc; break }
             }
@@ -1832,7 +1845,9 @@ const actions = {
                 /* record the wallet's OWN out-notes (with their nk) + mark
                    the in-notes spent. */
                 const startIndex = Number(savedOp.appendIndex ?? witness.appendIndex)
+                console.log('multi6 saveNotes:', witness.outNotes.length, 'out-notes; own ownerPub', String(ownerPub).slice(0, 8)) // eslint-disable-line no-console
                 for (const [i, n] of witness.outNotes.entries()) {
+                    console.log('multi6 saveNotes: out-note', i, 'owner', String(n.ownerPub).slice(0, 8), 'value', String(n.value), (BigInt(n.ownerPub) !== ownerPub) ? '→ OUTBOX' : '→ HOLD') // eslint-disable-line no-console
                     if (BigInt(n.ownerPub) !== ownerPub) {
                         /* the recipient's note is not ours to HOLD — export the
                            packet for out-of-band delivery (recordNote on the
@@ -1859,6 +1874,14 @@ const actions = {
                 for (const n of (shape.inNotes ?? [])) {
                     commit('SPEND_NOTE', { nf: String(nullifierMulti6(BigInt(n.nk), BigInt(n.rho))) })
                 }
+
+                /* Seal the (runtime-only) notes into the persisted ciphertext
+                   — the raw commits above bypass the addNote/spendNote actions
+                   that normally reseal; without this, pool.sealed stays NULL
+                   and every note the action created is lost on the next boot
+                   (measured 2026-12-10: three demo runs lost their DS notes
+                   to exactly this gap). */
+                await reseal({ commit, state })
             },
         })
 
@@ -1945,6 +1968,7 @@ const mutations = {
 
     /* Append one out-of-band delivery packet (the multi6 recipient export). */
     ADD_M6_OUTBOX(state, { packet }) {
+        console.log('multi6 ADD_M6_OUTBOX: pushing packet value', String(packet.value), '→ m6Outbox length', state.m6Outbox.length + 1) // eslint-disable-line no-console
         state.m6Outbox.push(packet)
     },
 }

@@ -175,10 +175,28 @@ export async function scanMulti6Pool({ pool, cluster, onAction }) {
         inState: tipLegs.state, inWA: tipLegs.walkA, inWB: tipLegs.walkB, inFloat: tipLegs.float,
     }
     /* the holdings: category-keyed (display-order hex), the CURRENT leg per
-       category — the tip's out8 (or the deploy's legs at genesis). */
+       category. The TIP TX'S OUTPUTS ARE NOT THE WHOLE STORY: T/E never touch
+       the holdings, so the live leg can sit at an EARLIER action's outpoint
+       (measured live 2026-12-10: after DS→T→E the tip carries NO holdings
+       leg, yet the DS's out8 is the live one the U must spend — Hush's own
+       matrix proves the model: their E 7a38fae1 emits no holdings output and
+       their U 7e4ee58a still spends their DS's leg). Fold per category: an
+       action first SPENDS the tracked leg if it appears among its inputs,
+       then its own H-locked fungible outputs become the new legs (DS spawns
+       a category, DE re-emits it bigger, U pays out publicly and drops it). */
     const holdings = {}
-    for (const h of [...(ordered.length ? [] : genesisLegs.holdings), ...tipLegs.holdings]) {
+    for (const h of genesisLegs.holdings) {
         holdings[h.category] = { txid: h.txid, vout: h.vout, sats: h.sats, category: h.category, ftAmount: h.ftAmount }
+    }
+    for (const a of ordered) {
+        const spentHere = new Set(a.tx.inputs.map((inp) => outpointOf(binToHex(inp.outpointTransactionHash), Number(inp.outpointIndex))))
+        for (const cat of Object.keys(holdings)) {
+            const leg = holdings[cat]
+            if (spentHere.has(outpointOf(leg.txid, leg.vout))) delete holdings[cat]
+        }
+        for (const h of classifyOutputs(a.txid, a.tx.outputs).holdings) {
+            holdings[h.category] = { txid: h.txid, vout: h.vout, sats: h.sats, category: h.category, ftAmount: h.ftAmount }
+        }
     }
 
     return {

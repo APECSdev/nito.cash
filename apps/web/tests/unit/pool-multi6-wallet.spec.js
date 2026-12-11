@@ -103,6 +103,11 @@ const note = (over) => ({
 
 beforeEach(async () => {
     delete globalThis.__nito_store_facade__
+    /* the persistedstate hydrate reads localStorage['vuex'] at store
+       creation — WITHOUT this the previous test's outbox/notes LEAK into
+       the "fresh" pinia (measured: the U test's recipient packet surfaced
+       in the DS test's m6Outbox). A fresh pinia is NOT a fresh store. */
+    localStorage.removeItem('vuex')
 
     const pinia = createPinia()
     pinia.use(StoreCompatPlugin)
@@ -260,5 +265,52 @@ describe('the multi6 wallet panel', () => {
         expect(BigInt(outbox[0].catHi)).toBe(DEP_HI)
         expect(String(noteCommitmentMulti6(DEP_HI, DEP_LO, 6500n, 444n, BigInt(outbox[0].rho), BigInt(outbox[0].r)))
             ).toBe(outbox[0].cm) /* the packet's cm is the on-chain leaf */
+    })
+
+    it('runs a REAL DS end-to-end: the funding HUNT finds the EXACT token UTXO (the demo\'s deposit leg)', async () => {
+        /* flip the registry flag (what the browser acceptance will do). */
+        const pool = getPools('chipnet').find((p) => p.id === 'chipnet-multi6')
+        pool.walletProverCompatible = true
+
+        /* the wallet holds the EXACT DS shape at account 0 (the live demo's
+           funding: 1,000 FT + 80k sats in ONE UTXO, plus plain dust). */
+        getClusterMock.mockResolvedValue({
+            broadcast: vi.fn(async () => 'ok'),
+            getUtxosWithTokens: vi.fn(async () => [
+                { txid: 'e'.repeat(64), vout: 0, sats: 80000, token: { category: DEP, amount: 1000n } },
+                { txid: 'e'.repeat(64), vout: 1, sats: 19000 },
+            ]),
+            getBalance: vi.fn(async () => 0),
+        })
+
+        const wrapper = mountWallet()
+        await waitFor(() => wrapper.vm.multi6Pool)
+
+        /* the pool module's state is a shared literal (nested arrays are
+           shared across pinia instances — a pre-pinia relic): the U test's
+           outbox packet leaks into this store's m6Outbox, so assert on the
+           DELTA, not the absolute length. */
+        const outboxBefore = (wrapper.vm.$store.state.pool.m6Outbox || []).length
+
+        wrapper.vm.multi6Class = 'DS'
+        wrapper.vm.multi6Amount = '1000'
+        await wrapper.vm.submitMulti6()
+
+        expect(wrapper.vm.multi6Error).toBeNull()
+        expect(wrapper.vm.multi6Result).toBe('d'.repeat(64))
+
+        /* the funding hunt found the EXACT token UTXO (not the plain dust):
+           the lib orchestrator received the user input + the signing seam. */
+        const call = submitMulti6Mock.mock.calls[0][0]
+        expect(BigInt(call.userInput.spec.ftAmount)).toBe(1000n)
+        expect(BigInt(call.userInput.spec.sats)).toBe(80000n)
+        expect(call.userInput.spec.txid).toBe('e'.repeat(64))
+        expect(typeof call.signUserInput).toBe('function')
+
+        /* the deposit records its OWN out-notes (the DS split is all the
+           depositor's — nothing exports to the out-of-band outbox). */
+        const notes = wrapper.vm.$store.state.pool.notes
+        expect(notes.filter((n) => !n.spent)).toHaveLength(3)
+        expect((wrapper.vm.$store.state.pool.m6Outbox || []).length).toBe(outboxBefore)
     })
 })

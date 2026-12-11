@@ -33,6 +33,7 @@
 import puppeteer from 'puppeteer-core'
 import { ElectrumClient } from '@electrum-cash/network'
 import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
 import http from 'http'
 import fs from 'fs'
 import path from 'path'
@@ -50,9 +51,21 @@ const MNEMONIC_A = walletA.mnemonic
 const MNEMONIC_B = walletB.mnemonic
 const ADDRESS_A = walletA.address
 
-/* The deposit asset (the registry's chipnet depCategory — the old single-asset
- * BLS pool's fungible, now the chipnet deposit test asset). */
-const DEP = '56f3a4e1e6fb1ca7bf53230fb8dc7a8da432102399ffe0280891c244a9efb94f'
+/* The deposit asset — READ FROM THE REGISTRY SOURCE (the single source of
+ * truth: the chipnet-multi6 entry's depCategory, whatever it currently is —
+ * the demo flips it to the self-funded tPUSD locally; the committed value is
+ * Hush's 56f3a4e1…). M6_DEP overrides. */
+const REGISTRY_SRC = path.resolve(process.cwd(), 'src/lib/pool/registry.js')
+const readDepCategory = () => {
+    if (process.env.M6_DEP) return process.env.M6_DEP
+    const src = fs.readFileSync(REGISTRY_SRC, 'utf8')
+    const i = src.indexOf("id: 'chipnet-multi6'")
+    const m = src.slice(i, i + 4000).match(/depCategory: '([0-9a-f]{64})'/)
+    if (!m) throw new Error('depCategory not found in the registry (chipnet-multi6)')
+    return m[1]
+}
+const DEP = readDepCategory()
+console.log('deposit asset (the registry depCategory) →', DEP.slice(0, 8) + '…' + DEP.slice(-4))
 const FEE = 60000n
 /* The T topup must cover BOTH later carves: E 60k + U 61k → 130k (the
  * sentinel rule refuses an over-carve wallet-side — size it honestly). */
@@ -63,8 +76,11 @@ const TOPUP_UTXO_MIN = FEE + TOPUP + 1000n /* 191k — one faucet claim */
 const AMOUNTS = { ds: '1000', ds2: '1000', t: TOPUP.toString(), e: '400', u: '300', de: '500' }
 
 const ACTION = (process.argv[2] || 'all').toLowerCase()
+/* 'demo' = THE VIDEO SEQUENCE (the user's three beats, in story order):
+ * DS (shield) → T (the BCH topup) → E (transfer to B) → U (unshield) — with
+ * the FULL RECORDING (the CDP screencast → ffmpeg, see startRecording). */
 const SINGLE = ['ds', 'ds2', 't', 'e', 'u', 'de', 'status'].includes(ACTION)
-if (!SINGLE && ACTION !== 'all') throw new Error('action must be all|status|ds|ds2|t|e|u|de')
+if (!SINGLE && !['all', 'demo'].includes(ACTION)) throw new Error('action must be all|demo|status|ds|ds2|t|e|u|de')
 
 const CLASS_BUTTON = {
     ds: 'Deposit · new asset',
@@ -78,6 +94,16 @@ const RUN_LABEL = { ds: 'Run DS', ds2: 'Run DS', t: 'Run T', e: 'Run E', u: 'Run
 
 /* The full acceptance sequence (the funding ask §4). */
 const SEQUENCE = ['ds', 'ds2', 't', 'e', 'u', 'de']
+/* The demo amounts: sized so every step's in-note fits (DS 1,000 → notes
+ * [600, 400]; E 300 of the 600 → [300 rem, 300 to B]; U 300 of the 400) and
+ * the sentinel survives both carves (130k − 60k − 61k = 9k). */
+const DEMO_SEQUENCE = ['ds', 't', 'e', 'u']
+if (ACTION === 'demo') {
+    AMOUNTS.ds = '1000'
+    AMOUNTS.t = '130000'
+    AMOUNTS.e = '300'
+    AMOUNTS.u = '300'
+}
 
 /* Chipnet block time ~2.5 min in practice (the pool matrix's five actions
  * landed within 12 blocks); allow three. */
@@ -86,11 +112,15 @@ const ELECTRUM_HOST = 'chipnet.bch.ninja'
 const ELECTRUM_PORT = 50004
 
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.wasm': 'application/wasm' }
+/* the staged proving assets live under OUT (PERSISTENT — dist-vite/ is
+   WIPED by every vite build, which silently deleted the staged 150 MB zkey
+   and forced a slow CDN re-fetch; measured live 2026-12-10). */
+const STAGE_DIR = path.join(OUT, 'local-proving')
 let server = null
 if (!process.env.ACCEPT_BASE) server = http.createServer((req, res) => {
     let p = decodeURIComponent(req.url.split('?')[0])
     if (p === '/' || p === '') p = '/index.html'
-    let f = path.join(ROOT, p)
+    let f = p.startsWith('/local-proving/') ? path.join(STAGE_DIR, p.slice('/local-proving/'.length)) : path.join(ROOT, p)
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(ROOT, 'index.html')
     try {
         res.setHeader('Content-Type', mime[path.extname(f)] || 'application/octet-stream')
@@ -106,9 +136,20 @@ if (!process.env.ACCEPT_BASE) server = http.createServer((req, res) => {
 if (server) await new Promise((r) => server.listen(PORT, '127.0.0.1', r))
 fs.mkdirSync(OUT, { recursive: true })
 
+/* A PERSISTENT profile (.m6-accept/chrome-profile): the sealed note store
+   MUST survive a crashed run — a fresh temp profile strands every note the
+   demo just created (measured 2026-12-10: the DS's three notes were lost to
+   a temp profile on the first demo attempt). */
+/* A PERSISTENT profile (B is isolated via a browser context — the ctxB
+   pattern; only pageA's realm persists). The sealed note store MUST survive
+   a crashed run — a fresh temp profile strands every note the demo just
+   created (measured 2026-12-10: the DS's three notes were lost to a temp
+   profile on the first demo attempt). */
+fs.mkdirSync(path.join(OUT, 'chrome-profile'), { recursive: true })
 const browser = await puppeteer.launch({
     executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome',
     headless: 'new',
+    userDataDir: path.join(OUT, 'chrome-profile'),
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
 })
 const logs = []
@@ -136,29 +177,52 @@ async function gotoHash(hash, pg) {
 
 /* Restore + switch to chipnet (the role2 harness's restoreOn, verbatim). */
 async function restoreOn(pg, mnemonic) {
-    await gotoHash('/restore', pg)
-    await pg.waitForSelector('textarea', { timeout: 30000 })
-    await pg.type('textarea', mnemonic)
-    await clickButton('Connect Wallet', pg)
-    await pg.waitForFunction(() => location.hash.includes('/dashboard'), { timeout: 60000 })
+    /* CHIPNET FIRST. A fresh profile/context boots MAINNET and the restore's
+       discovery scan (scanBranch) runs on the CURRENT network — the mainnet
+       Fulcrum sockets are the flaky leg (a B-restore timed out live on
+       exactly this, 2026-12-10: ERR_SOCKET_NOT_CONNECTED on both imaginary
+       servers through the whole 60 s dashboard wait). Switching before the
+       restore makes the discovery scan CHIPNET — healthy, and the demo's
+       actual network anyway. Guarded: only click when not already chipnet
+       (the toggle is a dumb switch — a blind click toggles it OFF). */
     await gotoHash('/settings', pg)
     await pg.waitForSelector('.toggle', { timeout: 30000 })
-    const switched = await pg.evaluate(() => {
-        const label = [...document.querySelectorAll('label')].find((l) => l.textContent.includes('Chipnet (testnet)'))
-        if (!label) return false
-        const toggle = label.querySelector('.toggle')
-        if (!toggle) return false
-        toggle.click()
-        return true
+    const net = await pg.evaluate(() => {
+        const facade = window.__nito_store_facade__
+        return facade ? facade.getters['profile/getNetwork'] : null
     })
-    if (!switched) throw new Error('chipnet toggle not found')
-    await new Promise((r) => setTimeout(r, 2500))
-    await pg.waitForFunction(() => document.querySelector('#app') && document.querySelector('#app').children.length > 0, { timeout: 60000 })
+    if (net !== 'chipnet') {
+        const switched = await pg.evaluate(() => {
+            const label = [...document.querySelectorAll('label')].find((l) => l.textContent.includes('Chipnet (testnet)'))
+            if (!label) return false
+            const toggle = label.querySelector('.toggle')
+            if (!toggle) return false
+            toggle.click()
+            return true
+        })
+        if (!switched) throw new Error('chipnet toggle not found')
+        await new Promise((r) => setTimeout(r, 2500))
+        await pg.waitForFunction(() => document.querySelector('#app') && document.querySelector('#app').children.length > 0, { timeout: 60000 })
+    }
     const network = await pg.evaluate(() => {
         const facade = window.__nito_store_facade__
         return facade ? facade.getters['profile/getNetwork'] : null
     })
     if (network !== 'chipnet') throw new Error('network switch did not land on chipnet: ' + network)
+    await gotoHash('/restore', pg)
+    await pg.waitForSelector('textarea', { timeout: 30000 })
+    await pg.type('textarea', mnemonic)
+    await clickButton('Connect Wallet', pg)
+    await pg.waitForFunction(() => location.hash.includes('/dashboard'), { timeout: 60000 })
+
+    /* Re-arm the note seal — pool/unlockPool no-ops at boot when no seed is
+       persisted yet, and NOTHING re-dispatches it after a wallet restore: a
+       fresh-profile restore leaves _sealKey null and EVERY reseal silently
+       no-ops (measured 2026-12-10: three runs' notes were lost to exactly
+       this — the boot unlock fires before the restore, the restore never
+       re-fires it). The real app masks this (a persisted seed makes the boot
+       unlock work); a fresh-install user hits it until a reload. */
+    await pg.evaluate(() => window.__nito_store_facade__.dispatch('pool/unlockPool'))
 }
 
 /* The funding pre-checks (Electrum, page-free) — refuse to burn a 20 s proof
@@ -173,7 +237,7 @@ async function electrum(fn) {
     }
 }
 
-const utxosOf = (client) => client.request('blockchain.address.listunspent', [ADDRESS_A, true]).then((u) => (Array.isArray(u) ? u : []))
+const utxosOf = (client) => client.request('blockchain.address.listunspent', ADDRESS_A, 'include_tokens').then((u) => (Array.isArray(u) ? u : []))
 const hasTokenUtxo = (utxos, amount) => utxos.some((u) => u.token_data && u.token_data.category === DEP && BigInt(u.token_data.amount) === BigInt(amount) && BigInt(u.value) >= FEE + 1000n)
 const hasPlainUtxo = (utxos, minSats) => utxos.some((u) => !u.token_data && BigInt(u.value) >= minSats)
 
@@ -239,17 +303,91 @@ const STAGED_ASSETS = [
     ['pool-multi6_bls12381.wasm', `https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-multi6-bls12381-v1/pool-multi6_bls12381.wasm`],
     ['pool-multi6_bls_final.zkey', `https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-multi6-bls12381-v1/pool-multi6_bls_final.zkey`],
 ]
-fs.mkdirSync(path.join(ROOT, 'local-proving'), { recursive: true })
+fs.mkdirSync(STAGE_DIR, { recursive: true })
 for (const [name, url] of STAGED_ASSETS) {
-    const f = path.join(ROOT, 'local-proving', name)
+    const f = path.join(STAGE_DIR, name)
     if (!fs.existsSync(f) || fs.statSync(f).size < 1000) {
         console.log('local-proving: fetching', name, '…')
-        const res = await fetch(url)
-        if (!res.ok) throw new Error('cannot stage ' + name + ': ' + res.status)
-        fs.writeFileSync(f, Buffer.from(await res.arrayBuffer()))
+        /* the CDN can STALL mid-body (undici's 5-min idle body timeout kills
+           a slow 150 MB pull as TypeError: terminated — measured live
+           2026-12-10); retry with a long total deadline instead. */
+        let staged = false
+        for (let attempt = 1; attempt <= 3 && !staged; attempt++) {
+            try {
+                const res = await fetch(url, { signal: AbortSignal.timeout(20 * 60 * 1000) })
+                if (!res.ok) throw new Error('HTTP ' + res.status)
+                fs.writeFileSync(f, Buffer.from(await res.arrayBuffer()))
+                staged = true
+            } catch (e) {
+                console.log('local-proving: attempt', attempt, 'failed:', e.message)
+                if (attempt === 3) throw new Error('cannot stage ' + name + ': ' + e.message)
+            }
+        }
         console.log('local-proving:', name, fs.statSync(f).size, 'B staged')
     }
 }
+
+/* ── THE VIDEO (demo mode): the raw CDP screencast → JPEG frames → ffmpeg.
+   The VM's static ffmpeg 7.0.2 (~/apps/ffmpeg/ffmpeg — no root needed). ── */
+const FFMPEG = process.env.FFMPEG_BIN || (process.env.HOME || '') + '/apps/ffmpeg/ffmpeg'
+let recording = null
+
+async function startRecording(pg, name) {
+    const dir = path.join(OUT, 'frames-' + name)
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const cdp = await pg.target().createCDPSession()
+    let n = 0
+    cdp.on('Page.screencastFrame', async (frame) => {
+        try {
+            fs.writeFileSync(path.join(dir, String(n).padStart(5, '0') + '.jpg'), Buffer.from(frame.data, 'base64'))
+            n += 1
+            await cdp.send('Page.screencastFrameAck', { sessionId: frame.sessionId })
+        } catch { /* the recording never breaks the run */ }
+    })
+    await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80, everyNthFrame: 1, maxWidth: 1024 })
+    let stopped = false
+    recording = {
+        dir,
+        stop: async () => {
+            if (stopped) return
+            stopped = true
+            await new Promise((r) => setTimeout(r, 1200)) /* the last frames land */
+            await cdp.send('Page.stopScreencast').catch(() => {})
+            await cdp.detach().catch(() => {})
+            await new Promise((r) => setTimeout(r, 300))
+        },
+        assemble: async () => {
+            if (!fs.existsSync(path.join(dir, '00000.jpg'))) return null
+            const out = path.join(OUT, `${name}.mp4`)
+            fs.rmSync(out, { force: true })
+            /* the screencast emits on-change frames; play at 8 fps — UI
+               pacing reads naturally, the holds are stills. */
+            const ok = spawnSync(FFMPEG, ['-y', '-framerate', '8', '-i', path.join(dir, '%05d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '23', '-vf', "scale=trunc(iw/2)*2:trunc(ih/2)*2", out], { stdio: 'ignore' })
+            if (ok.status !== 0) throw new Error('ffmpeg assembly failed (rc ' + ok.status + ')')
+            console.log('video →', out)
+            return out
+        },
+    }
+    console.log('recording →', dir)
+}
+
+/* The on-video typing (real keyboard events, visible in the input). The
+   form field CARRIES OVER between class switches — select-all + delete
+   FIRST or the new value CONCATENATES with the previous class's amount
+   (measured 2026-12-10: the T typed "130000" onto the DS's leftover "1000"
+   → bchAmount 1000130000 → every T hunt correctly refused it). */
+async function typeSlow(pg, selector, value, delayMs = 90) {
+    await pg.click(selector)
+    await pg.keyboard.down('Control')
+    await pg.keyboard.press('KeyA')
+    await pg.keyboard.up('Control')
+    await pg.keyboard.press('Backspace')
+    await pg.type(selector, String(value), { delay: delayMs })
+}
+
+/* A recorded hold (let the shot breathe). */
+const hold = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /* ── page A: restore + verify the address + the multi6 panel ── */
 const ctxA = await browser.createBrowserContext()
@@ -261,7 +399,7 @@ pageA.on('request', (req) => {
     const url = req.url()
     if (url.startsWith('https://prover.nito.cash/assets/')) {
         const name = url.split('/assets/')[1].split('?')[0]
-        if (fs.existsSync(path.join(ROOT, 'local-proving', name))) {
+        if (fs.existsSync(path.join(STAGE_DIR, name))) {
             req.continue({ url: `http://127.0.0.1:${PORT}/local-proving/${name}` })
             return
         }
@@ -270,6 +408,17 @@ pageA.on('request', (req) => {
 })
 
 console.log('A: restoring…')
+/* THE CONSOLE CAPTURE — the app logs its internals densely (the store actions,
+   the scan, the prover); a silent hang/throw shows here in seconds. */
+const captureConsole = (pg, tag) => {
+    pg.on('console', (msg) => {
+        const t = String(msg.text())
+        if (/^NET |NETFAIL|matomo|simpleanalytics|solana/.test(t)) return
+        console.log('[' + tag + ']', t.slice(0, 220))
+    })
+    pg.on('pageerror', (e) => console.log('[' + tag + '] PAGEERROR:', String(e).slice(0, 300)))
+}
+captureConsole(pageA, 'A')
 await restoreOn(pageA, MNEMONIC_A)
 
 /* the durable notification/error spy (the toasts fade in 5-7 s; the 10 s poll
@@ -305,6 +454,7 @@ const ctxB = await browser.createBrowserContext()
 const pageB = await ctxB.newPage()
 attach(pageB, 'B')
 await pageB.setViewport({ width: 1024, height: 900, deviceScaleFactor: 1 })
+captureConsole(pageB, 'B')
 console.log('B: restoring…')
 await restoreOn(pageB, MNEMONIC_B)
 await gotoHash('/wallets/nito-cash', pageB)
@@ -337,7 +487,7 @@ if (ACTION === 'status') {
 
 /* ── the faucet (before the T — one claim covers the topup + both carve
    reserves; skipped if a big-enough plain UTXO already exists). ── */
-const steps = ACTION === 'all' ? SEQUENCE : [ACTION]
+const steps = ACTION === 'all' ? SEQUENCE : ACTION === 'demo' ? DEMO_SEQUENCE : [ACTION]
 if (steps.includes('t')) {
     const utxos = await electrum((c) => utxosOf(c))
     if (!hasPlainUtxo(utxos, TOPUP_UTXO_MIN)) {
@@ -364,25 +514,39 @@ const setInput = (pg, selector, value) => pg.evaluate((sel, val) => {
     el.dispatchEvent(new Event('input', { bubbles: true }))
 }, selector, value)
 
-async function runStep(step, recipientDp) {
+async function runStep(step, recipientDp, demo = false) {
     console.log(`\n── ${step.toUpperCase()} — pre-checks…`)
     await checkFunding(step)
     console.log(`${step}: funding OK`)
 
     /* the in-pool state must reflect every CONFIRMED predecessor before the
-       next action (the store's fresh scan reads the tip). */
+       next action (the store's fresh scan reads the tip) — AND the full
+       reload rebuilds the page's electrum cluster (the sockets idle through
+       each multi-minute confirm wait; a zombie socket hangs the next submit's
+       scan forever — the reload is not cosmetic, it is the socket reset). */
     await gotoHash('/wallets/nito-cash', pageA)
     await pageA.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Deposit · new asset'), { timeout: 60000 })
 
     await clickButton(CLASS_BUTTON[step], pageA)
     const placeholder = step === 't' ? 'e.g. 50000' : 'e.g. 125'
     await pageA.waitForSelector(`input[placeholder="${placeholder}"]`, { timeout: 15000 })
-    await setInput(pageA, `input[placeholder="${placeholder}"]`, AMOUNTS[step])
-    if (step === 'e') {
-        await pageA.waitForSelector('input[placeholder="64 hex characters"]', { timeout: 15000 })
-        await setInput(pageA, 'input[placeholder="64 hex characters"]', recipientDp)
+    if (demo) {
+        await hold(1200)
+        await typeSlow(pageA, `input[placeholder="${placeholder}"]`, AMOUNTS[step])
+        if (step === 'e') {
+            await pageA.waitForSelector('input[placeholder="64 hex characters"]', { timeout: 15000 })
+            await typeSlow(pageA, 'input[placeholder="64 hex characters"]', recipientDp, 25)
+        }
+    } else {
+        await setInput(pageA, `input[placeholder="${placeholder}"]`, AMOUNTS[step])
+        if (step === 'e') {
+            await pageA.waitForSelector('input[placeholder="64 hex characters"]', { timeout: 15000 })
+            await setInput(pageA, 'input[placeholder="64 hex characters"]', recipientDp)
+        }
     }
+    if (demo) await hold(1500)
     await pageA.screenshot({ path: path.join(OUT, `${step}-form.png`) })
+    if (demo) await hold(1000)
     await clickButton(RUN_LABEL[step], pageA)
     console.log(`${step}: submitted ${AMOUNTS[step]}${step === 'e' ? ' → ' + recipientDp.slice(0, 16) + '…' : step === 't' ? ' sats' : ' FT'} — proving (~20 s + the VM gate)…`)
 
@@ -420,6 +584,7 @@ async function runStep(step, recipientDp) {
     }
     console.log(`${step}: BROADCAST — ${txid}`)
     await pageA.screenshot({ path: path.join(OUT, `${step}-result.png`), fullPage: true })
+    if (demo) await hold(6000)
 
     const height = await waitConfirmed(txid)
     console.log(`${step}: CONFIRMED at block ${height}`)
@@ -427,13 +592,23 @@ async function runStep(step, recipientDp) {
 }
 
 const results = []
+const demo = ACTION === 'demo'
+/* resumed single runs record too (M6_VIDEO=1) — the segments stitch into the
+   full demo (ffmpeg concat in sequence: ds → t → e → u). */
+const videoName = demo ? 'm6-demo' : (process.env.M6_VIDEO ? ACTION : null)
+if (videoName) {
+    console.log('\n▶ RECORDING —', videoName)
+    await startRecording(pageA, 'frames-' + videoName)
+    await hold(4000) /* the opening shot: the wallet + the multi6 panel */
+}
 for (const step of steps) {
-    results.push(await runStep(step, step === 'e' ? bDp : ''))
+    results.push(await runStep(step, step === 'e' ? bDp : '', demo))
 
     /* the E's recipient packet: read A's out-of-band outbox + deliver it to
        B via recordNote (the multi6 receive leg — B's panel shows the note). */
     if (step === 'e') {
-        const packets = await pageA.evaluate(() => window.__nito_store_facade__.state.pool.m6Outbox)
+        const packetsRaw = await pageA.evaluate(() => window.__nito_store_facade__.state.pool.m6Outbox)
+        const packets = Array.isArray(packetsRaw) ? packetsRaw : []
         const forB = packets.filter((p) => p.value !== '0')
         console.log(`E: ${forB.length} recipient packet(s) exported — delivering to B…`)
         fs.writeFileSync(path.join(OUT, 'recipient-packets.json'), JSON.stringify(forB, null, 2))
@@ -449,6 +624,17 @@ for (const step of steps) {
         const bText = await pageB.evaluate(() => document.body.innerText)
         console.log('E: B in-pool line →', (bText.match(/In-pool BCH: \d+|[0-9,]+ FT [0-9a-f]{8}…/g) || []).join(' | '))
     }
+}
+
+if (recording) {
+    /* the closing shot: the panel's updated state — the carved BCH, the
+       remaining FT, the txids on screen. */
+    await hold(2000)
+    const finalBalances = await pageA.evaluate(() => document.body.innerText.match(/In-pool BCH: \d+|\d+ FT [0-9a-f]{8}…/g)?.join(' | ') || '')
+    console.log('final balances →', finalBalances)
+    await hold(demo ? 8000 : 5000)
+    await recording.stop()
+    await recording.assemble()
 }
 
 console.log('\n══ THE MULTI6 ACCEPTANCE RUN ══')

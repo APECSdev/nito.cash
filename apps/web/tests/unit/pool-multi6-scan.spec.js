@@ -62,6 +62,33 @@ describe('the multi6 scan (the live chipnet fixtures)', () => {
         expect(r.deployTxid).toBe('d5e33ce23871e2fd10e4587e45c2a2d240f881454797a5bda2f094cf651fb779')
     })
 
+    it('tracks the holdings at a NON-TIP outpoint (the live DS→T→E case: the tip E carries no holdings leg, yet the DS\'s out8 is the live one the U must spend)', async () => {
+        /* measured live 2026-12-10: after our DS→T→E the tip (the E) has NO
+           H-locked fungible output — the still-live 1,000-FT leg sits at the
+           DS's out8. Hush's own matrix proves the model (their E 7a38fae1
+           emits none; their U 7e4ee58a spends their DS's leg) — truncate the
+           fixture to the first three actions and pin the fold. */
+        const DEPLOY = 'd5e33ce23871e2fd10e4587e45c2a2d240f881454797a5bda2f094cf651fb779'
+        const keep = new Set([DEPLOY, ...MATRIX.slice(0, 3)])
+        const cluster = {
+            getScripthashHistory: async () => FIX.history.filter((h) => keep.has(h.tx_hash)),
+            getTransaction: async (txid) => FIX.txs[txid],
+        }
+        const r = await scanMulti6Pool({ pool: POOL, cluster })
+        expect(r.actions.map((a) => a.classId)).toEqual(['DS', 'T', 'E'])
+        expect(r.holdings).toHaveLength(1)
+        /* their DS spawned 5,000 FT (their U later paid 1,000 out publicly
+           and re-emitted 4,000; the DE grew it to the 7,000 the full-matrix
+           test pins) — at THIS truncation the untouched leg is 5,000 @ DS:8. */
+        expect(r.holdings[0].ftAmount).toBe(5000n)
+        expect(r.holdings[0].category).toBe('56f3a4e1e6fb1ca7bf53230fb8dc7a8da432102399ffe0280891c244a9efb94f')
+        expect(r.holdings[0].txid).toBe(MATRIX[0])
+        expect(r.holdings[0].vout).toBe(8)
+        /* the tip legs (the E) still anchor the seven fixed prevouts */
+        expect(r.prevouts.inFloat.txid).toBe(MATRIX[2])
+        expect(r.floatSats).toBe(485000n)
+    })
+
     it('throws on a planted carrier (the append fold halt)', async () => {
         /* decode the tip action, flip a byte in the DECODED out0 carrier (the
            cm2 limb, payload offset 128), re-encode — a deterministic tamper
