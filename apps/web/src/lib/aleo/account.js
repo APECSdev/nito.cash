@@ -66,7 +66,9 @@ import { hexToBytes } from '@/lib/bch/crypto.js'
  * network's consensus parameters (the DEFAULT package entry is the TESTNET
  * build — the explicit subpath is required); `scanner` is the same public
  * Record Scanner Service base for both (the SDK build appends the network
- * segment); `program` is the verified-live USDCx program for that network.
+ * segment); `program` is the verified-live USDCx program for that network;
+ * `freezelist` is its companion sanctions-freezelist program (the
+ * non-membership-proof authority — see lib/aleo/freezelist.js).
  */
 export const ALEO_NETWORKS = {
     mainnet: {
@@ -76,6 +78,7 @@ export const ALEO_NETWORKS = {
         api: 'https://api.explorer.provable.com/v1/mainnet',
         scanner: 'https://edge.provable.com/api/scanner',
         program: 'usdcx_stablecoin.aleo',
+        freezelist: 'usdcx_freezelist.aleo',
     },
     testnet: {
         key: 'testnet',
@@ -84,6 +87,7 @@ export const ALEO_NETWORKS = {
         api: 'https://api.explorer.provable.com/v1/testnet',
         scanner: 'https://edge.provable.com/api/scanner',
         program: 'test_usdcx_stablecoin.aleo',
+        freezelist: 'test_usdcx_freezelist.aleo',
     },
 }
 

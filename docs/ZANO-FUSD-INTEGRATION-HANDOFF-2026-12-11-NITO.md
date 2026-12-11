@@ -860,3 +860,101 @@ The full `test_usdcx_stablecoin.aleo` AVM bytecode is fetched and read.
 - WORK ITEM #3: the input record comes from our own scanner's
   `record_plaintext` (decryptEnabled) — the wasm consumes it as the
   Token.record input.
+
+
+### 13.11 THE FREEZELIST PROOF GATE: PASSED + SHIPPED (2026-12-11, second session)
+
+**THE SDK ALREADY SHIPS THE ENTIRE USDCx FREEZELIST MACHINERY** — under the
+(misnamed) `SealanceMerkleTree` class (dist/*/browser.js:5843): sorted-leaf
+generation over address-as-field (`generateLeaves` — bech32m decode → LE
+BigInt, ascending sort, 0field padding), Poseidon4 hashing with the EXACT
+on-chain domains (`1field` leaf prefix / `0field` node prefix), the
+adjacent-bracket non-membership finder (`getLeafIndices`), the depth-15
+sibling path (`getSiblingPath`) and the Leo `[MerkleProof; 2]` formatter.
+The SDK even ships `generateHookData` for Circle's shielded-mint flow.
+
+**THE EMPIRICAL GATE — PASSED:** the SDK's tree over ZERO members folds to
+EXACTLY the LIVE on-chain testnet `freeze_list_root[1u8]`:
+```
+sdk empty root : 3642222252059314292809609689035560016959342421640560347114299934615987159853
+live root      : 3642222252059314292809609689035560016959342421640560347114299934615987159853   ✓ IDENTICAL
+```
+**Root equality IS the proof of emptiness** — on testnet the wallet needs NO
+freezelist data source at all: it builds proofs from `[]` and the on-chain
+root pins it (fail-closed gate before every proof build). The mainnet
+frozen-list acquisition (a non-empty root cannot be inverted) remains the
+§13.10 work item.
+
+**WHAT SHIPPED — `src/lib/aleo/freezelist.js`:** `buildFreezelistTree`
+(the SDK wrapper), `fetchFreezelistRoot` (the live explorer GET of the
+active [1u8] slot), `verifyFreezelistRoot` (the fail-closed gate),
+`refoldFreezelistProof` (an independent client-side re-fold implementing
+the EXACT on-chain compact semantics — decoded from the live bytecode: the
+root = the fold through the HIGHEST non-default sibling slot, collapsing to
+the leaf-pair hash psd4(1, lo, hi) at depth 1 when the chain is all
+defaults), and `buildUsdcxFreezelistProofs` (the gated bracket-pair
+generator returning the Leo literal). `ALEO_NETWORKS` gained the
+`freezelist` program id per network.
+
+**THE SDK OFF-BY-ONE (found + fixed in our wrapper):** `getSiblingPath`
+pads shallow trees to only 15 sibling slots (the pad loop stops at
+`level < depth`), but the on-chain `MerkleProof` struct is `[field; 16]`
+and the circuit reads `siblings[15]` — our wrapper pads to the exact 16.
+Verified: the raw empty-tree path is 15 long, all zeros.
+
+**THE EMPTY-TREE BRACKET SHAPE (SDK truth, circuit-verified by assert
+walk):** every real address field sorts ABOVE the zero leaves, so
+`getLeafIndices` returns `[1, 1]` (the same leaf twice — the circuit's
+equal-index path, assert r404). All six on-chain bracket assertions were
+hand-verified to pass for both the [1,1] empty case and the [2,3] 3-member
+case.
+
+**THE SPEC (11 tests, real wasm):** the empty root == the LIVE root pin, the
+3-member golden tree (probe values), both bracket shapes, the re-fold
+round-trip (both proofs collapse to the same (root, depth) exactly as the
+circuit asserts), the fail-closed gates, the malformed-proof rejection, and
+the fetch mock (URL + payload + error paths).
+
+**LANDMINE (vitest/jsdom):** the wasm `Field.toString()` carries the
+"field" suffix — the psd4 helper must strip it from OUTPUTS while appending
+it to any element feeding back INTO the plaintext array parser.
+
+### 13.12 THE SEND-PATH EXECUTION MACHINERY (read from the SDK 0.13.2 source)
+
+`ProgramManager.execute(options)` → `buildExecutionTransaction(options)` →
+`networkClient.submitTransaction(tx)`:
+- `programName: 'test_usdcx_stablecoin.aleo'` + `functionName:
+  'transfer_private'` + `inputs: [recipientAddress, amountu128,
+  tokenRecordLiteral, merkleProofsLiteral]` (the record comes from OUR
+  scanner's `record_plaintext`; the proofs from §13.11).
+- `privateKey`: our seed-derived APrivateKey; `privateFee: true` + a
+  credits.aleo fee record (`getCreditsRecord` via the
+  NetworkRecordProvider — our own scanner machinery) or `privateFee:
+  false` (public-fee path with `checkFee`).
+- **THE PROVING-KEY QUESTION (the main UX unknown):** without
+  proving/verifying keys the SDK "synthesizes" them in-wasm (potentially
+  minutes in a browser for transfer_private) OR resolves them via the key
+  provider (AleoKeyProvider/IndexedDBKeyStore/provingKeyLocator). **The SDK
+  ALSO ships a REMOTE ENCRYPTED-PROVING path** —
+  `networkClient.setProverUri(...)`, proving requests CryptoBox-sealed to
+  the prover service's public key (`encryptProvingRequest`) — the same
+  trust-class decision as our BCH prover.nito.cash (local slow wasm vs
+  outsourced sealed proving). OWNER DECISION for the send-path session.
+- The fee estimate: `estimateExecutionFee({ programName, functionName })`.
+- Credits for fees: the Aleo faucet (faucet.aleo.org — Cloudflare-protected,
+  browser-only).
+
+**FOUND + FIXED (commit `1a02710`, pushed after the other team flagged the
+red CI):** the seedless Receive mounts' unawaited `openConn` address scan
+reached `wallets/getHDNode` with NO master seed → `hdNodeFromEntropy(null)`
+threw INSIDE the getter → an UNHANDLED REJECTION that vitest flags → the CI
+job failed and the Pages deploy was blocked (ordering-dependent — the VM
+full-suite runs never surfaced it; CI's worker layout did). MY earlier
+"pre-existing, not mine, deferred" call in this very handoff was WRONG —
+the failing mount is my receive-assets spec. THE FIX (1:1 parity):
+`getHDNode` returns null for a seedless wallet (a documented no-op) +
+`getAddresses` folds a null HD node to [] (the callers' `|| []` defense);
+the wallets-store spec pin updated (toBeNull, was toThrow) + the
+live-failure shape asserted. CI GREEN on `1a02710`. LESSON RECORDED: an
+unhandled rejection in a spec run is NEVER background noise to defer —
+it is a red-CI seed; fix it in the same session it appears.
