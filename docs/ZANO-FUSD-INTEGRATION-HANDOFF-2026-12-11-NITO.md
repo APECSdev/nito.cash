@@ -459,3 +459,145 @@ no Zano in the app; the fUSD research stays archived in this doc.
 - Repo: AGENTS.md:258-279, 1194 · apps/web/src/lib/wallets.js:12-18,52 ·
   docs/USDCX-ALEO.md · docs/SESSION-HANDOFF-2026-12-04-CHIPNET-WALLET-TESTING.md ·
   commits 58099ab, 9e4a859, cf20309, f246fea, c744fe2
+
+---
+
+## 12. ROUND 3 — THE BUILD ORDERS + THE FINAL VERDICTS (2026-12-11, same session)
+
+### 12.1 The round-3 orders (verbatim effect)
+
+1. **USDCx is Aleo-ONLY** — RECEIVE + SEND surfaces; "I don't mind adding new
+   SnarkVM packages, but let's review them 1st."
+2. **WalletConnect v2: implement WITHOUT a dedicated package — proceed.**
+3. **MUSD in the RECEIVE options, same as USDCx — order: PUSD, MUSD, USDCx.**
+4. **Zano/fUSD:** can we extend `prover.nito.cash`? If not and there are NO
+   WEB-MOBILE (not Desktop browser) alternatives → **drop it entirely**. If
+   extensible → list as Coming Soon. (And: "don't we have prover.nito.cash?" —
+   see 12.4.)
+5. **MUSD v2** — confirmed "next round of updates".
+
+### 12.2 The SnarkVM/Aleo package REVIEW (for the USDCx receive+send build)
+
+All facts from registry.npmjs.org + the packages' own metadata, fetched
+2026-12-11. Provable = the Aleo company (aleo.org/usdcx lists Shield as
+"from Provable") — this is the OFFICIAL first-party stack:
+
+| Package | Latest | Published | Deps | Purpose |
+|---|---|---|---|---|
+| `@provablehq/wasm` | 0.13.2 | 2026-12-06 | **none** | "SnarkVM WASM binaries with javascript bindings" — the proving core. |
+| `@provablehq/sdk` | 0.13.2 | 2026-12-06 | mime, comlink, core-js, **@scure/base** (already in-tree), @provablehq/wasm, xmlhttprequest-ssl, @serenity-kit/noble-sodium | "low level tools… re-exports core protocol objects from SnarkVM via wasm… build wallets… entirely in JS/TS". |
+| `@provablehq/veil-core` (Veil) | — | — | — | The NEW higher-level toolkit: "Viem-like clients, actions, transports" for browser/mobile dapps. |
+| `@provablehq/veil-aleo-sdk` | 0.17.2 | — | — | "Local signing and proving for the Veil Aleo SDK, backed by the Provable SDK." |
+| `@provablehq/veil-aleo-wallet-adapter` | — | — | — | "Build Aleo browser and mobile dapps using a viem-like interface." |
+| `@provablehq/aleo-wallet-standard` | 1.6.0 | 2026-10-27 | eventemitter3, @provablehq/aleo-types | "TypeScript type definitions and interfaces for Aleo wallets (StandardWallet interface is **experimental/work-in-progress**)" — the dApp↔wallet surface (how Alcove/Shield/Ledger expose themselves). |
+| `@provablehq/aleo-wallet-adapter-shield` | 1.6.0 | — | — | The Shield wallet adapter. |
+| `@ledgerhq/coin-aleo` / `device-signer-kit-aleo` | 2.13.0 / 0.4.1 | — | — | The Ledger hardware path (matches aleo.org's Ledger listing). |
+
+**Recommendation for the Aleo session (the review verdict):** the official
+`@provablehq/wasm` + `@provablehq/sdk` are the candidates (low-level,
+keys-local, client-side proving — matches our no-backend architecture);
+consider `veil-core` + the wallet adapter as the ergonomic layer IF the bundle
+cost is acceptable. The FINAL review happens at install time on the VM: pin
+the wasm's ACTUAL byte size, audit the legacy `xmlhttprequest-ssl`/`core-js`
+deps (Node-era packaging — confirm they never load in the browser bundle), and
+regen the lockfile frozen. The build needs: account derivation (private key →
+view key → address) + record scanning for **RECEIVE**, and SnarkVM program
+execution/proving for **SEND** (§10.1). No Aleo code exists in the repo yet —
+this is the next Aleo session's mission, spec'd.
+
+### 12.3 WC v2 WITHOUT packages — PROCEEDED; the foundation is BUILT
+
+**Shipped this session (35/35 spec tests passing on the dev host; the full VM
+suite + build gate pending — see 12.6):**
+- `apps/web/src/lib/wc2/crypto.js` — the envelope codec pinned BYTE-FOR-BYTE
+  against the DEPLOYED SDK (@walletconnect/utils@2.26.1 + relay-auth@1.1.0
+  tarballs, fetched + inspected today): chacha20poly1305 envelopes, type
+  0/1/2 (the type byte is the ASCII DIGIT — an SDK quirk), x25519+HKDF
+  (salt=undefined, info=undefined, 32B) key derivation, sha256 topics,
+  Ed25519 DID-JWT + did:key (K36 multicodec — 'K36' IS the base58btc of
+  [0xed, 0x01], verified). ZERO new packages: @noble/ciphers, @noble/hashes,
+  @noble/curves, @scure/base — all already in-tree (the same library family
+  the official SDK itself uses).
+- `apps/web/src/lib/wc2/pairing.js` — the EIP-1328 pairing URI, byte-compatible
+  with utils formatUri (alphabetically sorted params; `methods` comma-joined);
+  createPairing (random symKey → sha256 topic).
+- `apps/web/src/lib/wc2/relay.js` — the wss JSON-RPC relay client (irn_publish
+  / irn_subscribe / irn_subscription routing / irn_unsubscribe; 19-digit ids;
+  auth+ua+projectId URL params per formatRelayRpcUrl; transport-injectable for
+  tests — the src/lib/nostr/relay.js pattern).
+- Specs: `tests/unit/wc2-crypto.spec.js` (incl. the official spec's own
+  DID-JWT sample as a format oracle), `tests/unit/wc2-pairing-relay.spec.js`
+  (MockWebSocket JSON-RPC contract), `tests/unit/receive-assets.spec.js` (12.5).
+
+**The next WC v2 increment (recorded):** the Sign-client state machine
+(wc_sessionPropose → settle → request/response; specs at
+docs/specs/clients/sign), the store module + QR pairing UI (the metamask.js
+pattern), a FREE WalletConnect Cloud projectId (cloud.walletconnect.com — the
+current relay infra expects one; whether it connects without one is
+UNVERIFIED), and LIVE interop (scan the pairing QR with MetaMask mobile —
+needs a phone; the codec is SDK-pinned so risk is bounded to protocol details).
+
+### 12.4 The FINAL Zano verdict — DROPPED ENTIRELY (the owner's round-3 rule)
+
+1. **Can `prover.nito.cash` be extended for Zano? NO.** `prover.nito.cash` IS
+   ours — it is the Cloudflare Worker (`workers/prover`) that serves OUR
+   proving assets (zkey/wasm) with CORS for the client-side provers, plus the
+   release mirror. It is a static-asset server. A Zano wallet needs a FULL
+   Zano daemon (C++, 20+ GB chain) + the wallet stack (view-key scanning,
+   d/v-CLSAG ring signatures, Bulletproofs+) — impossible on a Cloudflare
+   Worker, and hosting one anywhere = the hosted-backend model the
+   no-backend architecture forbids. The owner's own read is correct: "this
+   sounds like MUCH MORE THAN our prover.nito.cash can handle" — confirmed.
+2. **Are there WEB-MOBILE alternatives? NO.** The Companion extension is
+   desktop-Chrome-only (mobile browsers have no extensions); **no Zano mobile
+   wallet supports WalletConnect** (checked 2026-12-11: zano.org/wallets, the
+   Zano docs + blog, the zano_web3 + zano-extension READMEs, and
+   freedomwallet.com — zero WalletConnect/dApp-connect mentions anywhere);
+   the `zano:` deeplink scheme merely hands off to their native apps.
+3. **Therefore, per the owner's rule: Zano/fUSD is DROPPED ENTIRELY.** No
+   Coming Soon, no row, nothing. Re-open only if Zano ships an official
+   JS/wasm wallet core AND a web-mobile connect surface (12.4.2 would have to
+   change chain-wide).
+
+### 12.5 MUSD + USDCx in the RECEIVE options — BUILT (owner order: PUSD, MUSD, USDCx)
+
+- `apps/web/src/views/Receive.vue` gained the M3 segmented-rail picker
+  (the existing `Tabs` component): **PUSD → MUSD → USDCx** in exactly that
+  order. PUSD + MUSD are BCH CashTokens riding the SAME address — the QR,
+  address display, and copy-link behavior are unchanged for both (only the
+  note text names the right token). **USDCx shows the honest not-yet state**
+  ("COMING SOON" + the Aleo explanation, no address surfaces) until the Aleo
+  account build (12.2) lands.
+- Pinned by `tests/unit/receive-assets.spec.js` (5 tests: the exact tab
+  order, the shared-address behavior, the MUSD note, the USDCx empty state,
+  and the copy action).
+- MUSD's chain-side recognition (category ID pin, balance labeling) is the
+  "next round of updates" work (12.1.5 + §1) — the receive surface ships now.
+
+### 12.6 Verification state at handoff time (the honest record)
+
+- The three new spec files: **35/35 passing on the dev host** (targeted
+  `vitest run`, 2026-12-11).
+- The FULL VM suite + coverage ratchet + `vite build`: **QUEUED, NOT RUN** —
+  the other team's multi6 browser acceptance is LIVE on the apecsdev VM
+  (two headless Chromes + the pq-pool prover + fusion rounds, load ~13/4
+  CPUs) and a full suite/build would interfere with their timing-sensitive
+  run. **DO NOT rebuild `dist-vite/` on the VM while their chromes are up.**
+- The commits for 12.3/12.5 land ONLY after: full VM suite ≥ the ratchet +
+  `vite build` clean + the new specs included. The rsync of the new files to
+  the VM tree is DONE (source-only; their run uses the pre-built dist and is
+  unaffected).
+
+### 12.7 Round-3 source additions (fetched 2026-12-11)
+
+- registry.npmjs.org: `@provablehq/{wasm@0.13.2, sdk@0.13.2,
+  aleo-wallet-standard@1.6.0, aleo-wallet-adapter-shield@1.6.0,
+  veil-aleo-sdk@0.17.2}`, `@walletconnect/utils@2.26.1` (tarball, envelope
+  codec), `@walletconnect/relay-auth@1.1.0` (tarball, DID-JWT codec).
+- npm search: "aleo" / "snarkvm" / "provable" (the package landscape).
+- github.com/WalletConnect/walletconnect-specs: relay-server-rpc.md,
+  relay-server-api.md, crypto-{keys,envelopes,authentication}.md,
+  pairing-{uri,methods}.md, docs/specs/clients/sign (listing).
+- VM live state: `ps` on apecsdev (the other team's m6 acceptance + pq-pool
+  prover + fusion-coord players), /tmp/m6-demo.log (an ERR_AMBIGUOUS_MODULE_
+  SYNTAX crash from an earlier attempt of theirs — their business, untouched).
