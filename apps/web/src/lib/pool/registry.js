@@ -635,7 +635,7 @@ const POOLS = {
             /* the DEPOSIT/UNSHIELD asset for the acceptance (DISPLAY hex —
                the old single-asset BLS pool's fungible, now the chipnet
                deposit test asset; holdings 7,000 FT at the DE outpoints). */
-            depCategory: '56f3a4e1e6fb1ca7bf53230fb8dc7a8da432102399ffe0280891c244a9efb94f',
+            depCategory: '050b5934bea9a7713e842371d8fb233b14f5596b7339fcbf8c1c7dac58c504a9', /* OUR tPUSD (self-minted) — the FULL six-class matrix ran against it 2026-12-11 (ds/ds2/t/e/u/de, every action its own session, all green: blocks 369797-369811). The pool is asset-agnostic by design (the owner's multi-asset order) — Hush's 56f3a4e1… was the handoff-era placeholder */
             categoryOnChain: '1b029c6de5790a59d481e89eb56a98001ad4e169411d71b8a5afd0bbfdbe9375',
             genesisRootLE: '9748c1843548e5219269eff95885decf16c7ba4b1901276004823fae97af1809',
             genesisStateCommitment: '9748c1843548e5219269eff95885decf16c7ba4b1901276004823fae97af1809e579b9be0b8f58daacc4f66c959ed3ec903884d1914e11e7e0c3bbf2a5627b43',
@@ -653,11 +653,14 @@ const POOLS = {
             holdingsSats: 1000,
             walkSats: 1000,
             stepSats: 1000,
-            /* walletProverCompatible stays FALSE until the browser acceptance
-               (DS → T → E → U → DE against THIS pool) passes; the LAST chipnet
-               entry so the defaults never move to it. */
-            walletProverCompatible: false,
-            status: 'awaiting-acceptance',
+            /* walletProverCompatible flipped TRUE 2026-12-11: the FULL
+               cross-session acceptance passed (ds/ds2/t/e/u/de + the B
+               receive/resume legs — every action its own Chrome session,
+               resuming from the persisted sealed notes, all green, blocks
+               369797-369811); the LAST chipnet entry so the defaults never
+               move to it. */
+            walletProverCompatible: true,
+            status: 'live',
             notes: 'THE MULTI-ASSET GENERATION-4 (the owner-ruling fee-from-pool architecture: NO blanks, NO guard, NO vending, NO fee input, NO lock tx — fees carved from the actor\'s own in-pool BCH INSIDE the proof; TRANSFER = zero user inputs/outputs). Category/anchor 7593befd…, deploy d5e33ce2… @ block 367,758 (the genesis commitment 9748c184…5627b43 — category-independent, byte-identical to the mainnet pool\'s). The FIVE-CLASS MATRIX IS LIVE ON CHIPNET (Hush 2026-12-11 response, all confirmed): DS 3c9d8560… → T fe7420ff… → E 7a38fae1… (the in-proof carve) → U 7e4ee58a… (1,000 FT paid publicly) → DE 7e7d82ca… (the 9-in shape). Final state: 15 leaves, 9 live notes, 10 nullifier keys, float 424,000 sats, holdings 7,000 FT of the deposit test asset 56f3a4e1… at the DE outpoints 7e7d82ca:1-8. The proving assets: release role2-proving-assets-multi6-bls12381-v1 (zkey f58b336d…, wasm 8efdc1e0…, VK 2dead7ee… — the Worker mirror prover.nito.cash/assets/ verified). The client port: Phases A–D shipped (notes-multi6.js, multi6/wire.js, multi6/program.js — this pool\'s build e855d7ec…, multi6-action.js, multi6-witness.js — the 5-fixture byte-exact oracle, multi6-actions.js, multi6-decode.js, multi6-scan.js over the committed live fixtures tests/fixtures/pool/multi6-chipnet/). The chipnet deposit asset for the acceptance: 56f3a4e1… FT (the Hush funding offer pre-forms the DS/DE user-UTXOs byte-exactly on ask — the prep-tx pattern).',
         },
     ],
