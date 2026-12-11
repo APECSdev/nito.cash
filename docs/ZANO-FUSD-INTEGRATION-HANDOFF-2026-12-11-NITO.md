@@ -1,0 +1,321 @@
+# ZANO / fUSD INTEGRATION RESEARCH — HANDOFF 2026-12-11 (NITO SESSION)
+
+**Deliverable of the 2026-12-11 session. NO CODE was written this session (user order).**
+This document is the session's only artifact: the "HOW can we integrate Zano" research,
+the MUSD decision record, and the answers to the two standing questions. All external
+facts below were fetched live from the cited URLs on 2026-12-11 (host curl, IPv4); all
+repo facts cite file:line or commit.
+
+## 0. THE USER'S SESSION ORDERS (verbatim effect)
+
+1. **MUSD / Moria v2** — the user announced Moria v2 is READY, and we are READY to add
+   MUSD as a **2nd Bitcoin Cash stablecoin option** — "whenever you're ready". This
+   RESOLVES the pending "Coming Soon" decision in the roadmap (AGENTS.md:263-266 —
+   MUSD was already the recommended pick; fUSD was the alternative under evaluation).
+   NO MUSD code today; the work items are recorded in §1.
+2. **MAIN TASK:** determine **HOW** we can integrate Zano (fUSD / Freedom Dollar).
+3. **At session end: NO CODE — save this handoff for a future session.**
+
+## 1. THE STABLECOIN-RAIL STATE TODAY (the four assets)
+
+| Rail | Asset | State | Source |
+|---|---|---|---|
+| BCH pool (shielded) | PUSD | The multi6 pool generation supports PUSD + **ANY fungible CashToken** + a BCH sentinel, one tree, category hidden in the note commitment (AGENTS.md:1194). Mainnet multi6 `depCategory` = the real PUSD `2469acc5…` (AGENTS.md, commit `c744fe2` tranche 4). PUSD itself is PARKED per the 2026-12-08 order. | repo |
+| BCH (2nd stablecoin) | **MUSD (Moria)** | **USER GO (this session): v2 is ready; add as the 2nd BCH stablecoin.** Standing recommendation: same chain / same CashTokens standard as PUSD (AGENTS.md:263-266). moria.live's own meta description: "Moria is a stablecoin protocol for secure, oracle-based borrowing against BCH collateral with 100% transparency" (moria.money, fetched 2026-12-11; the site is a JS SPA — content not readable server-side). Work items for the future session: pin the v2 MUSD **category ID + decimals**, the oracle/redemption path, then a `wallets.js` row + the multi6 pool acceptance (the pool is category-agnostic by design). | user order + moria.money |
+| Aleo rail | USDCx | ADOPTED 2026-12-04 (commit `cf20309`); MetaMask v1 SHIPPED (`9e4a859` + `f246fea`) = the xReserve bridge SOURCE side only. Open milestones: Aleo account/view-key, xReserve bridging, client-side SnarkVM proving (AGENTS.md:267-272). UI today: `apps/web/src/lib/wallets.js:52` — USDCx under Naked Cash, status `'exploring'`. | repo |
+| Zano rail | **fUSD (Freedom Dollar)** | **RESEARCHED THIS SESSION (this doc).** Not adopted; no code. | this doc |
+
+## 2. THE TWO STANDING QUESTIONS — ANSWERED FROM THE RECORD
+
+### 2.1 Why is Aleo/USDCx listed under "Naked" Cash?
+
+- The 2×2 model defines the axes: `'nito'` = "shielded — sender, receiver & amount are
+  hidden" via **our** Groth16 covenant pool; `'naked'` = "transparent — public on-chain";
+  `'exploring'` = "under evaluation (e.g. a foreign-chain asset)" (`apps/web/src/lib/wallets.js:12-18`).
+- USDCx was placed under **Naked Cash** at the model's introduction — commit `58099ab`
+  (2026-10-21, "feat(wallet): 4-wallet UI"), with status `'exploring'` (verified via
+  `git show 58099ab:apps/web/src/lib/wallets.js`). No commit has moved it since; the
+  ADOPTION order (2026-12-04) postdates the placement by ~6 weeks.
+- Why it fits "naked": our Nito privacy is OUR BCH pool — it can only hold BCH
+  CashTokens, so a non-BCH asset cannot be shielded by us. And per our own research
+  dossier: "USDCx is private ONLY on Aleo. Transactions involving USDCx on non-Aleo
+  chains are not private by default" (`docs/USDCX-ALEO.md:24-26`). Anything we can wire
+  today (MetaMask = EVM = transparent) is naked by default.
+- **Open decision for a future session (recorded, not decided):** once Aleo-native
+  integration lands (accounts/view-keys/records), where does USDCx sit? Its privacy
+  lives on Aleo's ZK, not in our pool — the four-wallet taxonomy may need its own
+  treatment for chain-native-private assets (same question applies to fUSD, §6).
+
+### 2.2 Why do we need WalletConnect for Aleo?
+
+**We don't — nothing in the record requires WalletConnect for Aleo.**
+- WalletConnect v2 is noted in the roadmap for **mobile EVM-wallet reach** (MetaMask
+  mobile, Trust — no desktop extension exists on phones), explicitly DEFERRED by the
+  user's own 2026-12-04 order, slotted AFTER the ETH send flow, with CAIP namespaces
+  `eip155` — i.e. it is about the **ETH side** (AGENTS.md:275-279;
+  `docs/SESSION-HANDOFF-2026-12-04-CHIPNET-WALLET-TESTING.md:176-178`).
+- The Aleo milestones are Aleo account/view-key support, xReserve bridging, client-side
+  SnarkVM proving (AGENTS.md:271-272) — no WC anywhere.
+- Aleo's own USDCx page lists the wallets that hold USDCx: **Alcove** (consumer app,
+  iOS/Android), **Shield** (privacy-first Aleo wallet from Provable, mobile + Chrome),
+  **Ledger** (via the Ledger Wallet app) — fetched live from `https://aleo.org/usdcx/`
+  2026-12-11. MetaMask only ever serves the bridge's source side (USDC on Ethereum).
+- If mobile Aleo-wallet reach is ever wanted via WC, whether Alcove/Shield expose a
+  dApp-connect surface is UNVERIFIED — listed as an open item (§7).
+
+## 3. ZANO — THE CHAIN (verified facts)
+
+Sources: `https://zano.org/` (homepage, fetched 2026-12-11), `https://docs.zano.org/docs/learn/how-zano-works/`,
+`https://docs.zano.org/docs/learn/what-is-zano/`, `https://docs.zano.org/docs/learn/frequently-asked-questions/`.
+
+- **Private-by-default UTXO chain.** Five-layer privacy stack (zano.org homepage):
+  stealth addresses (one-time output addresses); **d/v-CLSAG ring signatures**
+  (peer-reviewed; hides sender via decoys); **Pedersen commitments + Bulletproofs+**
+  (hides amounts); **Confidential Assets** (blinds the asset ID — observers can't tell
+  ZANO from a stablecoin or wrapped BTC); **Zarcanum** (PoS with hidden staked amounts).
+- **Consensus:** hybrid PoW (ProgPowZ) + PoS (Zarcanum); blocks ~1/minute; 100% of the
+  block reward goes to the finder (docs how-zano-works).
+- **Confidential Assets:** anyone can issue tokens with the same privacy as native ZANO
+  (hidden addresses, amounts, asset type). fUSD, BTCX/ETHX/BCHX… are Confidential Assets.
+- **Aliases:** on-chain `@username` registrations used for payments, dApp auth, identity.
+- **Auditable wallets:** opt-in transparency — balance/history verifiable by anyone via a
+  **tracking seed** (address:viewkey:timestamp), spending stays with the owner. (This is
+  how fUSD publishes its reserves — §4.)
+- **Wallets** (`https://zano.org/wallets`): official **Full Wallet** (full node, 20+ GB,
+  staking), official **Mobile** (iOS/Android), **Lite Wallet** (beta; desktop; connects
+  to a **remote node** — no full chain download); third-party **Freedom Wallet**
+  (iOS/Android/desktop), **Edge**, **Bitcoin.com**, **Unstoppable**; **Cake Wallet**
+  supports native ZANO (FAQ). (m24: Companion 1.3.3/1.3.4 for the extension.)
+- **Node/RPC model** (docs `build/rpc-api/overview`): JSON-RPC 2.0 over HTTP; daemon
+  (`zanod`, default :11211) + wallet (`simplewallet`, :11212) run as local processes.
+- **Public nodes** (docs `build/public-nodes`): mainnet `http://37.27.100.59:10500/json_rpc`,
+  testnet `http://37.27.100.59:10505/json_rpc` — **development tools only, plaintext
+  HTTP, not for production**; the docs tell production services to run their own node.
+- **Explorer + public REST API** (`https://explorer.zano.org/zano_api`): endpoint
+  `https://explorer.zano.org/api/{method}/…` with `get_info`, `price?asset_id=`,
+  `get_asset_supply?asset_id=` (**BROKEN today** — "Internal server error" for fUSD,
+  "Server misconfiguration" on the path form — recorded as-is), `get_total_coins`
+  (works: 15537682.56 ZANO), `get_blocks_details/{offset}/{count}`,
+  `get_main_block_details/{hash}`, `get_tx_details/{tx_hash}`,
+  `get_pool_txs_details`, and **`find_outs_in_recent_blocks?address={address}&viewkey={viewkey}&limit={limit}`**
+  — a view-key output-scan primitive (privacy note: it takes an address+viewkey).
+- **Deeplinks** (docs `build/deeplinks`): URI scheme
+  `zano:action=send&address=…&amount=…&asset_id=…&comment=…` (BIP21-style handoff).
+- **ZEL — Zano Execution Layer** (docs `build/zel/overview`): an EVM-compatible L1
+  connected to Zano (Zano = confidential base layer, ZEL = public smart contracts, with
+  a Zano↔ZEL bridge). **TESTNET ONLY — mainnet not live**; validators/bridge signers
+  are team-managed. Not usable today.
+- **Roadmap:** "Zenith" — a planned move to pure PoS with ~15-second blocks (blog post
+  "Zenith: Zano's Move to Pure Proof of Stake" + Jul 2026 media coverage). Not live.
+- Market snapshot (zano.org homepage stats JSON, 2026-12-11): ZANO 1-year change
+  **-84.26%**; staked 67.83%, APY 2.49%; 8 whitelisted assets / 999 all assets.
+
+## 4. fUSD — FREEDOM DOLLAR (the asset we'd integrate)
+
+Sources: Zano FAQ (docs.zano.org `learn/frequently-asked-questions`), `https://www.freedomdollar.com/en/how-it-works`,
+`https://www.freedomdollar.com/en/verify-reserves`, zano.org homepage stats JSON, Zano blog.
+
+- **Asset ID (chain):** `86143388bd056a8f0bab669f78f14873fac8e2dd8d57898cdb725a2d5e2e4f8f`
+  (identical in zano.org's stats JSON and freedomdollar.com's footer).
+- **What it is (Zano FAQ, verbatim effect):** "fUSD (Freedom Dollar), the first private
+  stablecoin launched on Zano… backed by Zano and overcollateralized… All the Zano that
+  is swapped into fUSD goes straight to collateral reserves, and this amount is also
+  being staked, increasing the reserve every day."
+- **Mechanism (freedomdollar.com/how-it-works):** elastic supply — users swap ZANO →
+  fUSD at the $1 target through the protocol (new fUSD minted 1:1 by value; reserves and
+  supply rise together); fUSD ↔ ZANO redemption anytime; the peg is maintained by
+  automatic market-making bots on the Zano DEX (mint-if-above-$1 / redeem-if-below
+  arbitrage); the market-making node is open source
+  (`https://github.com/freedomdollar/market-making-node`); positioning: no issuer
+  blacklist/freeze function (their "fUSD vs USDT" page), "unfreezable, private,
+  decentralized".
+- **LIVE metrics (freedomdollar.com, server-rendered, "Last updated: 12/11/2026,
+  12:18:48 AM"):** circulating **5.4M** fUSD; minted **12M**; public reserves
+  **$3,020,588.26 = $1.911 × 1,581,006.54 ZANO**; "fUSD held $6,554,462";
+  **COVERAGE RATIO 0.55x** — "Value backing circulating fUSD". ⚠️ **The site's own live
+  counter shows the ZANO-collateral coverage at 0.55x — i.e. UNDER 1:1 by value today**
+  (the "overcollateralized" claim was written at launch; ZANO's -84%/yr drew it down).
+  The reserves are STAKED (~2.5% APR — matches the chain's 2.49% APY, §3).
+- **Price TODAY (live-verified):** explorer API
+  `https://explorer.zano.org/api/price?asset_id=86143388…` →
+  `{"success":true,"data":{"name":"Freedom Dollar","usd":0.999332,"zano_price":0.52321…,
+  "usd_24h_change":-0.0492…,"fiat_prices":{"usd":0.999332,"aed":3.67,"ars":1626.49,…}}}`
+  (fetched 2026-12-11). This is a working read-only price endpoint for our app.
+- **Reserve verification:** freedomdollar.com publishes a **view-only tracking seed**
+  (auditable-wallet restore string `address:viewkey:timestamp`,
+  `aZxbBFeEHN3bKH9rWC2ZawUByTNkC5At42PCJpcNYUszCudjaWVP5XSLcPuPAQWcqo7mbjfv98Wq38Mstddu5aAQUhRjtehuAoN:c30679d04138975093fcdc69cbd277d65f8b75b3f6522a7ae55ce761e97ae802:1745476991`)
+  restorable in the official wallet — anyone can audit the reserve balance on-chain.
+- **Utility/ecosystem:** load fUSD to a **Zebec Mastercard** (blog m12, Sept 2025);
+  **ZanoZon** private shopping with ZANO+fUSD (blog m11, Aug 2025); **Zano Trade DEX**
+  (private swaps via Ionic Swaps; REST API at `https://api.trade.zano.org/` per docs
+  `build/zano-trade-api/overview`); **Freedom Swap** (`https://freedomswap.com/` —
+  "Swap ZANO, fUSD and supported crypto across Zano, Ethereum and Tron").
+- **⚠️ THE SEPTEMBER 2026 INCIDENT (mandatory due diligence).** From Zano's own blog
+  (Monthly Update #24, Nov 5, 2026: `https://blog.zano.org/zano-monthly-project-update-24-september-october-2026/`):
+  - **Gateway Addresses** (an account-model, transparent-at-the-gateway address class
+    for services, shipped with **Hard Fork 6 in August 2026**) had a missing asset-ID
+    verification; an attacker minted **illicit $ZANO and $fUSD** from ~Aug 29, 2026.
+  - Discovered **Sept 25, 2026**; emergency release v2.2.3.600 on **Sept 27** activated
+    **HF7 and ROLLED THE CHAIN BACK to block 3,833,000** (the HF6 activation height),
+    erasing the illicit supply. Team states no user funds or privacy were compromised
+    and spend keys were safe.
+  - **Gateway Addresses remain DISABLED until an independent audit is complete.**
+  - Post-incident (blog "Zano's Path Forward", Nov 12, 2026): the chain has been stable
+    since Sept 27 and "every service and exchange has reopened ZANO and fUSD deposits
+    and withdrawals".
+  - **Consequences for any Nito integration:** (1) any wallet restore must treat block
+    3,833,000 (2026-09-27 restart) as the chain's effective history floor — pre-restart
+    history is from the abandoned fork; (2) do NOT build on Gateway Addresses (disabled);
+    (3) the incident + 0.55x coverage must be reflected honestly in product framing.
+- **Access/liquidity today (blog m24):** buying ZANO is CEX-centric and narrowing —
+  CoinEx announced wind-down Sept 15, 2026 (trading stopped Sept 29; withdrawal
+  deadline **Dec 22, 2026**). A **THORChain** integration is the team's stated
+  permissionless-access route but is FUTURE and gated on the Gateway Addresses audit
+  (THORChain cannot verify Zano's hidden balances today).
+
+## 5. THE BCH ↔ ZANO RAILS (how value moves between our chain and theirs)
+
+- **Confidential Layer** (Zano FAQ, "Can I bridge assets like BTC or ETH to Zano?"):
+  a protocol **built on the Bridgeless L1 blockchain** enabling "decentralized,
+  non-custodial bridging" that moves "assets like **BTC, BCH**, and EVM tokens" into
+  Zano; you receive a wrapped Confidential Asset "trustlessly pegged 1:1", secured by
+  a validator network — **no custodian** (their explicit WBTC contrast); unwrap anytime
+  by sending the wrapped coins back to the protocol, **no KYC**; fee **0.1%** + tx fees.
+- **BCHX — wrapped BCH — EXISTS ON ZANO TODAY** (zano.org homepage stats JSON,
+  2026-12-11): asset_id `3de9ad7243afa49e0ade6839e97a9f10a527c4958ece2fc9cb1b87a44032167d`,
+  name "BCHX", type "Wrapped asset", supply **27.64331547 BCH** (plus BTCX 8.92 BTC,
+  ETHX 21.28 ETH, BNBX, SOLX, TONX). Small — but the rail is live.
+- **Wrapped Zano (WZANO):** ERC-20 on Ethereum, **custodial** 1:1 (team custodial wallet
+  + proof-of-assets page), wrap from any official client, unwrap via MetaMask connect
+  (`https://wrapped.zano.org/`).
+- **Freedom Swap:** Zano ↔ fUSD ↔ crypto across **Zano, Ethereum and Tron** (frontend at
+  freedomswap.com; its /docs is a JS SPA — content unverified, open item §7).
+- **ZEL bridge:** Zano↔ZEL exists but ZEL is testnet-only (§3) — unusable.
+
+## 6. THE "HOW" — INTEGRATION OPTIONS (research only; NO decision made this session)
+
+Our hard constraints (repo): client-side SPA, **no backend server** (AGENTS.md project
+overview), keys stay local, 4-wallet model, 100% Tailwind/M3, tests+coverage ratchet.
+
+### Option A — Zano Companion connect (the MetaMask-pattern; smallest first step)
+- **The pieces exist:** `zano_web3` is a TypeScript npm package (latest **10.3.0**, 82
+  versions; registry.npmjs.org, fetched 2026-12-11) — "a TypeScript library for
+  interacting with the ZanoWallet extension in the browser. It allows you to connect to
+  a user's ZanoWallet, handle authentication, and manage wallet credentials"
+  (npm + `https://github.com/hyle-team/zano_web3`). The **Zano Companion** is the
+  Chrome extension (Chrome Web Store; v1.3.3 2026-10-14 / 1.3.4 2026-10-26; the blog
+  notes it moved to the stable zano_web3 10.3.0 SDK). Web API surface per the README:
+  `import ZanoWallet from 'zano_web3/web'`, `new ZanoWallet()`, `await zanoWallet.getWallet()`,
+  typed errors (`ZANO_WALLET_NOT_AVAILABLE`).
+- **The pattern:** mirrors our shipped MetaMask module exactly (`src/store/modules/metamask.js`
+  — session-only, never persisted; detection → connect → live session; Settings →
+  Wallet → CONNECT ZANO row + a 'Connect your wallet' modal row). The extension signs;
+  **we never touch keys** — consistent with the no-backend, keys-local architecture.
+- **Surfaces it lights up:** fUSD balance (by asset ID) + ZANO balance, alias/address
+  display, send via the extension (deeplink `zano:action=send&asset_id=fUSD…` as the
+  mobile/other-wallet handoff), price card via the explorer API (live-verified, §4).
+- **Open items before building:** the web API's full method list (the README documents
+  mostly the *server* API — the extension-side methods beyond `getWallet` need pinning
+  from the SDK types / Companion docs); extension availability + minimum Chrome version;
+  testnet config + whether fUSD exists on testnet (§7).
+
+### Option B — Full client-side Zano wallet (the sovereign path; heavy)
+- Zano is CryptoNote-lineage (address + view key + spend key; tracking seeds = view-key
+  wallets; ring signatures with decoy selection; Bulletproofs+ range proofs; encrypted
+  amounts and blinded asset IDs). A browser wallet needs: key derivation, view-key chain
+  scanning, ring-sig tx construction, and a reachable HTTPS daemon RPC. The only public
+  node is a **dev-only plaintext-HTTP endpoint** (§3) — production would require us to
+  host a node/relayer = **a backend**, which violates the architecture (or a
+  prover.nito.cash-style infra Worker, which is a new trust surface).
+- **No JS/wasm light-wallet library exists in Zano's official library list** (docs
+  `build/libraries/overview`: the TS lib is extension-glue; the others are C++/Dart
+  native mobile libs + a mining-pool util). The Lite Wallet is a remote-node *desktop
+  app*, not a reusable lib.
+- **Feasibility: LOW today.** Revisit if Zano ships a light-client stack (or a wasm
+  wallet core). Note the explorer's `find_outs_in_recent_blocks?address&viewkey` scan
+  primitive (§3) — interesting for read-only tracking (e.g. following the fUSD reserve
+  auditable wallet) but NOT a wallet scan, and it ships a viewkey to a third party.
+
+### Option C — Bridge/exposure-first (no Zano wallet in the app at all)
+- Use the rails of §5 to expose fUSD as an **external asset**: price card (explorer
+  API), educational/integration surface, and handoffs — `zano:` deeplinks for
+  receive/send requests into the user's own Zano wallet (official/Freedom/Edge/
+  Bitcoin.com/Unstoppable), plus optionally a BCH→BCHX wrap entry (Confidential Layer
+  frontend) and Zano Trade/Freedom Swap links for fUSD acquisition.
+- Honest product copy required: fUSD is ZANO-collateral (0.55x coverage today), private
+  ON Zano only; the bridge is non-custodial (validator network, 0.1%) — the fUSD asset
+  itself is protocol-issued, not custodial-USD-backed (contrast with USDCx's Circle
+  1:1). This is the cheapest honest v1.
+- In the 4-wallet model this lands as a Naked Cash `'exploring'` row promotion or an
+  "external rail" card — the taxonomy question from §2.1 applies.
+
+### Option D — ZEL/EVM side — **NOT AVAILABLE** (testnet-only, §3). Out.
+
+### Sequencing suggestion (for the future session to confirm; nothing committed today)
+**A** (Companion connect, mirroring MetaMask v1 — the proven pattern) → explorer-API
+price/asset surface → **C** deeplink handoffs for the other wallets → **B** only if a
+real light-client stack appears. Any build follows the house discipline: testnet
+acceptance first (Zano testnet: public node + explorer + faucet — docs
+`build/testnet-resources`), pre-flight the lockfile regen on the apecsdev VM
+(`zano_web3` would be a NEW dependency — frozen-lockfile + allowBuilds rules apply),
+tests+coverage with the feature, 100% Tailwind/M3 UI.
+
+## 7. OPEN FACTS TO VERIFY NEXT SESSION (the checklist)
+
+1. **zano_web3 WEB API method surface** (connect/auth/transfer/balance) — from the SDK
+   types (npm tarball) and the Companion docs (docs.zano.org `build/zano-companion/*`;
+   the `/overview` path 404s — find the real index). Also: is there an event API
+   (accountsChanged-alike)? Session persistence? Firefox support?
+2. **Extension availability:** Zano Companion on the Chrome Web Store (version, rating,
+   install count), minimum Chrome version.
+3. **fUSD swap protocol mechanics:** freedomswap.com/docs (JS SPA — render it), the
+   white paper (freedomdollar.com links one), mint/redeem fees, and fUSD's registered
+   metadata (decimal_point) via `get_asset_info`/explorer once `get_asset_supply` is
+   fixed upstream.
+4. **Confidential Layer BCH→BCHX flow:** the actual frontend/API for wrapping BCH
+   (Bridgeless L1), fees/timing, and BCHX pair liquidity on Zano Trade — needed for any
+   Option-C productization.
+5. **Zano testnet:** faucet (docs `build/testnet-resources/testnet-builds`), testnet
+   explorer (`testnet.explorer.zano.org`), Companion testnet config; whether a testnet
+   fUSD analog exists (asset IDs will differ — pin them).
+6. **Chain-restart discipline:** treat block **3,833,000** / 2026-09-27 as the history
+   floor for any restore; confirm current HF status (HF7 live; Gateway disabled pending
+   audit — recheck the audit status before building anything service-side).
+7. **MUSD v2 (moria.money):** render the SPA (portable Chrome on the apecsdev VM or
+   their docs), pin the v2 category ID + decimals + oracle/redemption path; then the
+   `wallets.js` row (2nd BCH stablecoin — the user GO, §0) + the multi6-pool test
+   (the pool is category-agnostic: AGENTS.md:1194).
+8. **Aleo dApp-connect surfaces** (only if mobile Aleo reach is ever wanted): do
+   Alcove/Shield expose WalletConnect or any dApp-connect standard? (Unverified — §2.2.)
+
+## 8. DO-NOTs (recorded)
+
+- **No server-side custody** of Zano keys anywhere — the app has no backend (AGENTS.md).
+- Do **not** build on the public dev node (plaintext HTTP, explicitly not production).
+- Do **not** integrate Gateway Addresses (disabled pending the independent audit).
+- Do **not** touch ZEL (testnet-only).
+- Do **not** copy fUSD's "overcollateralized" claim — the live counter reads 0.55x.
+- **No code this session** (user order) — this doc is the only artifact.
+
+## 9. SOURCE INDEX (all fetched live 2026-12-11 from this host)
+
+- https://zano.org/ (homepage + stats JSON) · https://zano.org/wallets
+- https://docs.zano.org/docs/learn/how-zano-works/ · …/learn/what-is-zano/ ·
+  …/learn/frequently-asked-questions/
+- https://docs.zano.org/docs/build/rpc-api/overview/ · …/build/public-nodes/ ·
+  …/build/confidential-assets/overview/ · …/build/libraries/overview/ ·
+  …/build/zel/overview/ · …/build/deeplinks · …/build/zano-trade-api/overview/
+- https://explorer.zano.org/zano_api (+ live API calls: price, get_total_coins,
+  get_asset_supply [broken])
+- https://blog.zano.org/zano-monthly-project-update-24-september-october-2026/ ·
+  https://blog.zano.org/gateway-addresses-are-coming-the-game-changer-for-zano-adoption/ ·
+  https://blog.zano.org/the-path-to-better-accessibility-and-liquidity-for-zano/
+- https://www.freedomdollar.com/en/how-it-works · …/en/verify-reserves
+- https://freedomswap.com/ · https://wrapped.zano.org/
+- https://registry.npmjs.org/zano_web3 (v10.3.0) ·
+  https://raw.githubusercontent.com/hyle-team/zano_web3/master/README.md
+- https://aleo.org/usdcx/ (USDCx wallets: Alcove, Shield, Ledger)
+- https://moria.money (meta description only — JS SPA)
+- Repo: AGENTS.md:258-279, 1194 · apps/web/src/lib/wallets.js:12-18,52 ·
+  docs/USDCX-ALEO.md · docs/SESSION-HANDOFF-2026-12-04-CHIPNET-WALLET-TESTING.md ·
+  commits 58099ab, 9e4a859, cf20309, f246fea, c744fe2
