@@ -963,7 +963,7 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-12-11c, session end) — LEDGER v1 + v1.1 SHIPPED (device test DELAYED); NEXT SESSION: THE 1ST PQAI VAULT — Quantumroot OR PQVault
+## CURRENT MISSION (2026-12-11c, session end) — LEDGER v1 + v1.1 SHIPPED (device test DELAYED); NEXT SESSION: THE 1ST PQAI VAULT — DECIDED: in-app `Schnorr + SLH-DSA (with Q-Day Escape)` vaults against the PQVault spec
 
 **This session shipped the FULL Ledger integration (the owner's pick from 2026-12-11) in two
 commits, both CI-green + live on nito.cash:**
@@ -992,8 +992,11 @@ commits, both CI-green + live on nito.cash:**
   section's honest-status paragraph — BCH app + testnet test app, Ledger Live closed,
   Chromium desktop; the two device-side unknowns to confirm there).
 
-**NEXT SESSION'S MISSION (the owner's order, 2026-12-11): COMPLETE THE 1ST PQAI VAULT —
-Quantumroot OR PQVault (https://pqvault.cash/docs).** The two candidates, as verified:
+**NEXT SESSION'S MISSION (the owner's order, 2026-12-11, DECIDED same session): implement our
+1st PQAI vault IN-APP — the `Schnorr + SLH-DSA (with Q-Day Escape)` hybrid profile against
+PQVault's published spec + open-source contracts.** The two candidates were compared (the
+record below); the owner picked integration over the in-house Quantumroot build, and the
+hybrid profile over the other eight. The comparison record (kept for the reasoning):
 
 1. **PQVault (https://pqvault.cash/docs — fetched + read in full 2026-12-11):** a LIVE,
    mainnet-verified, non-custodial BCH-native post-quantum vault product. Native
@@ -1038,12 +1041,89 @@ Quantumroot OR PQVault (https://pqvault.cash/docs).** The two candidates, as ver
    NOT audited, "targeting BCH May 2026"** — the same LM-OTS family PQVault ships as its
    compact LMS lane, but PQVault is LIVE on mainnet NOW with a formally-verified claim.
 
-**The decision the owner will make next session:** build the Quantumroot orchestration
-ourselves (in-house vaults, the LM-OTS path, no third-party product dependency) vs integrate
-PQVault (live + mainnet-verified + CashTokens + WC2 today, but a third-party contract set —
-the audit/review burden shifts to verifying THEIR contracts). Note: the Concierge Door 01
-(Quantumroot) + the roadmap "Quantumroot Vaults are separate (saving, not payments)" framing
-stays true for EITHER pick — the vault is a SAVING surface, distinct from the payment lanes.
+**THE DECISION (the owner, 2026-12-11): in-app vault create/withdraw flows against PQVault's
+published spec — NOT the WC2-signing-wallet lane — with the `Schnorr + SLH-DSA-128s hybrid
+with Q-Day Escape` profile.** The reasoning (all from their verified docs + our chain pulls):
+(1) STATELESS — SPHINCS+ never tracks used signatures (unlimited spends, safe with address
+reuse + restores; every LMS/LM-OTS alternative is stateful — 32 one-time leaves, leaf reuse
+loses funds — and in-app we'd OWN that state logic); (2) HASH-BASED ONLY — security reduces
+solely to SHA-256, no lattice assumptions (the docs' own Falcon warning; matches our
+conservative posture); (3) TWO LOCKS — the normal path requires the wallet's Schnorr AND the
+SPHINCS+ signature; (4) THE Q-DAY ESCAPE — the script is a two-branch disjunction,
+`(secp256k1 AND SLH-DSA) OR (SLH-DSA via the hidden HYB-MIG escape path)`: the escape drops
+EXACTLY the classical leg (the one a quantum computer could fake) and keeps the PQ leg — the
+vault is never weaker than pure-PQ, and the owner is never locked out on Q-Day. THE HONEST
+COST: the escape branch's worst case is the PQ leg alone — the security-critical corner our
+contract review must read (confirm the escape is gated by NOTHING weaker than the SLH-DSA
+check). (5) IT IS THE MAINNET-ENABLED PROFILE (the only one at launch — the rest are
+chipnet-first). Costs: the SLH-DSA-128s sig is 7,856 B (32 B PK), the hybrid unlock ~9.7 KB
+(fits the 10,000 B input limit), ~11.5k sats (~$0.05)/spend at ~1.1 sat/B — fine for a
+savings surface. LMS/SHRINCS (~3× cheaper) stay phase-2 options, strictly behind the
+stateless lane.
+
+**THE SOURCES (all fetched/verified this session — where next session BEGINS):**
+- **Product docs:** https://pqvault.cash/docs + https://pqvault.cash/docs/formal-verification
+  (both read; the docs' byte numbers match the chain EXACTLY — see below).
+- **THE REPO (the implementation we build against): https://github.com/mainnet-pat/pq-vault**
+  (TypeScript, pushed 2026-12-09, version 0.2.0). The vault core: `src/lib/vault/` —
+  `script.ts` (the hybrid contract), `bitauth-template.ts`, `derivation.ts` + `hd-pq.ts` (the
+  key derivation — "scheme 100'"), `transactions.ts` (the create/withdraw tx builder),
+  `offline-spend.ts`, `vm.ts`, `opcodes.ts`, `session-state.ts`, `lms-state.ts` (the LMS lanes
+  we do NOT need for the hybrid), `composite-script.ts` + `fndsa-script.ts` (other profiles).
+  The signers: `src/lib/crypto/` — `slhdsa128s.ts` (the SPHINCS+ signer — NIST FIPS 205 ACVP
+  vectors + @noble/post-quantum cross-checks), `schnorr.ts`, `lms.ts`, `fndsa512.ts` +
+  `*-check.ts`. Deps are ALIGNED with us: `@bitauth/libauth` (our own lib!), `@noble/hashes`,
+  `@walletconnect/sign-client` (their WC2 lane), Next/React (their app — we replace with our
+  Vue app + our own Fulcrum cluster).
+- **In-repo docs to read FIRST:** `docs/research/HYBRID_AUDIT.md` (THE hybrid + escape audit —
+  the security-critical corner), `docs/BIP32_DERIVATION.md` (the "scheme 100'" derivation),
+  `docs/reference/mainnet_proofs.json` (the canonical mainnet proof txs),
+  `docs/reference/bitauth_ide_v2_cashtokens.json` (the inspectable Bitauth IDE contract),
+  `docs/reference/slhdsa_bch_script.py`.
+- **Upstream spec:** https://github.com/A60AB5450353F40E/pqcash. **Research thread:**
+  bitcoincashresearch.org/t/universal-hybrid-post-quantum-wrapper-and-slh-dsa-sha2-128s-
+  verifier-in-bitcoin-cash-script/2745.
+- **CHAIN-VERIFIED (our own pull, bch.imaginary.cash mainnet, 2026-12-11):** all three
+  canonical txs are REAL and byte-exact vs their docs — the hybrid spend `aebd17ed…`
+  (10,036 B tx, input script 9,765 B), the escape `265b690d…` (10,016 B, 9,785 B), the pure
+  SLH-DSA CashTokens spend `6302dd40…` (9,497 B, 9,274 B).
+- **THE FORMAL-VERIFICATION CLAIM IS REPRODUCIBLE — we run it ourselves:** their repo
+  carries the proofs checked in: Lean 4.36 machine-checked CashVM kernel (143 theorems,
+  0 sorry, 0 custom axioms, zero Mathlib), Z3 SMT over live-compiled TS bytecode (36/36
+  multi-PQ + 20/20 hybrid/escape checks), a BCHN C++20 VerifyScript differential oracle
+  (212/212 vectors), 38,347/38,347 official BCHN bch_2026_* VMB vectors. "Do not trust our
+  summary: clone the repository and re-verify every theorem on your own machine." Their TCB
+  honesty: the proofs cover the ON-CHAIN script layer; OUTSIDE the proofs (their words) are
+  the client-side signers (ACVP-vector-tested, not formally proven), the app layer, the
+  delivery environment, and Fulcrum/BCMR — our review scope follows the same boundary.
+
+**THE BUILD ORDER (next session):**
+1. **Read before code:** `HYBRID_AUDIT.md` + `BIP32_DERIVATION.md` + `src/lib/vault/script.ts`
+   + the escape branch + `bitauth_ide_v2_cashtokens.json` (the script bytes).
+2. **Clone pq-vault on the apecsdev VM + run their `npm install && npm test`** (their suite
+   = NIST FIPS 205 ACVP vectors + @noble cross-checks + full profile spends inside the
+   @bitauth/libauth BCH_2026_05 VM) — the trust anchor before building on it. Heavy proof
+   tracks (Lean/Z3/BCHN-differential) per the compute discipline: VM for Z3 (~seconds);
+   Lean/BCHN builds only if the box can take it (never the dev host).
+3. **Our own script review** (the obligation we accepted): the escape-branch authorization
+   corner, the sighash framing (their pure profiles use inline BIP-143 0x61 — confirm the
+   hybrid's), strict NULLFAIL, non-malleability.
+4. **Port to nito:** the hybrid script constants + `transactions.ts` builder (vault CREATE =
+   fund the P2SH20/P2SH32; WITHDRAW = the ~9.7 KB two-signature unlock; the escape flow
+   exercised on chipnet), the `slhdsa128s.ts` signer vendored + pinned with ACVP vectors in
+   OUR test suite, the `hd-pq.ts`/`derivation.ts` key model — keys in RAM only, zero backend,
+   the classical leg = our existing libauth Schnorr stack.
+5. **Chipnet acceptance** (our standing pattern): create → deposit → withdraw → escape,
+   pre-broadcast VM gate, our Fulcrum cluster, txids recorded.
+6. **Mainnet vault** once review + chipnet pass (owner GO) — the profile is mainnet-enabled.
+7. **Surface:** the Concierge Door 01 (Quantumroot) becomes the real vault entry, or its own
+   Vault panel — the "savings, not payments" framing on record.
+
+**OPEN ITEMS TO CONFIRM NEXT SESSION (no guessing):** the pq-vault repo LICENSE (before
+vendoring any code); the exact "scheme 100'" derivation (BIP32_DERIVATION.md); the escape's
+exact authorization (HYBRID_AUDIT.md + the script source); whether `slhdsa128s.ts` is
+browser-ready as-is (it powers their web app — likely, verify signing time in-browser);
+the WC2 anchor-message format (only if we ever want their app as a second surface).
 
 **The rest of the queue (unchanged):** the Cauldron.Quest auto-swap (awaiting the parallel
 team's design), the 2026-12-04 chipnet multi-wallet test mission (the WizardConnect NULLFAIL
