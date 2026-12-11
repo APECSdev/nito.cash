@@ -1893,12 +1893,20 @@ const actions = {
 /* Re-seal the runtime notes into the persisted ciphertext (no-op while locked). */
 async function reseal({ commit, state }) {
     if (!_sealKey) {
+        console.log('pool reseal: _sealKey is NULL — seal SKIPPED,', state.notes.length, 'notes stranded (arms only via pool/unlockPool)', state.notes.map((n) => String(n.cm).slice(0, 8)).join(',')) // eslint-disable-line no-console
         return
     }
 
     const sealed = await sealJSON(state.notes, _sealKey)
 
     commit('SET_SEALED', { sealed })
+
+    /* NOTE: the persistedstate write fires at pinia's FLUSH (subscription
+       callbacks are batched), so reading localStorage back synchronously
+       here measures a race, not the write — the driver's session-end dump
+       is the honest write-outcome probe (measured 2026-12-11: the sync read
+       said NOT-WRITTEN while the session-end blob held the seal). */
+    console.log('pool reseal: sealed', state.notes.length, 'notes (persisted at the next flush)') // eslint-disable-line no-console
 }
 
 /* Mutations. */

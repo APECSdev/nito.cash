@@ -162,11 +162,6 @@ export const useStore = defineStore('main', {
            demand (initAleo), and the scan result is always one button-press
            away; a persisted copy would only resurrect a stale balance. */
         omit: ['pool.notes', 'pool.multi6Scan', 'system.nm', 'system.em', 'metamask', 'aleo'],
-        /* DIAGNOSIS (2026-12-11): a live DS measured `reseal → NOT-WRITTEN`
-           with a CLEAN poison walk — the write throws somewhere the walk
-           can't see (deepOmit? setItem quota?). debug:true makes the plugin
-           print the ACTUAL exception. REMOVE once the poison is fixed. */
-        debug: true,
     },
 })
 

@@ -26,6 +26,14 @@
  *   node scripts/m6-browser-accept.mjs            # the full run (all)
  *   node scripts/m6-browser-accept.mjs status     # dry-run: restore + funding check + the panel
  *   node scripts/m6-browser-accept.mjs ds|ds2|t|e|u|de   # one action (a resumed run)
+ *   node scripts/m6-browser-accept.mjs bimport    # a B SESSION: import the E's packets + seal-check
+ *   node scripts/m6-browser-accept.mjs bcheck     # a B SESSION: prove the received notes RESUMED
+ *   node scripts/m6-browser-accept.mjs cross      # THE CROSS-SESSION RUN (the owner ruling
+ *                                                  # 2026-12-11): DS → T → E → bimport → U →
+ *                                                  # bcheck — each step its OWN Chrome session
+ *                                                  # (launch → restore → action → GRACEFUL
+ *                                                  # close), resuming from the persisted
+ *                                                  # sealed notes every time.
  *
  * Exit 0 = every requested action broadcast + confirmed; 1 = an on-screen
  * error or a timeout (the error text + the last panel dump are printed).
@@ -79,8 +87,8 @@ const ACTION = (process.argv[2] || 'all').toLowerCase()
 /* 'demo' = THE VIDEO SEQUENCE (the user's three beats, in story order):
  * DS (shield) → T (the BCH topup) → E (transfer to B) → U (unshield) — with
  * the FULL RECORDING (the CDP screencast → ffmpeg, see startRecording). */
-const SINGLE = ['ds', 'ds2', 't', 'e', 'u', 'de', 'status'].includes(ACTION)
-if (!SINGLE && !['all', 'demo'].includes(ACTION)) throw new Error('action must be all|demo|status|ds|ds2|t|e|u|de')
+const SINGLE = ['ds', 'ds2', 't', 'e', 'u', 'de', 'status', 'bimport', 'bcheck'].includes(ACTION)
+if (!SINGLE && !['all', 'demo', 'cross'].includes(ACTION)) throw new Error('action must be all|demo|cross|status|bimport|bcheck|ds|ds2|t|e|u|de')
 
 const CLASS_BUTTON = {
     ds: 'Deposit · new asset',
@@ -98,11 +106,39 @@ const SEQUENCE = ['ds', 'ds2', 't', 'e', 'u', 'de']
  * [600, 400]; E 300 of the 600 → [300 rem, 300 to B]; U 300 of the 400) and
  * the sentinel survives both carves (130k − 60k − 61k = 9k). */
 const DEMO_SEQUENCE = ['ds', 't', 'e', 'u']
-if (ACTION === 'demo') {
+/* The demo amounts ALSO apply to every cross child (the cross sequence is
+ * the demo's DS → T → E → U story — the DEFAULT single-run AMOUNTS would
+ * mis-size the E (400 vs 300) and strand in-notes mid-sequence). */
+if (ACTION === 'demo' || process.env.M6_CROSS_CHILD === '1') {
     AMOUNTS.ds = '1000'
     AMOUNTS.t = '130000'
     AMOUNTS.e = '300'
     AMOUNTS.u = '300'
+}
+
+/* ── CROSS MODE — the owner ruling 2026-12-11 ("we cannot expect the user
+ *   to act in a single session — EVERY ACTION MUST BE ABLE TO RESUME IN A
+ *   NEW SESSION"): the matrix as SEPARATE SESSIONS, one Chrome session per
+ *   step, each resuming from the persisted sealed notes. This parent never
+ *   launches Chrome itself — each child is a FULL session (launch → restore
+ *   → action → GRACEFUL close, the shutdown hooks below) and APPENDS its
+ *   result to the accumulated acceptance.json. */
+if (ACTION === 'cross') {
+    const seq = ['ds', 't', 'e', 'bimport', 'u', 'bcheck']
+    for (let i = 0; i < seq.length; i++) {
+        const step = seq[i]
+        console.log(`\n══ cross: session ${i + 1}/${seq.length} — ${step.toUpperCase()} ══`)
+        const r = spawnSync(process.execPath, [process.argv[1], step], {
+            stdio: 'inherit',
+            env: { ...process.env, M6_CROSS_CHILD: '1' },
+        })
+        if (r.status !== 0) {
+            console.error(`\ncross: session ${step} FAILED (exit ${r.status}) — the accumulated acceptance.json holds every session that did land`)
+            process.exit(r.status ?? 1)
+        }
+    }
+    console.log('\n══ cross: ALL SESSIONS COMPLETE — every action resumed in a new session ══')
+    process.exit(0)
 }
 
 /* Chipnet block time ~2.5 min in practice (the pool matrix's five actions
@@ -152,6 +188,33 @@ const browser = await puppeteer.launch({
     userDataDir: path.join(OUT, 'chrome-profile'),
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
 })
+
+/* ── THE GRACEFUL-CLOSE RULE (the owner ruling 2026-12-11) ──
+   Chrome is NEVER killed externally again. ANY exit path — success, a
+   failed step, a thrown error, a crashed ffmpeg — must reach
+   browser.close() FIRST: a CDP Browser.close FLUSHES the profile's
+   leveldb, so the persisted sealed notes survive. The old external
+   `pkill -9` wiped the leveldb and silently destroyed the session's
+   notes (measured 2026-12-10: a driver crash at the ffmpeg step orphaned
+   Chrome; the pkill cleanup then erased the just-created notes). The
+   normal end-of-run closes below cover the success paths; these hooks
+   cover EVERY crash path (an uncaught top-level ESM error lands here —
+   the process stays alive while the async close runs, because
+   process.exit only fires inside the close). */
+let browserB = null /* B's own persistent-profile instance (see the B block) */
+let closing = false
+const gracefulShutdown = async (label, err) => {
+    if (err) console.error(`FATAL (${label}):`, err)
+    if (closing) return
+    closing = true
+    try { await browser.close() } catch { /* already gone */ }
+    if (browserB) { try { await browserB.close() } catch { /* already gone */ } }
+    if (server) server.close()
+    process.exit(err ? 1 : 0)
+}
+process.on('uncaughtException', (err) => { gracefulShutdown('uncaughtException', err) })
+process.on('unhandledRejection', (err) => { gracefulShutdown('unhandledRejection', err) })
+
 const logs = []
 const attach = (pg, tag) => {
     pg.on('console', (msg) => { logs.push(`[${tag}] ` + msg.text()) })
@@ -171,8 +234,24 @@ async function clickButton(text, pg) {
 }
 
 async function gotoHash(hash, pg) {
-    await pg.goto(`${BASE}/#${hash}`, { waitUntil: 'networkidle2', timeout: 180000 })
-    await pg.waitForFunction(() => document.querySelector('#app') && document.querySelector('#app').children.length > 0, { timeout: 60000 })
+    /* 'domcontentloaded', NOT 'networkidle2': a booted wallet app holds
+       open sockets + interval fetches forever, so networkidle NEVER settles
+       (measured 2026-12-11: 2 of 4 cross runs stalled the full 180 s at a
+       goto — once at B's first restore, once mid-A); the explicit #app-mount
+       wait below is the real gate for everything the flow does next.
+       ONE RETRY with a longer timeout: a navigation can HANG when the
+       shared VM is loaded (measured: a 60 s domcontentloaded stall under
+       load ~3 — the retry carried the same session through). */
+    try {
+        await pg.goto(`${BASE}/#${hash}`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+    } catch (err) {
+        console.log('goto stalled once for', hash, '— retrying:', String(err).slice(0, 100))
+        await pg.goto(`${BASE}/#${hash}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
+    }
+    /* 120 s — the app boot stretches past 60 s when the VM is loaded
+       (measured: the mount-wait died at 60 s under load 7.7 — a parallel
+       vitest run on the shared box). */
+    await pg.waitForFunction(() => document.querySelector('#app') && document.querySelector('#app').children.length > 0, { timeout: 120000 })
 }
 
 /* Restore + switch to chipnet (the role2 harness's restoreOn, verbatim). */
@@ -390,8 +469,31 @@ async function typeSlow(pg, selector, value, delayMs = 90) {
 const hold = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /* ── page A: restore + verify the address + the multi6 panel ── */
-const ctxA = await browser.createBrowserContext()
-const pageA = await ctxA.newPage()
+/* A rides the browser's DEFAULT context — THE PERSISTENT PROFILE. The old
+   ctxA (createBrowserContext) was EPHEMERAL: its storage partition died
+   with the context at close, so NOTHING the acceptance sessions wrote ever
+   reached the chrome-profile leveldb — the cross-session ruling's failure
+   was exactly this (measured 2026-12-11: FOUR cross runs lost every DS's
+   sealed notes to the ephemeral context; every session-2 boot resumed 0
+   notes while the on-chain DSs confirmed; the demo's "persistence" was
+   context-internal — a RELOAD keeps the context alive, a CLOSE does not). */
+const pageA = await browser.newPage()
+/* THE LS-SPY (the E-packet readback diagnosis): journal EVERY 'vuex' write
+   — bytes + whether the sealed blob + the m6Outbox packets are inside —
+   from the very first document load (evaluateOnNewDocument re-installs it on
+   every navigation, so the journal spans the whole session realm). */
+await pageA.evaluateOnNewDocument(() => {
+    const orig = Storage.prototype.setItem
+    Storage.prototype.setItem = function (k, v) {
+        if (k === 'vuex' && typeof v === 'string') {
+            let sealed = '?'
+            let m6o = '?'
+            try { const p = JSON.parse(v); sealed = !!(p.pool && p.pool.sealed); m6o = ((p.pool && p.pool.m6Outbox) || []).length } catch { /* keep ? */ }
+            ;(window.__lsWrites = window.__lsWrites || []).push({ bytes: v.length, sealed, m6o })
+        }
+        return orig.call(this, k, v)
+    }
+})
 attach(pageA, 'A')
 await pageA.setViewport({ width: 1024, height: 900, deviceScaleFactor: 1 })
 await pageA.setRequestInterception(true)
@@ -449,9 +551,29 @@ const gate = await pageA.evaluate(() => document.body.innerText.includes('Awaiti
 if (gate) throw new Error('the multi6 panel is GATED — build dist-vite with walletProverCompatible: true on chipnet-multi6 (the LOCAL acceptance flip)')
 console.log('A: the multi6 panel is live (the gate is open)')
 
+/* The resumption proof (the cross-session ruling): the boot unlockPool must
+   have decrypted the PREVIOUS session(s)' notes — a session that cannot see
+   its predecessor's notes is the exact failure the ruling forbids. */
+const resumed = await pageA.evaluate(() => {
+    const s = window.__nito_store_facade__.state.pool
+    return { notes: (s.notes || []).length, unspent: (s.notes || []).filter((n) => !n.spent).length, sealed: !!s.sealed, leaves: (s.leaves || []).length }
+})
+console.log(`A: resumption — boot-unlocked ${resumed.notes} notes (${resumed.unspent} unspent), ${resumed.leaves} leaves, sealed blob ${resumed.sealed ? 'PRESENT' : 'none'}`)
+
 /* ── B: restore + read the delivery point (the E recipient) ── */
-const ctxB = await browser.createBrowserContext()
-const pageB = await ctxB.newPage()
+/* B rides its OWN PERSISTENT profile (the cross-session ruling, item 4:
+   B's RECEIVED notes must persist + re-unlock in B's NEXT session). The
+   old browser-context realm was EPHEMERAL — its storage died with the
+   context, so an imported note could never survive a session break. A
+   separate userDataDir keeps A and B's localStorage strictly apart. */
+fs.mkdirSync(path.join(OUT, 'chrome-profile-B'), { recursive: true })
+browserB = await puppeteer.launch({
+    executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome',
+    headless: 'new',
+    userDataDir: path.join(OUT, 'chrome-profile-B'),
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+})
+const pageB = await browserB.newPage()
 attach(pageB, 'B')
 await pageB.setViewport({ width: 1024, height: 900, deviceScaleFactor: 1 })
 captureConsole(pageB, 'B')
@@ -481,6 +603,69 @@ if (ACTION === 'status') {
     console.log('status: A in-pool', JSON.stringify(balances))
     await pageA.screenshot({ path: path.join(OUT, 'status-A.png'), fullPage: true })
     await browser.close()
+    if (browserB) await browserB.close()
+    if (server) server.close()
+    process.exit(0)
+}
+
+/* The accumulated run record (every cross child + the b-sessions APPEND —
+   a single-action child would otherwise clobber the prior sessions). */
+const appendAcceptance = (entry) => {
+    const accPath = path.join(OUT, 'acceptance.json')
+    let acc = { results: [], completedAt: new Date().toISOString() }
+    if (fs.existsSync(accPath)) {
+        try { acc = JSON.parse(fs.readFileSync(accPath, 'utf8')) } catch { /* corrupt — start fresh */ }
+    }
+    acc.results.push(entry)
+    acc.completedAt = new Date().toISOString()
+    fs.writeFileSync(accPath, JSON.stringify(acc, null, 2))
+    console.log('results →', accPath)
+}
+
+/* ── bimport (a B SESSION): import the E's recipient packet(s) from the
+   prior session + prove the seal PERSISTED them (item 4, first half). ── */
+if (ACTION === 'bimport') {
+    const packetFile = path.join(OUT, 'recipient-packets.json')
+    if (!fs.existsSync(packetFile)) throw new Error('bimport: no recipient-packets.json — run the E session first')
+    const forB = JSON.parse(fs.readFileSync(packetFile, 'utf8'))
+    console.log(`bimport: importing ${forB.length} packet(s) into B…`)
+    await pageB.evaluate(async (list) => {
+        const facade = window.__nito_store_facade__
+        for (const note of list) await facade.dispatch('pool/recordNote', note)
+        return list.length
+    }, forB)
+    await gotoHash('/wallets/nito-cash', pageB)
+    await new Promise((r) => setTimeout(r, 3000))
+    await pageB.screenshot({ path: path.join(OUT, 'B-after-bimport.png'), fullPage: true })
+    const bText = await pageB.evaluate(() => document.body.innerText)
+    console.log('bimport: B in-pool line →', (bText.match(/In-pool BCH: \d+|[0-9,]+ FT [0-9a-f]{8}…/g) || []).join(' | '))
+    const bState = await pageB.evaluate(() => {
+        const s = window.__nito_store_facade__.state.pool
+        return { notes: (s.notes || []).length, sealed: !!s.sealed }
+    })
+    if (!bState.sealed) throw new Error('bimport: B sealed blob missing after recordNote — the imported note will NOT survive the session')
+    console.log(`bimport: ${forB.length} packet(s) imported — B holds ${bState.notes} notes, sealed blob PRESENT`)
+    appendAcceptance({ step: 'bimport', imported: forB.length, bNotes: bState.notes })
+    await browser.close()
+    await browserB.close()
+    if (server) server.close()
+    process.exit(0)
+}
+
+/* ── bcheck (a B SESSION): prove B's RECEIVED notes RESUMED across a
+   session break — the boot unlock decrypts them (item 4, second half). ── */
+if (ACTION === 'bcheck') {
+    await gotoHash('/wallets/nito-cash', pageB)
+    const bState = await pageB.evaluate(() => {
+        const s = window.__nito_store_facade__.state.pool
+        return { notes: (s.notes || []).length, unspent: (s.notes || []).filter((n) => !n.spent).length, sealed: !!s.sealed }
+    })
+    console.log(`bcheck: B resumption — ${bState.notes} notes (${bState.unspent} unspent), sealed blob ${bState.sealed ? 'PRESENT' : 'NONE'}`)
+    if (!bState.notes || !bState.sealed) throw new Error('bcheck: B did NOT resume its received notes across sessions — the cross-session receive FAILED')
+    await pageB.screenshot({ path: path.join(OUT, 'B-bcheck.png'), fullPage: true })
+    appendAcceptance({ step: 'bcheck', bNotes: bState.notes, unspent: bState.unspent })
+    await browser.close()
+    await browserB.close()
     if (server) server.close()
     process.exit(0)
 }
@@ -607,11 +792,36 @@ for (const step of steps) {
     /* the E's recipient packet: read A's out-of-band outbox + deliver it to
        B via recordNote (the multi6 receive leg — B's panel shows the note). */
     if (step === 'e') {
-        const packetsRaw = await pageA.evaluate(() => window.__nito_store_facade__.state.pool.m6Outbox)
-        const packets = Array.isArray(packetsRaw) ? packetsRaw : []
+        /* THE RAW DUMP: the store's m6Outbox exactly as the page sees it at
+           readback time (the push log says length 1; the readback said 0 —
+           name what the evaluate actually returns). */
+        const outboxDump = await pageA.evaluate(() => {
+            const s = window.__nito_store_facade__.state.pool
+            return {
+                type: typeof s.m6Outbox, isArray: Array.isArray(s.m6Outbox), len: (s.m6Outbox || []).length,
+                raw: (() => { try { return JSON.stringify(s.m6Outbox).slice(0, 240) } catch (e) { return 'SERIALIZE-ERR ' + e } })(),
+                writes: (window.__lsWrites || []).length,
+            }
+        })
+        console.log('E: m6Outbox RAW →', JSON.stringify(outboxDump))
+        /* STRINGIFY IN-PAGE, parse in-node: returning the REACTIVE m6Outbox
+           array through CDP serializes the Vue proxy as a NON-array object
+           (Array.isArray → false → the empty-packet export that plagued the
+           demo — measured 2026-12-11: the in-page JSON read showed len 2,
+           value "300", while the raw CDP return filtered to 0). */
+        const packetsJson = await pageA.evaluate(() => JSON.stringify(window.__nito_store_facade__.state.pool.m6Outbox))
+        const packets = JSON.parse(packetsJson)
         const forB = packets.filter((p) => p.value !== '0')
         console.log(`E: ${forB.length} recipient packet(s) exported — delivering to B…`)
         fs.writeFileSync(path.join(OUT, 'recipient-packets.json'), JSON.stringify(forB, null, 2))
+        if (process.env.M6_CROSS_CHILD === '1') {
+            /* CROSS: the in-session receive is SKIPPED — B receives in its OWN
+               later session (the bimport child). The cross-session ruling's
+               recipient leg is precisely "B's received notes persist +
+               re-unlock in B's NEXT session"; an in-session import would
+               leave nothing to prove. */
+            console.log('E: cross session — packet(s) saved for the bimport session')
+        } else {
         const imported = await pageB.evaluate(async (list) => {
             const facade = window.__nito_store_facade__
             for (const note of list) await facade.dispatch('pool/recordNote', note)
@@ -623,6 +833,7 @@ for (const step of steps) {
         await pageB.screenshot({ path: path.join(OUT, 'B-after-E.png'), fullPage: true })
         const bText = await pageB.evaluate(() => document.body.innerText)
         console.log('E: B in-pool line →', (bText.match(/In-pool BCH: \d+|[0-9,]+ FT [0-9a-f]{8}…/g) || []).join(' | '))
+        }
     }
 }
 
@@ -639,9 +850,40 @@ if (recording) {
 
 console.log('\n══ THE MULTI6 ACCEPTANCE RUN ══')
 for (const r of results) console.log(`${r.step.toUpperCase()}: ${r.txid} @ block ${r.height}`)
-fs.writeFileSync(path.join(OUT, 'acceptance.json'), JSON.stringify({ results, completedAt: new Date().toISOString() }, null, 2))
-console.log('results →', path.join(OUT, 'acceptance.json'))
+/* CROSS children APPEND their session's result to the accumulated run
+   record (the appendAcceptance helper); all/demo modes REPLACE it (a fresh
+   full run resets the record). */
+if (process.env.M6_CROSS_CHILD === '1') {
+    for (const r of results) appendAcceptance(r)
+} else {
+    fs.writeFileSync(path.join(OUT, 'acceptance.json'), JSON.stringify({ results, completedAt: new Date().toISOString() }, null, 2))
+    console.log('results →', path.join(OUT, 'acceptance.json'))
+}
+
+/* The session-end persistence dump (the cross-session diagnosis): what the
+   A profile ACTUALLY holds just before the graceful close — brackets the
+   loss between reseal (async readback) → THIS → the next session's boot
+   resumption line. */
+try {
+    const endDump = await pageA.evaluate(() => {
+        let p = null
+        try { p = JSON.parse(localStorage.getItem('vuex') || '{}') } catch { /* unreadable */ }
+        const s = window.__nito_store_facade__.state.pool
+        return {
+            memSealed: !!s.sealed,
+            memNotes: (s.notes || []).length,
+            lsSealed: !!(p && p.pool && p.pool.sealed),
+            lsSealedBytes: p && p.pool && p.pool.sealed ? JSON.stringify(p.pool.sealed).length : 0,
+            vuexBytes: (localStorage.getItem('vuex') || '').length,
+            lsM6o: p && p.pool ? ((p.pool.m6Outbox || []).length) : -1,
+            memM6o: (s.m6Outbox || []).length,
+            writes: (window.__lsWrites || []).slice(-12),
+        }
+    })
+    console.log('session-end persistence →', JSON.stringify(endDump))
+} catch (e) { console.log('session-end dump failed:', String(e)) }
 
 await browser.close()
+if (browserB) await browserB.close()
 if (server) server.close()
 process.exit(0)
