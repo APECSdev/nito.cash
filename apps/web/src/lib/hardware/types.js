@@ -158,3 +158,50 @@ export function formatBchSats(satoshis) {
 
     return t
 }
+
+/**
+ * Group a Fulcrum UTXO list by token category — the Ledger account's
+ * CashToken holdings (READ-ONLY VISIBILITY; see the note in
+ * ledger-send.js for why token UTXOs are never spent from the device).
+ *
+ * The Fulcrum shape: u.token_data = { category: <hex string>, amount:
+ * <fungible integer>, nft?: { capability, commitment } }. UTXOs without
+ * token_data are skipped; NFT-carrying UTXOs count toward the category
+ * they ride on.
+ *
+ * @param {Array} utxos the raw Fulcrum UTXO list
+ * @returns {Array} [{ category, amount: BigInt, utxoCount }] sorted by
+ *   amount (largest first), then category
+ */
+export function groupTokenBalances(utxos) {
+    const groups = {}
+
+    for (const u of utxos || []) {
+        const token = u.token_data
+
+        if (!token || !token.category) continue
+
+        const amount = BigInt(token.amount ?? 0)
+
+        if (!groups[token.category]) {
+            groups[token.category] = { category: token.category, amount: 0n, utxoCount: 0 }
+        }
+
+        groups[token.category].amount += amount
+        groups[token.category].utxoCount += 1
+    }
+
+    return Object.values(groups)
+        .sort((a, b) => (a.amount > b.amount ? -1 : a.amount < b.amount ? 1 : a.category < b.category ? -1 : 1))
+}
+
+/**
+ * A short display form for a category hex: the first 8 + last 4 chars
+ * (the connect surfaces show it beside the amount — the full hex stays
+ * available in the row's title/tooltip).
+ */
+export function shortCategory(categoryHex) {
+    if (!categoryHex || categoryHex.length <= 14) return categoryHex
+
+    return categoryHex.slice(0, 8) + '…' + categoryHex.slice(-4)
+}

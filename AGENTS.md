@@ -302,6 +302,41 @@ handling) is COMPLETE in v1 above; v2 candidates: CashToken-aware sends, multipl
 indexes (the store takes an addressIndex), change-chain derivation (44'/145'/0'/1/N — v1
 returns change to the same address), and device-event subscriptions.
 
+**THE v2 TOKEN RULING (2026-12-11, VERIFIED against Ledger's shipping app source — token SENDS
+from a Ledger are UPSTREAM-BLOCKED; what shipped instead):**
+
+- **THE VERIFIED FACTS (no device needed — read from Ledger's own source):** the Ledger
+  "Bitcoin Cash" app is built from `LedgerHQ/app-bitcoin-legacy` (current 2.4.15, 2026-11-13)
+  over `LedgerHQ/lib-app-bitcoin` (main, 2026-11-16). Its output review REFUSES every output
+  script that is not plain P2PKH / P2SH / null-OP_RETURN — `hash_input_finalize_full.c` →
+  `check_output_displayable` → "Error : Unrecognized output script" (SW refuse). A CashToken
+  output's script starts with the 0xEF token prefix → BOTH the recipient token output AND the
+  token change would be refused → the device will not sign ANY token transaction. The INPUT
+  side has NO whitelist (the per-input scriptCode — the full raw prevout script incl. the token
+  prefix — is hashed VERBATIM into the forkid sighash, `transaction.c` `transaction_offset`),
+  so the sighash math is ALREADY CashToken-correct; the block is purely the output whitelist.
+  Meanwhile spending a token input WITHOUT re-emitting it to a token output is a consensus-legal
+  BURN — the app does not know tokens exist and would sign it. (The SDK side was verified
+  pass-through too: `@ledgerhq/hw-app-btc@11.6.0` `splitTransaction` preserves raw output
+  scripts; `createTransaction` sends `regularOutputs[i].script` — the full prevout script — per
+  input; outputs serialize verbatim from `outputScriptHex`.)
+- **WHAT SHIPPED (v1.1):** (1) **Token VISIBILITY** — `groupTokenBalances` (types.js: Fulcrum
+  `token_data` UTXOs grouped by category, NFT-carrying UTXOs counted) + `fetchTokenBalances`
+  (ledger-send.js) + the store's `tokens` state + `refreshTokens` action (wired into connect);
+  the Settings Ledger panel renders the holdings rows (short category + grouped amount + UTXO
+  count) with the honest note. (2) **THE BURN GUARD** — `selectInputs` census-counts token UTXOs
+  (`tokenUtxoCount`, never selects them) and the shortfall error SAYS it: tokens are never spent
+  from the device and spending without re-emitting would BURN them. (3) The honest UI note:
+  token sends are not supported yet; tokens received at the Ledger address accrue safely.
+- **THE UPSTREAM PATH (when token sends are wanted):** Ledger's lib-app-bitcoin needs CashTokens
+  awareness in the output review (accept 0xEF-prefixed P2PKH, display "token output") — the
+  sighash side already works. That is a LedgerHQ PR (open-source, review cycle out of our
+  hands); the local code needs ZERO changes the day the app ships it (the send builder's
+  output serialization is already verbatim).
+- **THE LANDED LANDMINE:** `encodeTokenPrefix` IS an exported libauth function (the exact CHIP
+  encoder — takes the category in DISPLAY order, reverses it on-chain; verified byte-exact vs
+  the real 3221e712… out0). Keep it in mind for any future token-output construction.
+
 ## In-Flight: Responsive UI (Tablet + Desktop)
 
 The app was designed mobile-first; a responsive pass for **larger screens (Tablet and Desktop)**

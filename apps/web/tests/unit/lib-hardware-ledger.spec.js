@@ -72,10 +72,12 @@ import {
     txidOfHex,
     formatBchSats,
     hardwareTransportSupported,
+    groupTokenBalances,
+    shortCategory,
     makeWallet,
 } from '@/lib/hardware/index.js'
 import { LedgerHardwareWallet } from '@/lib/hardware/ledger.js'
-import { selectInputs, estimateFeeSatoshis, sendBchFromLedger } from '@/lib/hardware/ledger-send.js'
+import { selectInputs, estimateFeeSatoshis, sendBchFromLedger, fetchTokenBalances } from '@/lib/hardware/ledger-send.js'
 
 /* A REAL chipnet txid/hex pair (captured live 2026-12-11: the 1,000 tMUSD
    funding send to the acceptance wallet) — the txid edge pinned against
@@ -137,6 +139,31 @@ describe('lib/hardware — pure helpers', () => {
         expect(formatBchSats(1000)).toBe('0.00001')
         expect(formatBchSats(546)).toBe('0.00000546')
         expect(formatBchSats(100000000)).toBe('1.0000')
+    })
+
+    it('groups token holdings by category and skips plain UTXOs', () => {
+        const groups = groupTokenBalances([
+            { tx_hash: 'aa', tx_pos: 0, value: 80000, token_data: { category: '050b5934bea9a771', amount: 1000 } },
+            { tx_hash: 'bb', tx_pos: 1, value: 80000, token_data: { category: '050b5934bea9a771', amount: 250, nft: { capability: 'mutable', commitment: 'ab' } } },
+            { tx_hash: 'cc', tx_pos: 2, value: 80000, token_data: { category: '7940dbb11b30dc33', amount: 700 } },
+            { tx_hash: 'dd', tx_pos: 3, value: 5000 },
+        ])
+
+        /* Largest amount first; NFT-carrying UTXOs count toward their
+           category; plain UTXOs are skipped. */
+        expect(groups).toEqual([
+            { category: '050b5934bea9a771', amount: 1250n, utxoCount: 2 },
+            { category: '7940dbb11b30dc33', amount: 700n, utxoCount: 1 },
+        ])
+
+        expect(groupTokenBalances([])).toEqual([])
+        expect(groupTokenBalances(undefined)).toEqual([])
+    })
+
+    it('shortens category hexes for the connect surfaces', () => {
+        expect(shortCategory('050b5934bea9a7713e842371d8fb233b14f5596b')).toBe('050b5934…596b')
+        expect(shortCategory('050b5934')).toBe('050b5934')
+        expect(shortCategory(null)).toBe(null)
     })
 
     it('detects the browser hardware transports', () => {
@@ -373,6 +400,67 @@ describe('lib/hardware — the send builder', () => {
         const selection = selectInputs([{ tx_hash: 'aa', tx_pos: 0, value: 1000 }], 100000n)
 
         expect(selection.shortfall).toBeGreaterThan(0n)
+    })
+
+    it('census-counts token UTXOs for the burn-guard message (never selects them)', () => {
+        const selection = selectInputs([
+            { tx_hash: 'aa', tx_pos: 0, value: 30000 },
+            { tx_hash: 'tt', tx_pos: 1, value: 80000, token_data: { category: '050b5934bea9a771', amount: 1000 } },
+        ], 10000n)
+
+        /* Funded by the plain UTXO alone; the token UTXO is counted but
+           NEVER selected. */
+        expect(selection.selected).toEqual([{ tx_hash: 'aa', tx_pos: 0, value: 30000 }])
+        expect(selection.tokenUtxoCount).toBe(1)
+
+        /* And in the shortfall case the count rides along for the error. */
+        const short = selectInputs([
+            { tx_hash: 'aa', tx_pos: 0, value: 1000 },
+            { tx_hash: 'tt', tx_pos: 1, value: 80000, token_data: { category: '050b5934bea9a771', amount: 1000 } },
+        ], 100000n)
+
+        expect(short.shortfall).toBeGreaterThan(0n)
+        expect(short.tokenUtxoCount).toBe(1)
+    })
+
+    it('says the burn guard plainly when tokens exist but cannot fund the send', async () => {
+        const wallet = { signTransaction: vi.fn() }
+
+        cluster.getUtxosWithTokens.mockResolvedValueOnce([
+            { tx_hash: 'aa', tx_pos: 0, value: 1000 },
+            { tx_hash: 'tt', tx_pos: 1, value: 80000, token_data: { category: '050b5934bea9a771', amount: 1000 } },
+        ])
+
+        await expect(sendBchFromLedger({
+            networkId: 'mainnet',
+            address: 'bchtest:qqntm6ckq9r87v47xsjwnddxqha4slm63v2u67zf0x',
+            derivationPath: "m/44'/145'/0'/0/0",
+            wallet,
+            toAddress: 'bitcoincash:qpv4n2kyy6w8n50n3xx4ty8etxekksuqnu44erzapf',
+            amountSatoshis: 100000n,
+        })).rejects.toThrow(/BURN the tokens/)
+
+        expect(wallet.signTransaction).not.toHaveBeenCalled()
+    })
+
+    it('fetches the grouped token holdings over the cluster', async () => {
+        cluster.getUtxosWithTokens.mockResolvedValueOnce([
+            { tx_hash: 'aa', tx_pos: 0, value: 80000, token_data: { category: '050b5934bea9a771', amount: 1000 } },
+            { tx_hash: 'dd', tx_pos: 3, value: 5000 },
+        ])
+
+        const tokens = await fetchTokenBalances({
+            networkId: 'mainnet',
+            address: 'bchtest:qqntm6ckq9r87v47xsjwnddxqha4slm63v2u67zf0x',
+        })
+
+        expect(tokens).toEqual([{ category: '050b5934bea9a771', amount: 1000n, utxoCount: 1 }])
+
+        cluster.getUtxosWithTokens.mockResolvedValueOnce('garbage')
+        await expect(fetchTokenBalances({
+            networkId: 'mainnet',
+            address: 'bchtest:qqntm6ckq9r87v47xsjwnddxqha4slm63v2u67zf0x',
+        })).rejects.toThrow(/UTXO query failed/)
     })
 
     it('builds, signs, and broadcasts through the Fulcrum cluster', async () => {

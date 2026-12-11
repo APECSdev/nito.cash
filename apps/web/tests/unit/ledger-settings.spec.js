@@ -39,13 +39,14 @@ vi.mock('@/lib/solana.js', () => ({
 /* The Ledger ADAPTER boundary — the real store module drives this fake
    device (the FakeProvider equivalent for hardware). Hoisted for the
    mock factories. */
-const { adapterInstance, sendBchFromLedger } = vi.hoisted(() => ({
+const { adapterInstance, sendBchFromLedger, fetchTokenBalances } = vi.hoisted(() => ({
     adapterInstance: {
         connect: vi.fn(),
         disconnect: vi.fn(),
         getAddress: vi.fn(),
     },
     sendBchFromLedger: vi.fn(),
+    fetchTokenBalances: vi.fn(),
 }))
 
 adapterInstance.connect.mockImplementation(async () => {})
@@ -56,6 +57,7 @@ adapterInstance.getAddress.mockImplementation(async (path, opts) => ({
     publicKey: '02aa',
 }))
 sendBchFromLedger.mockImplementation(async () => ({ txid: '3221e712810b1879f1665bd29bbf21690b7ae3a0086ebea568c24460e449bbc0', feeSatoshis: 1000n }))
+fetchTokenBalances.mockImplementation(async () => [])
 
 vi.mock('@/lib/hardware/ledger.js', () => ({
     LedgerHardwareWallet: class {
@@ -67,6 +69,7 @@ vi.mock('@/lib/hardware/ledger.js', () => ({
 
 vi.mock('@/lib/hardware/ledger-send.js', () => ({
     sendBchFromLedger: (...a) => sendBchFromLedger(...a),
+    fetchTokenBalances: (...a) => fetchTokenBalances(...a),
     selectInputs: vi.fn(),
     estimateFeeSatoshis: vi.fn(),
 }))
@@ -169,6 +172,45 @@ describe('Settings → Wallet → Connect Ledger (BCH) section', () => {
         expect(wrapper.findAll('button').find((b) => b.text() === 'Disconnect Ledger')).toBeTruthy()
         expect(wrapper.find('#lg-recipient').exists()).toBe(true)
         expect(wrapper.find('#lg-amount').exists()).toBe(true)
+
+        /* No tokens: NO token rows, NO blocked note (the panel stays
+           clean for plain-BCH accounts). */
+        expect(wrapper.findAll('.lg-token').length).toBe(0)
+        expect(wrapper.find('.lg-token-note').exists()).toBe(false)
+
+        delete navigator.usb
+    })
+
+    it('renders the token holdings as READ-ONLY rows + the blocked-send note', async () => {
+        navigator.usb = { requestDevice() {} }
+
+        fetchTokenBalances.mockResolvedValueOnce([
+            { category: '050b5934bea9a7713e842371d8fb233b14f5596b', amount: 1250n, utxoCount: 2 },
+        ])
+
+        const wrapper = mountSettings()
+
+        await wrapper.vm.$store.dispatch('ledger/init')
+
+        wrapper.vm.updateTab('Wallet')
+        await new Promise((r) => setTimeout(r, 30))
+
+        await wrapper.vm.connectLedger()
+        await new Promise((r) => setTimeout(r, 30))
+
+        /* The grouped holding: the short category + the grouped amount +
+           the UTXO count. */
+        const rows = wrapper.findAll('.lg-token')
+        expect(rows.length).toBe(1)
+        expect(rows[0].text()).toContain('050b5934…596b')
+        expect(rows[0].text()).toContain('1,250')
+        expect(rows[0].text()).toContain('2 UTXOs')
+        expect(rows[0].attributes('title')).toBe('050b5934bea9a7713e842371d8fb233b14f5596b')
+
+        /* The honest blocked-send note (the device app cannot sign token
+           transactions — the burn guard). */
+        expect(wrapper.find('.lg-token-note').text())
+            .toContain('Token sends from a Ledger are not supported yet')
 
         delete navigator.usb
     })

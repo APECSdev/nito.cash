@@ -18,12 +18,13 @@ import piniaPersist from 'pinia-plugin-persistedstate'
 
 /* ── The adapter boundary mock (hoisted for the factory) ── */
 
-const { adapterInstance } = vi.hoisted(() => ({
+const { adapterInstance, fetchTokenBalances } = vi.hoisted(() => ({
     adapterInstance: {
         connect: vi.fn(),
         disconnect: vi.fn(),
         getAddress: vi.fn(),
     },
+    fetchTokenBalances: vi.fn(),
 }))
 
 adapterInstance.connect.mockImplementation(async () => {})
@@ -46,9 +47,12 @@ vi.mock('@/lib/hardware/ledger.js', () => ({
 
 vi.mock('@/lib/hardware/ledger-send.js', () => ({
     sendBchFromLedger: vi.fn(async () => ({ txid: 'txid123', feeSatoshis: 1000n })),
+    fetchTokenBalances: (...a) => fetchTokenBalances(...a),
     selectInputs: vi.fn(),
     estimateFeeSatoshis: vi.fn(),
 }))
+
+fetchTokenBalances.mockImplementation(async () => [])
 
 const { cluster, getClusterMock } = vi.hoisted(() => ({
     cluster: { getBalance: vi.fn(async () => ({ confirmed: 123456, unconfirmed: 0 })) },
@@ -103,6 +107,35 @@ describe('store/modules/ledger — the hardware session', () => {
         expect(facade().state.ledger.path).toBe("m/44'/145'/0'/0/0")
         expect(facade().state.ledger.balance).toBe('0.00123456')
         expect(facade().state.ledger.balanceSatoshis).toBe(123456)
+    })
+
+    it('reads the grouped token holdings on connect (READ-ONLY state)', async () => {
+        fetchTokenBalances.mockResolvedValueOnce([
+            { category: '050b5934bea9a7713e842371d8fb233b14f5596b', amount: 1000n, utxoCount: 1 },
+        ])
+
+        await facade().dispatch('ledger/connect')
+
+        expect(fetchTokenBalances).toHaveBeenCalledWith({
+            networkId: 'mainnet',
+            address: 'bitcoincash:qledgerdevice',
+        })
+        expect(facade().state.ledger.tokens).toEqual([
+            { category: '050b5934bea9a7713e842371d8fb233b14f5596b', amount: 1000n, utxoCount: 1 },
+        ])
+    })
+
+    it('refreshTokens is a no-op before a connection and resets to [] on disconnect', async () => {
+        /* No session: returns [] without touching the cluster. */
+        expect(await facade().dispatch('ledger/refreshTokens')).toEqual([])
+        expect(fetchTokenBalances).not.toHaveBeenCalled()
+
+        await facade().dispatch('ledger/connect')
+        facade().state.ledger.tokens = [{ category: 'cafe', amount: 5n, utxoCount: 1 }]
+
+        await facade().dispatch('ledger/disconnect')
+
+        expect(facade().state.ledger.tokens).toEqual([])
     })
 
     it('derives the chipnet path when the network switch says chipnet', async () => {

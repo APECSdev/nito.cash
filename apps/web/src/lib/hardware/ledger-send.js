@@ -6,11 +6,24 @@
 // reads become Fulcrum requests, their coin selection becomes
 // largest-first, the fee policy matches the wallet's own 1 sat/B floor.)
 //
-// v1 SCOPE: plain BCH sends only — token-bearing UTXOs are NEVER selected
-// (the Ledger app signs the BCH side; a CashToken-aware send is a v2).
+// v2 TOKEN TRUTH (verified against Ledger's shipping app source — lib-app-
+// bitcoin main 2026-11-16, the app-bitcoin-legacy 2.4.15 lineage): the device
+// app's output review REFUSES every output script that is not plain P2PKH /
+// P2SH / null-OP_RETURN (check_output_displayable -> output_script_is_regular)
+// — a CashToken output's script starts with the 0xEF token prefix, so the
+// device will not sign any transaction carrying a token output. Token SENDS
+// from a Ledger address are therefore UPSTREAM-BLOCKED until Ledger adds
+// CashTokens awareness to the BCH app.
+//
+// THE BURN GUARD: token-bearing UTXOs are NEVER selected for plain sends —
+// and MUST never be: spending a token input without re-emitting it to a
+// token output is a consensus-legal BURN (the device app does not know
+// tokens exist and would sign it). This selector is the wallet's burn
+// protection; the shortfall error says so explicitly when the address also
+// holds tokens.
 
 import { getCluster } from '../bch/provider.js'
-import { formatBchSats } from './types.js'
+import { formatBchSats, groupTokenBalances } from './types.js'
 
 /* A conservative P2PKH signed-size estimate (bytes): 10 overhead + 148
    per signed input + 35 per output, at the wallet's 1 sat/B policy, with
@@ -32,6 +45,11 @@ export function selectInputs(utxos, amountSatoshis) {
         .filter((u) => !u.token_data && u.value > 546)
         .sort((a, b) => b.value - a.value)
 
+    /* The burn guard's census: how many token UTXOs this address holds
+       (NEVER selected — see the header). Surfaced with the shortfall so the
+       error can say WHY the tokens do not help fund the send. */
+    const tokenUtxoCount = (utxos || []).filter((u) => u.token_data).length
+
     let total = 0n
     const selected = []
     const target = BigInt(amountSatoshis)
@@ -49,6 +67,7 @@ export function selectInputs(utxos, amountSatoshis) {
                 selected,
                 totalSatoshis: total,
                 feeSatoshis: fee,
+                tokenUtxoCount,
             }
         }
     }
@@ -60,8 +79,27 @@ export function selectInputs(utxos, amountSatoshis) {
         selected,
         totalSatoshis: total,
         feeSatoshis: fee,
+        tokenUtxoCount,
         shortfall: target + fee - total,
     }
+}
+
+/**
+ * The account's CashToken holdings, grouped by category (READ-ONLY —
+ * token sends are upstream-blocked; see the header). One Fulcrum call.
+ *
+ * @param {object} params { networkId, address }
+ * @returns {Promise<Array>} [{ category, amount: BigInt, utxoCount }]
+ */
+export async function fetchTokenBalances({ networkId, address }) {
+    const cluster = await getCluster(networkId)
+    const utxos = await cluster.getUtxosWithTokens(address)
+
+    if (!Array.isArray(utxos)) {
+        throw new Error('The UTXO query failed for ' + address)
+    }
+
+    return groupTokenBalances(utxos)
 }
 
 /**
@@ -87,9 +125,17 @@ export async function sendBchFromLedger({ networkId, address, derivationPath, wa
     const selection = selectInputs(utxos, amountSatoshis)
 
     if (selection.shortfall !== undefined && selection.shortfall > 0n) {
+        /* The burn guard says it plainly: tokens at the address are never
+           spent (the Ledger app cannot sign token outputs — see the header)
+           and spending them without re-emitting would BURN them. */
+        const burnNote = selection.tokenUtxoCount > 0
+            ? ' This address also holds ' + selection.tokenUtxoCount +
+              ' token UTXO(s), which are NEVER spent from the device: the Ledger app cannot sign token transactions yet, and spending a token input without re-emitting it would BURN the tokens.'
+            : ''
+
         throw new Error(
             'Insufficient funds: the address holds ' + formatBchSats(selection.totalSatoshis) +
-            ' BCH, the send needs ' + formatBchSats(BigInt(amountSatoshis) + selection.feeSatoshis) + ' BCH.',
+            ' BCH, the send needs ' + formatBchSats(BigInt(amountSatoshis) + selection.feeSatoshis) + ' BCH.' + burnNote,
         )
     }
 

@@ -5,6 +5,12 @@
 // on-device address verification, the app-side disconnect — and the plain-
 // BCH send flow (build → sign on device → broadcast via Fulcrum).
 //
+// TOKENS (v2): the account's CashToken holdings are READ-ONLY here — the
+// grouped balances power the connect surfaces. Token SENDS are upstream-
+// blocked (Ledger's BCH app refuses token outputs — see lib/hardware/
+// ledger-send.js's header) and plain sends never touch token UTXOs (the
+// burn guard, also in ledger-send.js).
+//
 // SCOPE (v1): the keys NEVER leave the Ledger — this module holds NO
 // private keys and derives NOTHING locally (unlike the BCH accounts, which
 // come from the wallet's master seed). Every address and every signature
@@ -23,7 +29,7 @@ import { getCluster } from '../../lib/bch/provider.js'
    would pull the Ledger SDK statically into the main bundle; the adapter
    itself stays a lazy dynamic-import chunk (getAdapter below). */
 import { hardwareTransportSupported, ledgerAccountPath, formatBchSats } from '../../lib/hardware/types.js'
-import { sendBchFromLedger } from '../../lib/hardware/ledger-send.js'
+import { sendBchFromLedger, fetchTokenBalances } from '../../lib/hardware/ledger-send.js'
 
 /*
  * Module-scoped adapter bookkeeping. NOT reactive state: the raw transport
@@ -69,6 +75,13 @@ const state = {
 
     /* The raw confirmed satoshis (for the send guard). */
     balanceSatoshis: null,
+
+    /* The account's CashToken holdings, grouped by category — READ-ONLY
+     * visibility: [{ category, amount: BigInt, utxoCount }]. Token SENDS
+     * are upstream-blocked (the Ledger BCH app refuses token outputs —
+     * see lib/hardware/ledger-send.js's header) and token UTXOs are never
+     * spent by plain sends (the burn guard). */
+    tokens: [],
 }
 
 /* Getters. */
@@ -118,6 +131,7 @@ const actions = {
 
         /* Balance is best-effort: a failed read leaves the session intact. */
         await dispatch('refreshBalance')
+        await dispatch('refreshTokens')
 
         return account.address
     },
@@ -142,6 +156,26 @@ const actions = {
         commit('SET_BALANCE_SATOSHIS', result.confirmed)
 
         return formatBchSats(result.confirmed)
+    },
+
+    /**
+     * Read the account's CashToken holdings (grouped by category) over
+     * Fulcrum — READ-ONLY (token sends are upstream-blocked; the state
+     * powers the connect surfaces' holdings display). Best-effort next
+     * to a session: a failed read leaves the session intact, but errors
+     * DO propagate (the caller decides whether to surface).
+     *
+     * @returns {Promise<Array>} the grouped balances
+     */
+    async refreshTokens({ state, commit, rootState }) {
+        if (!state.address) return []
+
+        const network = rootState.profile?.net || 'mainnet'
+        const tokens = await fetchTokenBalances({ networkId: network, address: state.address })
+
+        commit('SET_TOKENS', tokens)
+
+        return tokens
     },
 
     /**
@@ -235,6 +269,10 @@ const mutations = {
         state.balanceSatoshis = balanceSatoshis
     },
 
+    SET_TOKENS(state, tokens) {
+        state.tokens = Array.isArray(tokens) ? tokens : []
+    },
+
     RESET_CONNECTION(state) {
         state.connected = false
         state.address = null
@@ -242,6 +280,7 @@ const mutations = {
         state.path = null
         state.balance = null
         state.balanceSatoshis = null
+        state.tokens = []
     },
 }
 

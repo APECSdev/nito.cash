@@ -47,8 +47,9 @@ vi.mock('@/lib/bch/provider', () => ({
     getCluster: vi.fn(async () => ({
         request: vi.fn(),
         getUtxos: vi.fn(),
-        /* The ledger store's refreshBalance edge. */
+        /* The ledger store's refreshBalance + refreshTokens edges. */
         getBalance: vi.fn(async () => ({ confirmed: 123456, unconfirmed: 0 })),
+        getUtxosWithTokens: vi.fn(async () => []),
     })),
 }))
 

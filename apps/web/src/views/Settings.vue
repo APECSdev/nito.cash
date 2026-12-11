@@ -195,6 +195,26 @@
                                     {{ lgAddress }} · {{ lgBalance }} BCH
                                 </p>
 
+                                <!-- The account's CashToken holdings — READ-ONLY: the device app
+                                     cannot sign token transactions (the token rows state it plainly). -->
+                                <template v-if="lgConnected && lgTokens.length">
+                                    <div
+                                        v-for="token in lgTokens"
+                                        :key="token.category"
+                                        class="lg-token text-[12px] leading-[18px] text-fg break-all"
+                                        :title="token.category">
+                                        {{ shortCategory(token.category) }} · {{ formatTokenAmount(token.amount) }} ({{ token.utxoCount }} UTXO{{ token.utxoCount === 1 ? '' : 's' }})
+                                    </div>
+
+                                    <p class="lg-token-note mt-[8px] text-[12px] leading-[18px] text-fg-muted">
+                                        Token sends from a Ledger are not supported yet — the Ledger
+                                        "Bitcoin Cash" app refuses token transactions, so tokens received
+                                        here accrue safely and cannot be spent from the device. Plain BCH
+                                        sends never touch token UTXOs (spending a token input without
+                                        re-emitting it would burn the tokens).
+                                    </p>
+                                </template>
+
                                 <p v-else-if="!lgSupported" class="lg-status mt-[8px] text-[12px] leading-[18px] text-warning-text">
                                     This browser has no hardware-wallet transport (WebHID/WebUSB) — use a Chromium browser on desktop.
                                 </p>
@@ -277,6 +297,7 @@ import { Button, Dropdown, Footer, Modal, Passkey, SeedVault, Tabs, Toggle, Warn
 
 /* Import the pure Ethereum display helpers (chain/address formatting). */
 import { chainName, shortAddress } from '@/lib/ethereum.js'
+import { shortCategory } from '@/lib/hardware/types.js'
 
 /* The app's own BCH-amount parse edge (the Ledger send panel reuses it). */
 import { parseBchToSats } from '@/lib/bch/external-wallet'
@@ -370,6 +391,10 @@ export default {
             return this.$store?.state?.ledger?.balance ?? null
         },
 
+        lgTokens() {
+            return this.$store?.state?.ledger?.tokens ?? []
+        },
+
         darkMode() {
             console.log('HOW DO WE HANDLE DARK MODE??')
 
@@ -407,6 +432,14 @@ export default {
         },
     },
     methods: {
+        /* The grouped-integer display for a token amount (BigInt —
+           toLocaleString on the BigInt itself, locale-grouped). */
+        formatTokenAmount(amount) {
+            return BigInt(amount).toLocaleString('en-US')
+        },
+
+        shortCategory,
+
         ...mapActions([
             'displayError',
             'displayNotification',
