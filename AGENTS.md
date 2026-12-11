@@ -260,6 +260,13 @@ Items on the **immediate roadmap** (informed by a feature-parity review of the S
 - **WizardConnect** — an HD-wallet-aware BCH dApp-connect standard (the wallet answers dApp
   connection / signing requests). Closely related: **Cauldron in-wallet token swaps** and
   **multi-fiat pricing** (144 currencies).
+- **THE BCH REQUIREMENT GETS ABSTRACTED — auto-swap via the Cauldron.Quest DEX** (owner's
+  direction, 2026-12-11, co-designed with the parallel integration team): the wallet will
+  swap stablecoin → BCH via https://Cauldron.Quest whenever additional BCH is needed for
+  fees/fuel — for BOTH the NITO shielded side and the transparent stablecoin side. The
+  honest in-pool BCH guard ("the U carve (61000 sats) exceeds the wallet's in-pool BCH note —
+  top up first (T)") becomes an automatic swap + T instead of a manual faucet/top-up; the
+  user never needs to hold BCH to use the stablecoins.
 - **"Coming Soon" stablecoin** — exactly ONE additional stablecoin is signalled as Coming Soon.
   **MUSD** (Moria Protocol, a BCH CashTokens stablecoin) is the recommended pick for technical
   coherence (same chain / same CashTokens standard as PUSD); fUSD (Zano) is the "exploring"
