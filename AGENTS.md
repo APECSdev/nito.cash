@@ -288,14 +288,16 @@ lines 91.28% — above the ratchet; build clean.
 production-tested Sidecoin patterns + the SDK's documented BCH API (`format: 'cashaddr'` +
 `additionals: ['abc']` are confirmed in the installed 11.6.0 sources), and every code path is
 unit-tested at the module boundary — but NO PHYSICAL LEDGER has been connected to it yet.
-The first live device test needs: a Ledger with the **"Bitcoin Cash"** app installed (chipnet:
-**"Bitcoin Cash Test"** — Ledger Live → My Ledger, Developer mode for the test app), Ledger
-Live CLOSED, a Chromium desktop browser over HTTPS/localhost. Two device-side unknowns the
-test must confirm: (1) the Bitcoin Cash Test app's path acceptance (mainnet 44'/145' is the
-app's standard; the TEST app may expect 44'/1' — `ledgerAccountPath` already derives exactly
-that per network, but it is unconfirmed against hardware), and (2) the cashaddr display form
-the test app returns (`bchtest:` prefix expected). Everything else — transport, protocol,
-sighash, output serialization — is the sidecoin-proven path.
+**THE PHYSICAL DEVICE TEST IS DELAYED TO A FUTURE SESSION (owner's order, 2026-12-11) — the
+owner will run it when they have the device in hand; do NOT schedule other work assuming the
+device confirmation.** The first live device test needs: a Ledger with the **"Bitcoin Cash"**
+app installed (chipnet: **"Bitcoin Cash Test"** — Ledger Live → My Ledger, Developer mode for
+the test app), Ledger Live CLOSED, a Chromium desktop browser over HTTPS/localhost. Two
+device-side unknowns the test must confirm: (1) the Bitcoin Cash Test app's path acceptance
+(mainnet 44'/145' is the app's standard; the TEST app may expect 44'/1' — `ledgerAccountPath`
+already derives exactly that per network, but it is unconfirmed against hardware), and (2)
+the cashaddr display form the test app returns (`bchtest:` prefix expected). Everything
+else — transport, protocol, sighash, output serialization — is the sidecoin-proven path.
 
 **The original full-integration plan** (transport/connection/derivation/UTXO/signing/UI/error
 handling) is COMPLETE in v1 above; v2 candidates: CashToken-aware sends, multiple account
@@ -961,7 +963,92 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-12-10c, session end — THE DEMO VIDEO IS DELIVERED) — ALL FOUR BEATS CONFIRMED ON CHAIN IN ONE TAKE (DS `9ca97473`@369255 → T `9cb1cc8c`@369258 → E `84760f26`@369261 → U `e1dd73f6`@369264), `m6-demo.mp4` (220 frames) + screenshots + acceptance.json in NOTES/m6-demo/; the scan holdings fold FIXED+PROVEN LIVE; ONE OPEN BUG (the E's 0-packet export — instrumented); the commit awaits the coverage re-run
+## CURRENT MISSION (2026-12-11c, session end) — LEDGER v1 + v1.1 SHIPPED (device test DELAYED); NEXT SESSION: THE 1ST PQAI VAULT — Quantumroot OR PQVault
+
+**This session shipped the FULL Ledger integration (the owner's pick from 2026-12-11) in two
+commits, both CI-green + live on nito.cash:**
+
+- **v1 `9ee200e` — the Sidecoin production port, BCH-specialized:** WebHID-first transport
+  (WebUSB fallback, "Ledger Live must be CLOSED" UX errors), the OLD-STYLE BCH protocol
+  (`BtcOld` + `splitTransaction` from `@ledgerhq/hw-app-btc/lib/*`; `getWalletPublicKey`
+  format `'cashaddr'`; `createPaymentTransaction` with `additionals: ['abc']` — the device
+  computes the BIP143 FORKID sighash on-device; every input carries its raw prevout tx);
+  paths `m/44'/145'/0'/0/0` mainnet / `m/44'/1'/0'/0/0` chipnet. The lazy SDK chunk
+  (ledger-*.js ~99.5 KB — the Advanced.vue static import is GONE; the main bundle no longer
+  carries the SDK at all). The session store (`store/modules/ledger.js`, SESSION-ONLY — the
+  whole `ledger` key is in persist.omit), the WizardConnect "Or connect with" LEDGER (BCH)
+  row, the Settings CONNECT LEDGER (BCH) panel (address + balance + VERIFY ON DEVICE + the
+  on-device send panel), the Dashboard tile line, the plain-BCH send flow (Fulcrum UTXOs →
+  largest-first selection → on-device sign → broadcast). NEW DEP `@ledgerhq/hw-transport-webhid@6.36.0`.
+- **v1.1 `3020612` — THE v2 TOKEN RULING (see the Ledger section above for the full source
+  citations):** token SENDS from a Ledger are UPSTREAM-BLOCKED (the BCH app's output review
+  refuses 0xEF-prefixed scripts; the input-side sighash is already token-correct — the fix
+  is a LedgerHQ PR, our code needs ZERO changes the day it ships). Shipped instead: token
+  VISIBILITY (groupTokenBalances + fetchTokenBalances + the store's tokens/refreshTokens +
+  the Settings holdings rows) + THE BURN GUARD (selectInputs census-counts token UTXOs, never
+  selects them, and the shortfall error says spending without re-emitting would BURN them).
+- **THE PHYSICAL DEVICE TEST IS DELAYED (owner's order, 2026-12-11):** no Ledger has been
+  connected yet; the owner runs the device session when ready (the checklist is the Ledger
+  section's honest-status paragraph — BCH app + testnet test app, Ledger Live closed,
+  Chromium desktop; the two device-side unknowns to confirm there).
+
+**NEXT SESSION'S MISSION (the owner's order, 2026-12-11): COMPLETE THE 1ST PQAI VAULT —
+Quantumroot OR PQVault (https://pqvault.cash/docs).** The two candidates, as verified:
+
+1. **PQVault (https://pqvault.cash/docs — fetched + read in full 2026-12-11):** a LIVE,
+   mainnet-verified, non-custodial BCH-native post-quantum vault product. Native
+   `BCH_2026_05` P2SH20 + P2SH32 contracts — **no protocol fork** — supporting 3 PQ families
+   in ONE standard ≤10,000 B input: **SLH-DSA-128s** (SPHINCS+/FIPS 205: 32 B pubkey, 7,856 B
+   sig, stateless — never tracks used signatures), **FN-DSA-512** (Falcon/FIPS 206 NTRU
+   lattices: 897 B VK, ~9.5-9.7 KB unlock), **LMS-256/192** (RFC 8554 stateful: 48 B PK,
+   2,348 B sig, 32 one-time leaves per address, leaf index q reconstructed from on-chain
+   history + Backup v3). NINE vault profiles incl. the recommended **Schnorr & SLH-DSA hybrid
+   with Q-Day Escape** (secp256k1 AND SLH-DSA-128s, OR the SLH-DSA escape; 317 B spends,
+   unlimited + hidden 0-SC escape; "scheme 100'"), Fast LMS+SPHINCS+ escape, SHRINCS dual-path
+   (MAST, ~3× lower fees ~615 B), Falcon lattice hybrids, compact LMS-256 hybrid, pure
+   profiles (zero-secp256k1), and **Custom N-Way compositions** (2-8 keys, AND-policy,
+   dynamic/stateless/32-leaf, ≤10,000 B redeem). **Full CashTokens support** (FTs to
+   INT64_MAX, Immutable/Mutable/Minting NFTs to 128-B commitments, BCMR lookup, fee
+   sponsorship — minimal-satoshi token UTXOs pair with a plain BCH input). **MAINNET-VERIFIED
+   TXS (on record in their docs):** the Universal Hybrid spend `aebd17ed…`, its Escape
+   `265b690d…`, and the pure SLH-DSA CashTokens spend `6302dd40…` (Mutable NFT mutation +
+   64-bit FT transfer, 1,412 B redeem, 0 SigChecks). At mainnet launch the hybrid profile is
+   enabled on MAINNET, the rest on Chipnet first. **Custody model (their words):** non-
+   custodial, RAM-only — connect **Cashonize or WalletConnect v2** to sign an off-chain anchor
+   message (the wallet seed never leaves the device), passphrase 2FA via PBKDF2-SHA512 (310k),
+   OR a standalone 12-word BIP-39 PQ seed via @bitauth/libauth; keys live in an isolated Web
+   Worker, zero-wipe on lock/auto-lock/sign-out/network-switch/tab-close. The footer claims
+   "Formally Verified" + an Architecture & Audits section + a "pqcash Spec" + Bitauth IDE /
+   Hybrid Bitauth IDE links (the contracts are bitauth/CashScript-family). **Why this fits us:**
+   it is BCH-native, CashToken-aware, already talks WalletConnect v2 + Cashonize — and our
+   roadmap's WizardConnect is exactly "the wallet ANSWERS dApp connection/signing requests" —
+   nito.cash could be the SIGNING WALLET for PQVault sessions (the same WC2 lane we already
+   have queued), or we could integrate the vault-create/withdraw flows in-app against their
+   spec. **READ NEXT SESSION: the full docs (the "Architecture & Audits", "Script & Opcodes",
+   "Hybrids & N-Way" sections were truncated in this session's fetch) + the pqcash spec +
+   their WC2 anchor-message format before picking.**
+2. **Quantumroot (our repo's current PQ lane — a PREVIEW, not a product):** the Concierge
+   Desk door 01 (`src/views/Concierge/Desk/Quantumroot.vue`, 364 lines, local timed preview
+   ONLY — nothing derives, signs or broadcasts) transcribed from Jason Dreyzehner's developer
+   preview (blog.bitjson.com/quantumroot, 2025-07-01; github.com/bitjson/quantumroot;
+   ide.bitauth.com gist 60e779f7…): LM-OTS (RFC 8554) 2,144-B signatures, ~2.5 KB unlocks,
+   introspection aggregation (71 B per extra UTXO; 15% smaller past 8 UTXOs), 400+ addresses /
+   800+ inputs in one <100 KB tx, CashToken-based delegation, privacy nonces, 30+ quantum
+   signers, 256-bit classical / 128-bit quantum (SHA256-only) security. **Developer preview,
+   NOT audited, "targeting BCH May 2026"** — the same LM-OTS family PQVault ships as its
+   compact LMS lane, but PQVault is LIVE on mainnet NOW with a formally-verified claim.
+
+**The decision the owner will make next session:** build the Quantumroot orchestration
+ourselves (in-house vaults, the LM-OTS path, no third-party product dependency) vs integrate
+PQVault (live + mainnet-verified + CashTokens + WC2 today, but a third-party contract set —
+the audit/review burden shifts to verifying THEIR contracts). Note: the Concierge Door 01
+(Quantumroot) + the roadmap "Quantumroot Vaults are separate (saving, not payments)" framing
+stays true for EITHER pick — the vault is a SAVING surface, distinct from the payment lanes.
+
+**The rest of the queue (unchanged):** the Cauldron.Quest auto-swap (awaiting the parallel
+team's design), the 2026-12-04 chipnet multi-wallet test mission (the WizardConnect NULLFAIL
+re-verify first — `docs/SESSION-HANDOFF-2026-12-04-CHIPNET-WALLET-TESTING.md`), the responsive
+UI pass, mainnet multi6 (Hush F1 + owner GO), and the BN254 labeling pass (still owed, small).
 
 **THE DELIVERABLE.** The user-ordered full video demonstration of the multi6 pool
 (Shielding → Transferring → Unshielding, CHIPNET ONLY — mainnet untouched) ran
