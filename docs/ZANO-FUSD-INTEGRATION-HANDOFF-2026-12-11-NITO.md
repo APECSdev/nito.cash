@@ -1070,6 +1070,22 @@ private record (balance mapping 10,000,000 → 8,997,696 = the conversion
 fee execution → inclusion proofs → proof → broadcast in 458s
 single-threaded node (including the one-time credits function-key
 synthesis). PHASE 2: the production RecordScanner found the record
-(1,000,000 microcredits + the real _nonce) in 0.9s. PHASE 3 (the REAL
-record spend — the state-path inclusion proof, the exact machine a USDCx
-send uses): in flight at session note time.
+(1,000,000 microcredits + the real _nonce) in 0.9s. PHASE 3 CONFIRMED
+ON-CHAIN: the REAL record spend — the state-path inclusion proof fetched
+for the record's live commitment, the proof ground out, and the tx
+`at1lsatt58a4ksuj2x2lvfgljmm2nvp5p8d5wjluhwk7r8ejvt835xq8cmh83`
+FINALIZED (public balance 8,997,696 → 8,995,388 = exactly the **2,308
+micro FEE — the measured transfer_private record-spend fee**, vs 2,304 for
+the simple public transfer: THE ALEO FEE IS FLAT ACROSS EXECUTION
+COMPLEXITY at ~2.3k micro ≈ 0.0023 ALEO).
+
+**THE PIPELINE COST TABLE (single-threaded node, cold keys):** phase 1
+458s (key synthesis + fee machinery + broadcast) · phase 2 record scan
+0.9s · phase 3 1,447s (~22 min of it the proof grind — CPU 99.5%
+throughout). THE UX READ: local single-thread proving of a record spend
+is ~24 min cold; the browser multi-threads via initThreadPool + the
+synthesized keys cache after first use, but the FIRST send stays heavy —
+the delegated /prove/request prover (the owner trust decision) is the
+fast path for production UX. THE GAS THRESHOLDS VALIDATED: fees are flat
+~2.3k micro, so the provisional 25,000 (insufficient) / 250,000 (low)
+floors cover ~10 / ~108 transactions — conservative, kept as shipped.
