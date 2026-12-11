@@ -48,23 +48,39 @@ const restoreWallet = async ({ getters, rootGetters, commit, dispatch }, _mnemon
     /* Restore the master entropy from the phrase (throws on invalid). */
     const entropy = entropyFromMnemonic(_mnemonic)
 
+    /* The pool re-arm below needs the PREVIOUS wallet's seed (read BEFORE
+       the update commits the restored one). */
+    const prevEntropy = rootGetters['profile/getMasterSeed']
+
     /* Set the restored master seed (profile). The getters below re-evaluate
        against the NEW seed (the facade getters close over live state). */
     await dispatch('profile/updateMasterSeed', entropy, { root: true })
 
-    /* ----- The restored wallet is a NEW wallet for the pool -----
-       restoreWallet REPLACES the wallet (see NOTE above), but the pool's
-       device-local state belongs to the PREVIOUS wallet: the old `sealed`
-       ciphertext is undecryptable under the NEW entropy (the next boot's
-       unsealJSON would THROW and kill the notes mirror), and the module
-       seal key (_sealKey — see modules/pool.js) still matches the OLD
-       seed. unlockPool runs at BOOT ONLY (main.js), so without a re-arm
-       here, a mid-session restore leaves every later note sealed under a
-       key the next boot can never open. Reset the pool state (the same
-       treatment as "Burn your wallet") and re-arm the seal key for the
-       new seed (a no-op unseal: `sealed` is now null; the value is the
-       _sealKey re-derivation for the NEW entropy). */
-    await dispatch('pool/resetPool', null, { root: true })
+    /* ----- The restored wallet vs the pool's device-local state -----
+       The pool's persisted `sealed` ciphertext belongs to whichever wallet
+       was connected BEFORE. unlockPool runs at BOOT ONLY (main.js), so a
+       mid-session restore must handle the pool explicitly:
+
+       - DIFFERENT seed (a genuinely NEW wallet): the old ciphertext is
+         undecryptable under the NEW entropy (the next boot's unsealJSON
+         would THROW — fire-and-forget — and the notes mirror would never
+         unlock), so reset the pool state (the same treatment as "Burn
+         your wallet") BEFORE the foreign data can poison anything.
+       - SAME seed (a reconnect of THIS wallet): the ciphertext still
+         decrypts (identical seal key) — the notes are PRESERVED; do NOT
+         reset (an unconditional reset here would needlessly destroy
+         them).
+
+       Either way, RE-ARM the module seal key (_sealKey — see
+       modules/pool.js) for the restored entropy: it otherwise still
+         matches the PREVIOUS wallet (or is unset on a fresh install's
+         first restore, where the boot unlock ran with NO seed), so notes
+         created after a mid-session restore would seal under a key the
+         next boot can never open. (A no-op unseal after a reset: `sealed`
+         is null; the value is the _sealKey re-derivation.) */
+    if (prevEntropy && prevEntropy !== entropy) {
+        await dispatch('pool/resetPool', null, { root: true })
+    }
     await dispatch('pool/unlockPool', null, { root: true })
 
     /* ----- Discover used indexes (BOTH chains) ----- */

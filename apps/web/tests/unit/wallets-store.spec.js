@@ -18,6 +18,10 @@ const { scanBranchMock, getClusterMock } = vi.hoisted(() => ({
 vi.mock('@/lib/bch/discovery.js', () => ({ scanBranch: scanBranchMock }))
 vi.mock('@/lib/bch/provider.js', () => ({ getCluster: getClusterMock }))
 
+/* entropyFromMnemonic — used by the same-seed reconnect test below to
+   derive the exact entropy of the fixture phrase. */
+import { entropyFromMnemonic } from '@/lib/bch/crypto.js'
+
 import getAccounts from '@/store/modules/wallets/getters/getAccounts'
 import getAccountsByWallet from '@/store/modules/wallets/getters/getAccountsByWallet'
 import getAddress from '@/store/modules/wallets/getters/getAddress'
@@ -254,6 +258,58 @@ describe('wallets/actions', () => {
         const dispatchTypes = dispatch.mock.calls.map((c) => c[0])
         expect(dispatchTypes.indexOf('pool/resetPool')).toBe(dispatchTypes.indexOf('profile/updateMasterSeed') + 1)
         expect(dispatchTypes.indexOf('pool/unlockPool')).toBe(dispatchTypes.indexOf('pool/resetPool') + 1)
+    })
+
+    it('restoreWallet with the SAME seed (reconnect) PRESERVES the pool — re-arm only, no reset', async () => {
+        const commit = vi.fn()
+        const dispatch = vi.fn()
+        const state = { a: null, c: null }
+
+        scanBranchMock.mockImplementation(async ({ branch }) => (branch === 0 ? 2 : 1))
+
+        const phrase = 'airport very blue major step trumpet various same ride legend hunt game butter cake bargain area pave lonely few sick erode tank cinnamon private'
+        const sameRootGetters = {
+            ...rootGetters,
+            /* The PREVIOUS wallet in the app is THIS same seed (a reconnect). */
+            'profile/getMasterSeed': entropyFromMnemonic(phrase),
+        }
+
+        await restoreWallet(
+            { state, getters: makeGetters(state), rootGetters: sameRootGetters, commit, dispatch },
+            phrase,
+        )
+
+        /* The seed still commits + the seal key still re-arms… */
+        expect(dispatch).toHaveBeenCalledWith('profile/updateMasterSeed', entropyFromMnemonic(phrase), { root: true })
+        expect(dispatch).toHaveBeenCalledWith('pool/unlockPool', null, { root: true })
+
+        /* …but NO reset: the same-entropy ciphertext still decrypts, so the
+           device-local notes are preserved (an unconditional reset would
+           needlessly destroy them). */
+        expect(dispatch).not.toHaveBeenCalledWith('pool/resetPool', expect.anything(), expect.anything())
+    })
+
+    it('restoreWallet on a FRESH install (no previous seed) re-arms without resetting', async () => {
+        const commit = vi.fn()
+        const dispatch = vi.fn()
+        const state = { a: null, c: null }
+
+        scanBranchMock.mockImplementation(async ({ branch }) => (branch === 0 ? 2 : 1))
+
+        const freshRootGetters = {
+            ...rootGetters,
+            'profile/getMasterSeed': null,
+        }
+
+        await restoreWallet(
+            { state, getters: makeGetters(state), rootGetters: freshRootGetters, commit, dispatch },
+            'airport very blue major step trumpet various same ride legend hunt game butter cake bargain area pave lonely few sick erode tank cinnamon private',
+        )
+
+        /* No previous wallet -> nothing foreign to reset; the re-arm still
+           runs (the boot unlock was a no-op with no seed). */
+        expect(dispatch).not.toHaveBeenCalledWith('pool/resetPool', expect.anything(), expect.anything())
+        expect(dispatch).toHaveBeenCalledWith('pool/unlockPool', null, { root: true })
     })
 
     it('restoreWallet rejects an invalid phrase before touching state', async () => {
