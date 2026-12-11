@@ -863,6 +863,247 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
+## CURRENT MISSION (2026-12-10c, session end — THE DEMO VIDEO IS DELIVERED) — ALL FOUR BEATS CONFIRMED ON CHAIN IN ONE TAKE (DS `9ca97473`@369255 → T `9cb1cc8c`@369258 → E `84760f26`@369261 → U `e1dd73f6`@369264), `m6-demo.mp4` (220 frames) + screenshots + acceptance.json in NOTES/m6-demo/; the scan holdings fold FIXED+PROVEN LIVE; ONE OPEN BUG (the E's 0-packet export — instrumented); the commit awaits the coverage re-run
+
+**THE DELIVERABLE.** The user-ordered full video demonstration of the multi6 pool
+(Shielding → Transferring → Unshielding, CHIPNET ONLY — mainnet untouched) ran
+end-to-end in ONE browser session, self-funded (send-tpusd `b26965ef…` 1,000 FT +
+80k sats to A + faucet `99c9b8b1…` 250k, both @369242; the mint key still holds
+~59.99M tPUSD + ample sats — `--amount 1000 --token-sats 80000 --bch 0` = the exact
+DS shape). THE FOUR ACTIONS, all pre-broadcast VM-gated + confirmed: DS `9ca97473
+b37662dfc15d2e98e1f68a36ae2ada32d986c7f5233512d5c01bdc58` @369255 · T `9cb1cc8c1a25
+bad4827c24c392e4588010022d68bb0fd0d592f2a8c045b4f995` @369258 · E `84760f26a0b662
+216308e2d1f05da63b35fb89e41f6877aa35b2793ce0085ce9` @369261 (300 FT cross-wallet
+to B's dp `9ced63e7…`) · U `e1dd73f6d2c812f5eaa638d87ac736f7792bdcf8813eacc025b1d
+49af8934de3` @369264 (300 FT paid out publicly). **The conservation ledger closed
+EXACTLY as designed: In-pool BCH 9,000 (130k − 60k E-fee − 61k U-carve) + 400 FT
+(1,000 − 300 E − 300 U).** THE VIDEO: `NOTES/m6-demo/m6-demo.mp4` (1024×900, 220
+frames @ 8 fps, 27.5 s) + the 8 per-step screenshots + `acceptance.json` (hand-
+written — the driver crashed at the ffmpeg step before its own JSON) — same on
+the VM under `apps/web/scripts/.m6-accept/`. A backup 228-frame DS+T+E take lives
+at `frames-demo-take1-dste` (the earlier attempt whose U hit the holdings bug).
+
+**THE SCAN HOLDINGS FOLD (this session's product fix, PROVEN LIVE by the U).** The
+U-after-T/E failed with "no <cat>… holdings leg at the pool tip": the scan tracked
+the per-category H-locked holdings legs from the TIP TX ONLY — but T/E never touch
+holdings, so the live leg sits at an EARLIER action's outpoint (verified against
+Hush's own live matrix: their E `7a38fae1` 7in/8out emits NO holdings output and
+their U `7e4ee58a` still spent their DS's leg). FIX (`multi6-scan.js`): a
+spend-aware fold — initialize from the deploy's genesis legs, then per ordered
+action FIRST delete any tracked leg whose outpoint appears among that action's
+inputs, THEN merge the action's own H-locked fungible outputs (DS spawns a
+category, DE re-emits bigger, U pays out publicly and drops it). TESTED: the full-
+matrix spec unchanged (5/5) + a NEW truncated-matrix regression test (DS→T→E →
+holdings 5,000 @ DS:8 — the Hush DS spawned 5,000, not 1,000: their U paid 1,000
+out + re-emitted 4,000, their DE grew it to the 7,000 the full-matrix test pins).
+
+**THE ONE OPEN BUG — the E's recipient packet exports 0** (B's import beat missing;
+the transfer itself is confirmed). Facts: the unit U-test's outbox push PASSES
+(10/10); the live E took the RECIPIENT branch (the final "400 FT" = 300-change +
+100-U-remainder proves it) and its change-note recorded (the U spent it) — so the
+saveNotes loop RAN, yet the outbox read empty. No exceptions logged. INSTRUMENTED
+NOW: `multi6 saveNotes:` per-note HOLD/OUTBOX lines + `multi6 ADD_M6_OUTBOX:` —
+the next funded run's console capture settles it. (Two adjacent suite-hygiene
+finds while testing this: the persistedstate hydrate LEAKS state across "fresh"
+pinia boots via jsdom localStorage — fixed with `localStorage.removeItem('vuex')`
+in the wallet spec's beforeEach; and the pool module's `state` is a SHARED LITERAL
+— nested arrays (m6Outbox etc.) are the same REFERENCE across store instances,
+a pre-pinia relic, benign in prod (one store) — tests must assert on deltas.)
+
+**THE RUN-RECIPE FIXES SHIPPED THIS SESSION (all in scripts/m6-browser-accept.mjs):**
+· **The staging trap**: the proving assets were staged INSIDE `dist-vite/` — every
+  `vite build` WIPED the 149 MB zkey and forced a CDN re-fetch (one died on
+  undici's 5-min body-idle timeout, TypeError: terminated). FIXED: staging moved
+  to PERSISTENT `scripts/.m6-accept/local-proving/` + a 3-attempt retry with a
+  20-min deadline + the server maps `/local-proving/` onto it.
+· **The restore race**: a fresh profile/ctx boots MAINNET and the restore's
+  discovery scan (scanBranch) runs against the FLAKY mainnet Fulcrum sockets — a
+  B-restore timed out live (ERR_SOCKET_NOT_CONNECTED through the whole 60 s
+  dashboard wait). FIXED: restoreOn restructured — the chipnet toggle FIRST
+  (guarded: only clicks when not already chipnet — a blind click toggles OFF a
+  warm profile), THEN the restore (the discovery scans the healthy chipnet
+  cluster).
+· **The ffmpeg import**: `require('node:child_process')` inside the ESM driver
+  (module-format crash at the assemble step) → a proper `import { spawnSync }`.
+· **PERSISTENCE TRUTHS measured live**: the driver's between-step `gotoHash` is a
+  HASH-ONLY navigation (no page reload — the pinia runtime carries the notes; a
+  full demo needs NO persistence mid-run) AND chrome's localStorage leveldb is
+  WIPED on every UNCLEAN chrome exit (SIGKILLs/parent crashes — the leveldb
+  re-inits empty; data does NOT survive to a next chrome session). Consequence:
+  ONE-SESSION runs are the correct pattern; single-class standalone resumptions
+  lose the notes. The `pool.multi6Scan` omit fix (the persistedstate BigInt
+  swallow) stays shipped + correct — it fixes writes WITHIN a session — and
+  `pool.sealed` lands correctly in a live session's storage.
+  **OWNER RULING 2026-12-11 — SUPERSEDES THE "ONE-SESSION" LINE ABOVE:**
+  ONE-SESSION IS A HARNESS WORKAROUND, **NOT A PRODUCT PATTERN**. "We cannot
+  expect the user to act in a single session — **EVERY ACTION MUST BE ABLE TO
+  RESUME IN A NEW SESSION**" (shield Monday, unshield next week). The notes
+  persistence (sealed → storage → unlockPool at boot) is the DESIGN for exactly
+  this and a normally-closed browser KEEPS the storage (the wipe is the SIGKILL
+  only) — so the requirement is achievable; the WORK ITEMS: (1) the driver must
+  CLOSE CHROME GRACEFULLY (never SIGKILL between sessions) and the acceptance
+  must be extended to run the matrix ACROSS SESSION BREAKS (DS in session 1 →
+  clean close → T in session 2 → … → U in session 4 — each resuming from the
+  persisted sealed notes; that is the acceptance that matches the requirement);
+  (2) the owed unlockPool re-arm after a mid-session wallet RESTORE (fires at
+  boot only today — a user loading an existing wallet into a fresh browser
+  never gets their notes decrypted); (3) RESOLVED-BY-REMOVAL 2026-12-11 — the
+  OWNER ORDERED "I WANT ONLY LOCALSTORAGE — remove ALL dependency on COOKIES;
+  we DO NOT need to support *.nito.cash, ONLY nito.cash", and the cookie path
+  is now GONE (executed + verified same day): the legacy branch (js-cookie,
+  `.nito.cash` domain cookie, VITE_APP_TARGET === 'nito') was the ORIGINAL
+  devs' cross-SUBDOMAIN sharing trick for defunct hosts (ipfs./nightly./
+  versioned .nito.cash — their own founding comment at 99a226a) and carried
+  the whole wallet state, seed included, auto-attached to every request to
+  every *.nito.cash service (their own FIXME) — AND it was DEAD CODE in
+  current production anyway (CI builds build-for-all = localStorage, verified
+  ci.yml:46 + package.json:12). CHANGES: `src/store/index.js` (import + branch
+  removed, localStorage-only buildStorage + the order documented in the
+  comment), `src/App.vue` (the stale cookies note corrected — the nito http→
+  https redirect LOGIC untouched), `apps/web/package.json` (the js-cookie@2.2.1
+  DIRECT dep dropped; a transitive js-cookie@3.0.8 stays in the lockfile for
+  other packages' internal use — no app code imports it), `pnpm-lock.yaml`
+  regenerated on the VM (pnpm 11.21.0, nvm-node PATH) + synced back. VERIFIED:
+  the 9 store spec files 86/86 pass on the VM + `vite build` clean (2,020
+  modules) — joins the uncommitted queue. (4) the E-packet fix so B's RECEIVED
+  notes also persist + re-unlock
+  on B's next session.
+· The demo's `DEMO_SEQUENCE = ['ds','t','e','u']`, amounts ds 1000 / t 130000 /
+  e 300 / u 300, typeSlow Ctrl+A-clear, the `status` mode, the pkill self-match
+  (never put a literal chrome path in the same ssh command as the pkill),
+  EADDRINUSE/SingletonLock cleanup — all as previously recorded.
+
+**GIT/CI STATE — NOTHING COMMITTED YET.** Working tree (dev host):
+`src/lib/pool/multi6-scan.js` (the fold), `tests/unit/pool-multi6-scan.spec.js`
+(+1 test), `src/store/index.js` (the multi6Scan omit), `src/store/modules/pool.js`
+(the reseal fix + the hunt debug + the saveNotes/ADD_M6_OUTBOX instrumentation),
+`tests/unit/pool-multi6-wallet.spec.js` (+1 DS hunt-path test + the beforeEach
+localStorage clear + the delta assertion), `scripts/m6-browser-accept.mjs` (the
+demo mode + all the above fixes). **973/973 tests pass (108 files); the first
+full coverage run read 87.83% statements vs the 88.9% ratchet** (the hunt-debug
+lines were uncovered — the wallet spec only exercised the U, which has no
+user-input leg) → the NEW DS-path test covers the hunt block; **the full
+suite+coverage re-run WAS IN FLIGHT AT SESSION END — re-run it, confirm ≥88.9%
+statements, then COMMIT (explicit paths, one task = one commit + push).** The
+VM-only registry local flips (chipnet-multi6 `walletProverCompatible: true` +
+`depCategory` → the self-funded `050b5934…`) stay UNCOMMITTED (the committed
+depCategory stays Hush's `56f3a4e1…`).
+
+**NEXT STEPS (in order):** (1) the full VM suite+coverage re-run → commit;
+(2) DONE 2026-12-11 — the txids + acceptance + the HOLDINGS MODEL correction are
+reported to Hush in their checkout:
+`../hushyourmoney/docs/MULTI6-HOLDINGS-MODEL-REPORT-2026-12-11-NITO.md` (the ask:
+they audit their own tooling for tip-based holdings reads; their funding ask for
+the FULL acceptance — the ds2 + DE legs — remains open); (3) the E-packet diagnosis
+on the next funded run (instrumented); (4) the owed app-level unlockPool-after-
+restore fix + test; (5) the FULL six-class acceptance (ds → ds2 → t → e → u → de
+against Hush's `56f3a4e1…` UTXOs) whenever their funding lands → THEN the
+registry flip + commit decision.
+
+## CURRENT MISSION (2026-12-10b, the DEMO-VIDEO session, halted mid-run by the owner) — 3 OF THE 4 BEATS CONFIRMED ON CHAIN TWICE (DS ✓ T ✓ E ✓); THE U (UNSHIELD) IS THE ONE MISSING BEAT; TWO CRITICAL APP BUGS FOUND (the persistedstate swallow FIXED-built-unproven, the unlockPool re-arm OWED); the run recipe is now PROVEN — attempt 10 completes it
+
+**The order:** the full VIDEO demonstration of Shielding → Transferring → Unshielding on
+CHIPNET ONLY (mainnet untouched — read-only). Hush's 3 funding UTXOs NEVER arrived (A's
+address had 0 UTXOs / 0 history at session start), so the demo is SELF-FUNDED: the v2 mint
+key `bchtest:qpt2lckk5ck5x7rwcnl6ucj6z0h9njm0pvy5nudg50` (.secrets/pusd-shielded-pool-chipnet-
+mint.json, ~59.99M tPUSD of category 050b5934… left, at its token-UTXO change) feeds A via the
+proven `scripts/send-tpusd.mjs` — it already has `--token-sats`: `--amount 1000 --token-sats
+80000 --bch 0` = the EXACT DS UTXO shape (1,000 FT + 80k sats, one UTXO) — plus the standalone
+`scripts/faucet-claim.mjs --address <A> --sats 250000` for the plain topup UTXO (faucet gives
+up to 250k/claim, PoW seconds; the mint key itself needs faucet sats to send). The VM registry
+`depCategory` is LOCALLY flipped to the self-funded tPUSD `050b5934bea9a7713e842371d8fb233b14f
+5596b7339fcbf8c1c7dac58c504a9` (VM working tree ONLY — the dev-host registry.js is PRISTINE,
+the committed value stays Hush's `56f3a4e1…`; the local acceptance flip `walletProverCompatible:
+true /* LOCAL ACCEPTANCE FLIP */` on chipnet-multi6 also lives VM-side — neither is committed).
+ffmpeg 7.0.2 static installed at `~/apps/ffmpeg/ffmpeg` (no root).
+
+**The on-chain ledger (chipnet, all CONFIRMED; pool scan reads 17 actions):** SEVEN DS shields
+across the attempts (`5a5d9b1e…`@368918, `5df95ab5…`@368954, `618eada8…`@369032, one @369081,
+`4bebe22d…`@369071, `68bcbf04d3979f022505c551d78b7bf7e5b0e4a9641908db8851e0072082c91f`@369094,
+one @369147); T `787c953cccdfa14932ac1e550ec8db7dcf6b29fa264b536f9ba9177aad6dc79f`@369096 +
+`6a76354c3dcc34dadb4ac2dbf3eeacaca9e24a02fd79ca49f62905c81cef5d46`@369149 (each consumed the
+plain 200k/250k UTXO, change ~10k); E `c82836a3545f23ceba30907ca97ca2c0bf610151b28b4acf87da6
+97c60ca5dc0`@369100 + `7285f04d70b957997e7717521daacc6cbd4c36df3246b8cdb0f74c0d1c4e5683`@369151
+(cross-wallet transfers to B's dp `9ced63e732e00920d53cbbdd1d144f17e7994b6259a728422c7203af
+627d7783`). **THE U NEVER COMPLETED.** Every run's notes ([600,400,0-sentinel] per DS) were
+LOST at boot to the persistence bugs below — 1,000 test FT burned into the pool per attempt
+(cosmetic; we mint them). A currently holds only dust (19k DS-changes ×7, 10k T-changes) —
+THE NEXT RUN NEEDS BOTH a fresh 1,000-FT UTXO (mint-key send) AND a fresh ≥250k plain UTXO
+(faucet) at A `bchtest:qqntm6ckq9r87v47xsjwnddxqha4slm63v2u67zf0x`.
+
+**THE DRIVER (scripts/m6-browser-accept.mjs) IS NOW PROVEN — the next-session run recipe:**
+· `demo` mode = DS(1000) → T(130000) → E(300 to B) → U(300) — amounts sized so every in-note
+  fits (DS 1000 → [600,400,0]; E 300 of the 600; U 300 of the 400; sentinel survives
+  130k−60k−61k=9k) + full CDP-screencast video → frames in `.m6-accept/frames-frames-m6-demo`
+  → ffmpeg assembles `.m6-accept/m6-demo.mp4` at the outro (~195 frames captured in the best
+  run). Console capture on both pages; `M6_VIDEO=1` records single-class runs too.
+· THE BETWEEN-STEP gotoHash RELOAD IS MANDATORY, including demo mode: the page's electrum
+  sockets idle through each multi-minute confirm wait and a ZOMBIE socket hangs the next
+  submit's scan FOREVER (attempt 1's silent T hang — no error, no rail, nothing).
+· typeSlow MUST Ctrl+A-clear first: the form field CARRIES OVER between class switches —
+  typing "130000" onto the DS's leftover "1000" made bchAmount 1000130000 and the hunt
+  CORRECTLY refused it (THREE runs burned on this before the live dump `bch: 1000130000`
+  exposed it).
+· The deposit category is registry-driven (readDepCategory parses the registry source;
+  M6_DEP overrides). The outbox read is Array.isArray-guarded. Persistent userDataDir
+  `.m6-accept/chrome-profile` (B stays isolated via its ctxB browser context — the original
+  design was right). restoreOn RE-DISPATCHES pool/unlockPool after the restore (bug #5 below).
+· Session landmines: electrum ARRAY-param form `[addr, true]` returns truthy `{}` ALWAYS —
+  use the variadic form `(addr, 'include_tokens')`; the electrum-cash client RESOLVES
+  JSON-RPC errors as VALUES (resolve, not reject); rolldown (vite 8) rejects some
+  acorn-valid syntax (a nested-ternary debug line broke the build while `node --check`
+  passed) — always run the full vite build after touching sources; `pkill -f m6-browser-accept`
+  MATCHES YOUR OWN ssh command — use the bracket trick `pkill -f "m6-browser-accep[t]"`;
+  a crashed driver leaves 5412 held (fuser -k 5412/tcp) + the chrome profile SingletonLock
+  (rm it) ; the driver's INLINE faucet claim is BROKEN ("Invalid proof format") — fund via the
+  standalone faucet-claim.mjs out-of-band.
+
+**TWO CRITICAL APP BUGS (the session's real product finds):**
+1. **FIXED — BUILT, UNPROVEN: the persistedstate SILENT SWALLOW + multi6Scan's BigInts.**
+   pinia-plugin-persistedstate's persistState wraps every write in try/catch and SWALLOWS
+   serialization errors (debug off); the `multi6Scan` state carries raw BigInts (roots/
+   float/holdings) — after the FIRST scan mutation EVERY localStorage write throws
+   silently → `pool.sealed` NEVER lands → EVERY USER'S notes are lost on the next boot
+   (four demo runs' notes died to exactly this). FIX: `'pool.multi6Scan'` added to the omit
+   list in `src/store/index.js` (the scan is display-only, always re-run at mount/submit).
+   **The VM dist rebuild was CUT OFF mid-command at the halt — re-verify the build, then
+   VERIFY pool.sealed lands in localStorage DURING the next run before trusting it.**
+2. **OWED (app-level): unlockPool is never re-armed after a wallet restore.** `main.js:63`
+   dispatches pool/unlockPool at boot ONLY; with no persisted seed it no-ops (returns false)
+   and NOTHING re-dispatches after Restore → `_sealKey` stays null → every reseal silently
+   no-ops (a fresh-install user's received/created notes never seal until a reload). The
+   driver works around it (restoreOn re-dispatches). THE APP FIX (dispatch unlockPool on the
+   restore path) + a regression test is a MANDATORY follow-up commit.
+
+**GIT STATE — NOTHING COMMITTED THIS SESSION.** The dev-host working tree carries:
+`apps/web/scripts/m6-browser-accept.mjs` (demo mode + all driver fixes),
+`apps/web/src/store/modules/pool.js` (the hunt's debug logging `multi6 hunt:` + the
+multi6-saveNotes RESEAL fix — `await reseal({ commit, state })` after the SPEND_NOTE loop,
+the gap that also lost notes), `apps/web/src/store/index.js` (the omit fix). The VM tree has
+those + the registry depCategory/acceptance flips. **The suite has NOT run against these —
+do NOT commit until the VM vitest suite passes.**
+
+**ATTEMPT 10 — the staged completion (everything is in place, just execute):**
+1. Re-verify/finish the VM build: `cd ~/apps/nito.cash/apps/web && ~/bin/node
+   node_modules/vite/bin/vite.js build` (the omit fix must be in dist-vite).
+2. Fund (each ~2-6 min to confirm; poll via the get_merkle loop): faucet 150k → mint key →
+   `~/bin/node scripts/send-tpusd.mjs --secrets ~/apps/nito.cash/.secrets/pusd-shielded-pool-
+   chipnet-mint.json --to bchtest:qqntm6ckq9r87v47xsjwnddxqha4slm63v2u67zf0x --amount 1000
+   --token-sats 80000 --bch 0` → faucet 250k → A.
+3. Wipe `scripts/.m6-accept/chrome-profile` + `frames-frames-m6-demo`, kill leftovers
+   (`pkill -9 -f "m6-browser-accep[t]"; pkill -9 -f "chrome-portable/op[t]"; fuser -k
+   5412/tcp; rm …/chrome-profile/Singleton*`), then launch DETACHED with a log:
+   `M6_WALLETS=~/apps/nito.cash/.secrets/m6-acceptance-wallets.json CHROME_BIN=~/apps/
+   chrome-portable/opt/google/chrome/chrome ~/bin/node scripts/m6-browser-accept.mjs demo
+   > /tmp/m6-demo.log 2>&1 &` — ~40-60 min total (4 × (prove 30-130 s + confirm 2-6 min));
+   poll `grep -a "BROADCAST\|CONFIRMED\|failed\|hunt\|packets\|imported\|video" /tmp/m6-demo.log`.
+4. WATCH: pool.sealed lands in localStorage after the DS (the omit-fix proof), the E's
+   recipient-packet delivery to B (the Array.isArray-guarded read), the U completes, the
+   outro assembles `.m6-accept/m6-demo.mp4`.
+5. Then: forward the txids + `scripts/.m6-accept/acceptance.json` to Hush; decide + commit the
+   registry flip; commit the store fixes (omit + reseal + the hunt debug) with a passing VM
+   suite; the app-level unlockPool fix + its test; fix or remove the driver's inline claim.
+
 ## CURRENT MISSION (2026-12-13, session end) — THE CLIENT RE-TARGET IS CODE-COMPLETE (A–E all shipped, 108 files / 972 tests CI-green); the mission is now OPERATIONAL: the electrum re-pin, the funding reply (address), THE BROWSER ACCEPTANCE, the registry flip
 
 **The state:** Phases A–E ALL SHIPPED (commit chain `92efdb1` → `a704627` → `0e27b6d`/
