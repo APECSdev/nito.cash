@@ -161,7 +161,27 @@ describe('wallets/getters', () => {
         const withSeed = getHDNode({}, {}, {}, rootGetters)
         expect(withSeed).toBeTruthy()
 
-        expect(() => getHDNode({}, {}, {}, { 'profile/getMasterSeed': null, 'profile/getLocale': 'en-US' })).toThrow()
+        /*
+         * Seedless: the documented NO-OP — null, never a throw. The getter
+         * is accessed by unawaited async paths (openConn's address scan on
+         * the seedless Receive mounts); a throw there surfaces as an
+         * unhandled rejection that fails the CI job (caught live 2026-12-11).
+         */
+        expect(getHDNode({}, {}, {}, { 'profile/getMasterSeed': null, 'profile/getLocale': 'en-US' })).toBeNull()
+
+        /*
+         * And the address getter folds the LIVE-FAILURE SHAPE — accounts
+         * present, seed absent (hdNode null) — to the empty list (the
+         * callers' `(walletAddresses || [])` defense). This is the exact
+         * path that used to throw as an unhandled rejection on the
+         * seedless Receive mounts (openConn → getAddresses → getHDNode).
+         */
+        const withAccounts = {
+            a: msgpack.encode(accountsModel([0, 1])),
+            c: msgpack.encode({ BCH: [0, 1, 2] }),
+        }
+        const seedlessGetters = makeGetters(withAccounts, { getHDNode: null })
+        expect(getAddresses(withAccounts, seedlessGetters, {}, rootGetters)('BCH')).toEqual([])
     })
 
     it('getDerivationPath maps each wallet to its BIP44 coin type', () => {

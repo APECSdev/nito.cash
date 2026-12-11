@@ -10,6 +10,17 @@ const getHDNode = (state, getters, rootState, rootGetters) => {
     /* Set master seed. */
     const masterSeed = rootGetters['profile/getMasterSeed']
 
+    /*
+     * Seedless guard (documented no-op): a wallet with NO master seed has
+     * NO HD node. Return null instead of throwing — getters are accessed
+     * by unawaited async paths (openConn's address scan), and a throw here
+     * surfaces as an unhandled rejection (caught live blocking CI on the
+     * seedless Receive mounts).
+     */
+    if (!masterSeed) {
+        return null
+    }
+
     /* Set locale. */
     const locale = rootGetters['profile/getLocale']
 

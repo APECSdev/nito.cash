@@ -38,6 +38,16 @@ const getAddresses = (state, getters, rootState, rootGetters) => (_wallet) => {
     /* Initialize HD node. */
     const hdNode = getters.getHDNode
 
+    /*
+     * Seedless guard: with no master seed there is no HD node — and no
+     * addresses to derive. Return the empty list (the callers already
+     * treat a falsy/empty address list as "nothing to scan": openConn's
+     * `(walletAddresses || [])` defense).
+     */
+    if (!hdNode) {
+        return []
+    }
+
     /* Set (active) network (for the CashAddress prefix). */
     const network = rootGetters['profile/getNetwork']
 
