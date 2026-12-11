@@ -68,7 +68,11 @@ import { hexToBytes } from '@/lib/bch/crypto.js'
  * Record Scanner Service base for both (the SDK build appends the network
  * segment); `program` is the verified-live USDCx program for that network;
  * `freezelist` is its companion sanctions-freezelist program (the
- * non-membership-proof authority — see lib/aleo/freezelist.js).
+ * non-membership-proof authority — see lib/aleo/freezelist.js). `api` is
+ * the NETWORK-SCOPED explorer url (fetch-shaped callers append the rest);
+ * `apiBase` is the UNSCOPED base — the ProgramManager/NetworkClient appends
+ * the `/mainnet`/`/testnet` segment ITSELF, so passing the scoped url there
+ * doubles the segment (a live-caught 404 — see lib/aleo/send.js).
  */
 export const ALEO_NETWORKS = {
     mainnet: {
@@ -76,6 +80,7 @@ export const ALEO_NETWORKS = {
         label: 'Aleo Mainnet',
         sdk: '@provablehq/sdk/mainnet.js',
         api: 'https://api.explorer.provable.com/v1/mainnet',
+        apiBase: 'https://api.explorer.provable.com/v1',
         scanner: 'https://edge.provable.com/api/scanner',
         program: 'usdcx_stablecoin.aleo',
         freezelist: 'usdcx_freezelist.aleo',
@@ -85,6 +90,7 @@ export const ALEO_NETWORKS = {
         label: 'Aleo Testnet',
         sdk: '@provablehq/sdk/testnet.js',
         api: 'https://api.explorer.provable.com/v1/testnet',
+        apiBase: 'https://api.explorer.provable.com/v1',
         scanner: 'https://edge.provable.com/api/scanner',
         program: 'test_usdcx_stablecoin.aleo',
         freezelist: 'test_usdcx_freezelist.aleo',
@@ -105,6 +111,33 @@ export const USDCX_PROGRAM = ALEO_NETWORKS.mainnet.program
 /* USDCx has 6 decimals (verified from the live token_info mapping on BOTH
    networks). */
 export const USDCX_DECIMALS = 6
+
+/*
+ * The ALEO gas thresholds (microcredits — 1M = 1 credit). The MEASURED
+ * simple-execution fee (credits.aleo transfer_public_to_private, live
+ * testnet 2026-12-11): 2,304 micro. The USDCx transfer_private fee is
+ * HEAVIER (a bigger circuit) and NOT YET MEASURED — these thresholds are
+ * PROVISIONAL until the funded USDCx send is measured; revisit then.
+ */
+/* The measured simple-execution fee (the calibration datum). */
+export const ALEO_FEE_SIMPLE_MEASURED_MICRO = '2304'
+/* Below this the wallet calls the gas INSUFFICIENT (~10× the measured
+   simple fee — a conservative floor for the heavier USDCx execution). */
+export const ALEO_GAS_INSUFFICIENT_MICRO = '25000'
+/* Below this (but not insufficient) the wallet calls the gas LOW. */
+export const ALEO_GAS_LOW_MICRO = '250000'
+
+/*
+ * Format microcredits as a credit display string (2 decimals, the same math
+ * as formatUsdcx but named for what it is — gas, not the stablecoin).
+ */
+export function formatCredits(micro) {
+    const microBigInt = BigInt(micro || 0)
+    const credits = microBigInt / BigInt(10 ** 6)
+    const fraction = (microBigInt % BigInt(10 ** 6)) / BigInt(10 ** 4)
+
+    return `${credits.toLocaleString('en-US')}.${String(fraction).padStart(2, '0')}`
+}
 
 /*
  * Resolve a network key ('mainnet' | 'testnet') to its config — unknown
