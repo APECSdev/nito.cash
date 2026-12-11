@@ -173,6 +173,73 @@
                             label="Disconnect MetaMask" />
                     </section>
 
+                    <!-- LEDGER (BCH) — the hardware wallet (store/modules/ledger.js).
+                         Same listing contract as MetaMask; the panel adds the
+                         hardware-only extras: VERIFY ON DEVICE (the anti-exfil
+                         receive confirmation) + the on-device send flow. -->
+                    <section class="flex-1 px-[20px] py-[28px]">
+                        <article class="flex pt-[12px] pr-[15px] pb-[24px]">
+                            <svgicon icon="vault" width="54" height="54" :fill="false" :original="true"></svgicon>
+
+                            <div class="pl-[28px]">
+                                <h6>CONNECT LEDGER (BCH)</h6>
+                                <p class="text-[12px] leading-[18px] text-fg-muted">
+                                    Connect a Ledger hardware wallet to hold and send Bitcoin Cash.
+                                    Your keys NEVER leave the device — this app only reads the
+                                    address and submits transactions the device signs.
+                                    Requires the "Bitcoin Cash" app on the device (chipnet:
+                                    "Bitcoin Cash Test"), with Ledger Live closed.
+                                </p>
+
+                                <p v-if="lgConnected" class="lg-status mt-[8px] text-[12px] leading-[18px] text-fg break-all">
+                                    {{ lgAddress }} · {{ lgBalance }} BCH
+                                </p>
+
+                                <p v-else-if="!lgSupported" class="lg-status mt-[8px] text-[12px] leading-[18px] text-warning-text">
+                                    This browser has no hardware-wallet transport (WebHID/WebUSB) — use a Chromium browser on desktop.
+                                </p>
+                            </div>
+                        </article>
+
+                        <Button
+                            v-if="!lgConnected"
+                            :disabled="!lgSupported"
+                            @click.native="connectLedger"
+                            label="Connect Ledger" />
+
+                        <template v-else>
+                            <div class="flex gap-[10px]">
+                                <Button
+                                    @click.native="verifyLedgerOnDevice"
+                                    label="Verify on Device" />
+
+                                <Button
+                                    secondary
+                                    @click.native="disconnectLedger"
+                                    label="Disconnect Ledger" />
+                            </div>
+
+                            <!-- The on-device SEND panel (plain BCH v1). -->
+                            <div class="mt-[18px] flex flex-col gap-[8px]">
+                                <label for="lg-recipient" class="text-[12px] leading-[16px] font-medium tracking-[0.5px] uppercase text-fg-muted">Recipient (CashAddress)</label>
+                                <input id="lg-recipient" v-model="lgRecipient" spellcheck="false" placeholder="bitcoincash:q…" class="input-base text-[13px]" />
+
+                                <label for="lg-amount" class="text-[12px] leading-[16px] font-medium tracking-[0.5px] uppercase text-fg-muted">Amount (BCH)</label>
+                                <input id="lg-amount" v-model="lgAmount" inputmode="decimal" placeholder="0.0001" class="input-base text-[13px]" />
+
+                                <Button
+                                    :disabled="lgSending || !lgRecipient || !lgAmount"
+                                    @click.native="sendFromLedger"
+                                    :label="lgSending ? 'Check your device…' : 'Send via Ledger'" />
+
+                                <p v-if="lgError" class="lg-error text-[12px] leading-[18px] text-warning-text">{{ lgError }}</p>
+                                <p v-else-if="lgTxid" class="lg-txid text-[12px] leading-[18px] text-success break-all">
+                                    Sent ✓ {{ lgTxid }}
+                                </p>
+                            </div>
+                        </template>
+                    </section>
+
                     <Footer tooltip>
                         <article class="flex pt-[12px] pr-[15px] pb-[24px]">
                             <svgicon class="w-[110px] text-center shrink-0" icon="alarm" width="54" height="54" :fill="false" :original="true"></svgicon>
@@ -211,6 +278,9 @@ import { Button, Dropdown, Footer, Modal, Passkey, SeedVault, Tabs, Toggle, Warn
 /* Import the pure Ethereum display helpers (chain/address formatting). */
 import { chainName, shortAddress } from '@/lib/ethereum.js'
 
+/* The app's own BCH-amount parse edge (the Ledger send panel reuses it). */
+import { parseBchToSats } from '@/lib/bch/external-wallet'
+
 /* Import icons. */
 import '@/compiled-icons/alarm'
 import '@/compiled-icons/vault'
@@ -240,6 +310,14 @@ export default {
             showExport: false,
             showPasskey: false,
             disabledNotifications: null,
+
+            /* The Ledger panel's LOCAL flow state (the session itself lives
+               in the ledger store module). */
+            lgRecipient: '',
+            lgAmount: '',
+            lgSending: false,
+            lgError: null,
+            lgTxid: null,
         }
     },
     computed: {
@@ -274,6 +352,22 @@ export default {
 
         mmShortAddress() {
             return shortAddress(this.mmAddress)
+        },
+
+        /* The shared Ledger (BCH) session (store/modules/ledger.js).
+           NULL-SAFE: the panel reports not-supported in store-less
+           contexts (standalone unit mounts). */
+        lgSupported() {
+            return this.$store?.state?.ledger?.supported ?? false
+        },
+        lgConnected() {
+            return this.$store?.state?.ledger?.connected ?? false
+        },
+        lgAddress() {
+            return this.$store?.state?.ledger?.address ?? null
+        },
+        lgBalance() {
+            return this.$store?.state?.ledger?.balance ?? null
         },
 
         darkMode() {
@@ -357,6 +451,80 @@ export default {
             this.$store.dispatch('metamask/disconnect')
 
             this.displayNotification('MetaMask disconnected')
+        },
+
+        /**
+         * Connect the LEDGER hardware wallet (BCH). Rejections (no
+         * device, the wrong app open, Ledger Live holding the device)
+         * surface through displayError.
+         */
+        async connectLedger() {
+            try {
+                const address = await this.$store.dispatch('ledger/connect')
+
+                this.displayNotification(`Ledger connected — ${address.slice(0, 16)}…`)
+            } catch (err) {
+                console.error('Ledger connect failed', err)
+
+                this.displayError(`Ledger connection failed — ${err.message || 'the request was rejected'}`)
+            }
+        },
+
+        /**
+         * Disconnect the Ledger (closes the transport — see the store
+         * module).
+         */
+        disconnectLedger() {
+            this.$store.dispatch('ledger/disconnect')
+
+            this.displayNotification('Ledger disconnected')
+        },
+
+        /**
+         * Verify the connected account ON DEVICE — the user compares the
+         * device's screen (the anti-exfil confirmation for receiving).
+         */
+        async verifyLedgerOnDevice() {
+            try {
+                await this.$store.dispatch('ledger/verifyOnDevice')
+
+                this.displayNotification('Address verified on the device')
+            } catch (err) {
+                console.error('Ledger verify failed', err)
+
+                this.displayError(`Ledger verification failed — ${err.message}`)
+            }
+        },
+
+        /**
+         * Send plain BCH from the Ledger account: build → sign ON DEVICE →
+         * broadcast via Fulcrum (store/modules/ledger.js sendBch).
+         */
+        async sendFromLedger() {
+            this.lgError = null
+            this.lgTxid = null
+            this.lgSending = true
+
+            try {
+                /* The app's own BCH-amount edge (up to 8 decimals). */
+                const amountSatoshis = parseBchToSats(this.lgAmount)
+                const result = await this.$store.dispatch('ledger/sendBch', {
+                    toAddress: this.lgRecipient.trim(),
+                    amountSatoshis,
+                })
+
+                this.lgTxid = result.txid
+                this.displayNotification(`Sent via Ledger — ${result.txid.slice(0, 14)}…`)
+
+                /* Follow the fee with a balance refresh. */
+                this.$store.dispatch('ledger/refreshBalance')
+            } catch (err) {
+                console.error('Ledger send failed', err)
+
+                this.lgError = err.message || 'the send failed'
+            } finally {
+                this.lgSending = false
+            }
         },
 
         getCurrencies(_rates) {

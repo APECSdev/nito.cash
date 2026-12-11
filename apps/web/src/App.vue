@@ -122,6 +122,11 @@ export default {
                when the extension is not installed. */
             this.$store.dispatch('metamask/init')
 
+            /* Initialize the Ledger (BCH) session — WebHID/WebUSB
+               transport-support detection. A harmless no-op when the
+               browser has no hardware transport. */
+            this.$store.dispatch('ledger/init')
+
             /* Set locale. */
             // FIXME: We need to do some browser detection here.
             this.$i18n.locale = 'en'

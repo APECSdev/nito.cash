@@ -219,32 +219,88 @@ builds from source — see "CI / CD" — but CI enforces the same frozen-lockfil
 > uses eslint 9 flat config (`apps/web/eslint.config.js`). The app intentionally uses
 > `console.*` debug logging, so lint is not wired into (and must not gate) the build.
 
-## Ledger Integration (IN PROGRESS — plan for FULL integration)
+## Ledger Integration (V1 SHIPPED 2026-12-11 — the FULL integration, the Sidecoin port)
 
-Ledger hardware-wallet support is being expanded from a single debug screen into a full feature.
+Ledger hardware-wallet support is a FULL FEATURE: connect + derive + balance + verify-on-device
++ on-device signing + broadcast, listed among the CONNECT options (the owner's order: alongside
+WizardConnect + WalletConnect v2 + MetaMask).
 
-**Current state:** `@ledgerhq/hw-app-btc@11.6.0` + `@ledgerhq/hw-transport-webusb@6.35.0`
-(upgraded from `5.13.1`). The only usage is in `src/views/Concierge/Spend/Advanced.vue`
-(`ledgerConnect()` calls `getWalletPublicKey` on BCH path `44'/145'/0'/0/0`). This is marked
-"FOR DEVELOPMENT PURPOSES ONLY".
+**THE REFERENCE** (the owner's pointer): the Sidecoin team's production-tested implementation at
+`../sidecoin/apps/wallet/src/hardware/` — their transport strategy (WebHID FIRST — the interface
+Ledger Live uses; WebUSB only as the no-WebHID fallback), the "Ledger Live must be CLOSED" UX
+errors, the in-flight guards, and the disconnect hygiene are carried over; their segwit/PSBT
+signing is replaced by the BCH specialization (their product signs BTC-style txs).
 
-**Full-integration plan:**
-1. **Transport layer** — WebUSB (`hw-transport-webusb`) for desktop; consider WebHID
-   (`@ledgerhq/hw-transport-webhid`) as a fallback for broader browser support.
-2. **Connection management** — a dedicated store module/composable that owns the transport
-   lifecycle (connect/disconnect/reconnect, device events), replacing the ad-hoc
-   `LedgerTransport.create()` call.
-3. **Address derivation** — BCH derivation path `44'/145'/...` (BCH coin type = 145). Expose
-   receive/change address derivation consistent with the existing `wallets` store.
-4. **Balance / UTXO** — fetch UTXOs for Ledger-derived addresses via the existing blockchain
-   access layer (`src/lib/bch/provider.js` Fulcrum), not via Ledger's own explorer.
-5. **Transaction signing** — build unsigned BCH txs in the app, then sign inputs on-device via
-   `btc.signP2PKH`/equivalent; broadcast via the existing send pipeline.
-6. **UI** — surfaces for connect, account selection, receive-address display/verify-on-device,
-   and send confirmation; integrate into `Send`/`Receive`/`Settings` views.
-7. **Error handling** — user-facing states for locked device, wrong app, user rejection
-   (`0x6985`), and transport disconnects; route through the existing `displayError`/
-   `displayNotification` system store actions.
+**The shipped architecture** (mirrors `store/modules/metamask.js` — session store + connect
+rows sharing it):
+- `src/lib/hardware/types.js` — the pure helpers: `ledgerAccountPath` (mainnet `m/44'/145'/0'/0/N`;
+  chipnet `m/44'/1'/0'/0/N` — Ledger's TESTNET apps follow the testnet coin-type convention,
+  same as Ledger Live), `pathForDevice` (the old-style API takes NO `m/` prefix),
+  `lockingForAddress` (libauth `.bytecode`), `buildOutputScriptHex` (the sidecoin serializer),
+  `txidOfHex`, `formatBchSats`, `hardwareTransportSupported` (WebHID/WebUSB presence).
+- `src/lib/hardware/ledger.js` — `LedgerHardwareWallet` (the adapter): WebHID-first transport,
+  `BtcOld` + `splitTransaction` from `@ledgerhq/hw-app-btc/lib/*` (the BCH device apps are
+  OLD-STYLE — the new app-bitcoin-new PSBT flow does NOT apply to BCH),
+  `getWalletPublicKey(path, { format: 'cashaddr' })` for addresses, and
+  `createPaymentTransaction({ inputs, associatedKeysets, changePath, outputScriptHex,
+  additionals: ['abc'] })` for signing — the SDK sets `useBip143` and the BCH app computes the
+  BIP143 SIGHASH_ALL|FORKID digest ON DEVICE; the returned tx carries ECDSA-DER scriptSigs
+  (consensus-valid for BCH P2PKH alongside 64-byte Schnorr since the 2019 upgrade). Every
+  input needs its RAW previous tx (old-style trusted inputs) — the send builder fetches them
+  from Fulcrum. In-flight guards + the full disconnect hygiene.
+- `src/lib/hardware/ledger-send.js` — the plain-BCH send flow: Fulcrum `getUtxosWithTokens`
+  → tokenless-only selection (largest-first, fee-grows-with-inputs two-pass), raw txs per
+  input, on-device sign, Fulcrum broadcast. v1 scope: PLAIN BCH only — token-bearing UTXOs
+  are never selected (a CashToken-aware Ledger send is a v2).
+- `src/lib/hardware/index.js` — the barrel + `makeWallet('ledger')` factory (the multi-vendor
+  seam: Trezor/OneKey slot in beside it) + `hardwareTransportSupported` re-export.
+- `src/store/modules/ledger.js` — the SESSION store (the metamask pattern): transport-support
+  init at every boot (`App.vue` dispatches `ledger/init`), `connect` (device address + balance),
+  `verifyOnDevice`, `refreshBalance` (Fulcrum `getBalance`), `sendBch`, `disconnect` (closes the
+  transport). SESSION-ONLY: `persist.omit` carries the whole `ledger` key (a USB device cannot
+  survive a reload; a persisted "connected" would resurrect a phantom session). The adapter
+  is a LAZY dynamic-import chunk — the Ledger SDK stays OUT of the main bundle until connect.
+- **The connect surfaces** (all sharing the one store): the WizardConnect modal's "Or connect
+  with" section gains the **Ledger (BCH)** row (not-supported → connect → the connected pill,
+  the MetaMask row's exact contract); Settings → Wallet gains the **CONNECT LEDGER (BCH)**
+  section — the panel with the address + balance + **Verify on Device** (the anti-exfil receive
+  confirmation) + **the on-device send panel** (recipient + BCH amount → sign → broadcast →
+  the txid line); the Dashboard tile subtitle reads "WizardConnect | CashConnect | MetaMask |
+  Ledger".
+- `Advanced.vue`'s dev button now rides the SAME module (its ad-hoc static
+  `@ledgerhq/hw-app-btc` import is GONE — the main bundle no longer carries the SDK at all;
+  the 99.5 KB SDK+adapter ships as the lazy `ledger-*.js` chunk loaded only on connect).
+
+**Deps**: `@ledgerhq/hw-app-btc@11.6.0` + `@ledgerhq/hw-transport-webusb@6.35.0` (both
+pre-existing) + **NEW `@ledgerhq/hw-transport-webhid@6.36.0`** (the owner-cleared install;
+lockfile regenerated on the VM, frozen-verified).
+
+**Tests** (shipped WITH the feature — the coverage ratchet): `lib-hardware-ledger.spec.js`
+(path/locking/varint/serializer byte-exact vectors; the txid edge pinned against a REAL chipnet
+txid/hex pair fetched from chain — 3221e712…; the adapter's device-call shapes incl. the
+`additionals: ['abc']` + the change-dust drop; the transport fallback order; the Ledger-Live
+UX errors; the send builder), `ledger-store.spec.js` (the module incl. the chipnet path branch
++ the SESSION-ONLY persist-omit via the real persistedstate plugin), `wizard-connect-ledger.spec.js`
++ `ledger-settings.spec.js` (the surfaces). 120 files / 1,113 tests / statements 89.08% /
+lines 91.28% — above the ratchet; build clean.
+
+**THE HONEST DEVICE-TEST STATUS** (no hidden blockages): this integration follows the
+production-tested Sidecoin patterns + the SDK's documented BCH API (`format: 'cashaddr'` +
+`additionals: ['abc']` are confirmed in the installed 11.6.0 sources), and every code path is
+unit-tested at the module boundary — but NO PHYSICAL LEDGER has been connected to it yet.
+The first live device test needs: a Ledger with the **"Bitcoin Cash"** app installed (chipnet:
+**"Bitcoin Cash Test"** — Ledger Live → My Ledger, Developer mode for the test app), Ledger
+Live CLOSED, a Chromium desktop browser over HTTPS/localhost. Two device-side unknowns the
+test must confirm: (1) the Bitcoin Cash Test app's path acceptance (mainnet 44'/145' is the
+app's standard; the TEST app may expect 44'/1' — `ledgerAccountPath` already derives exactly
+that per network, but it is unconfirmed against hardware), and (2) the cashaddr display form
+the test app returns (`bchtest:` prefix expected). Everything else — transport, protocol,
+sighash, output serialization — is the sidecoin-proven path.
+
+**The original full-integration plan** (transport/connection/derivation/UTXO/signing/UI/error
+handling) is COMPLETE in v1 above; v2 candidates: CashToken-aware sends, multiple account
+indexes (the store takes an addressIndex), change-chain derivation (44'/145'/0'/1/N — v1
+returns change to the same address), and device-event subscriptions.
 
 ## In-Flight: Responsive UI (Tablet + Desktop)
 

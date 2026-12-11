@@ -95,6 +95,34 @@
                                     <span class="text-[13px] leading-[20px] text-fg-muted">{{ mmShortAddress }} · {{ mmBalance }} ETH</span>
                                     <button class="ml-auto text-[13px] leading-[20px] text-fg-muted bg-transparent border-0 cursor-pointer underline underline-offset-4 transition-colors duration-150 hover:text-fg" @click="disconnectMetaMask">Disconnect</button>
                                 </div>
+
+                                <!-- The LEDGER (BCH) connector row — the hardware-wallet
+                                     session (store/modules/ledger.js), the same listing
+                                     contract as the MetaMask row: not-supported → connect
+                                     → connected pill. Keys never leave the device. -->
+                                <div v-if="!hwConnected" class="mt-[10px]">
+                                    <button
+                                        class="w-full flex items-center gap-[10px] rounded-full border border-solid border-outline bg-transparent pt-[11px] pb-[11px] pl-[14px] pr-[16px] cursor-pointer text-left transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-fg/8 active:bg-fg/12 disabled:opacity-55 disabled:cursor-default"
+                                        :disabled="!hwSupported || hwBusy"
+                                        @click="connectLedger">
+                                        <span class="w-[22px] h-[22px] rounded-full bg-secondary-container text-on-secondary-container text-[12px] leading-[22px] text-center font-bold shrink-0">L</span>
+                                        <span class="flex flex-col items-start">
+                                            <span class="text-[14px] leading-[20px] font-medium text-fg">Ledger <span class="text-fg-muted">(BCH)</span></span>
+                                            <span v-if="!hwSupported" class="hw-hint text-[12px] leading-[16px] text-warning-text">Not supported in this browser</span>
+                                            <span v-else class="text-[12px] leading-[16px] text-fg-muted">{{ hwBusy ? 'Waiting for device…' : 'Connect your Ledger — keys stay on the device' }}</span>
+                                        </span>
+                                    </button>
+
+                                    <p v-if="hwError" class="hw-error text-[13px] leading-[20px] text-warning-text mt-[8px]">{{ hwError }}</p>
+                                </div>
+
+                                <div v-else class="hw-connected flex items-center gap-[8px] flex-wrap mt-[10px]">
+                                    <span class="w-[8px] h-[8px] rounded-full bg-success shadow-[0_0_10px_var(--success)] animate-wc-pulse" aria-hidden="true"></span>
+                                    <span class="text-[14px] leading-[20px] font-medium text-fg">Ledger</span>
+                                    <span class="text-[11px] leading-[16px] font-medium tracking-[0.5px] uppercase text-success bg-success/12 rounded-full px-[8px] py-[2px]">BCH</span>
+                                    <span class="text-[13px] leading-[20px] text-fg-muted">{{ hwShortAddress }} · {{ hwBalance }} BCH</span>
+                                    <button class="ml-auto text-[13px] leading-[20px] text-fg-muted bg-transparent border-0 cursor-pointer underline underline-offset-4 transition-colors duration-150 hover:text-fg" @click="disconnectLedger">Disconnect</button>
+                                </div>
                             </div>
 
                         </div>
@@ -576,6 +604,39 @@ export default {
 
             this.$store.dispatch('metamask/disconnect')
         },
+
+        /**
+         * Connect the LEDGER hardware wallet (BCH). Shares the session
+         * store with Settings — one connection. Rejections surface INLINE
+         * (this popup's error slot).
+         */
+        async connectLedger() {
+            if (!this.$store) {
+                return
+            }
+
+            this.hwError = null
+            this.hwBusy = true
+
+            try {
+                await this.$store.dispatch('ledger/connect')
+            } catch (err) {
+                console.error('Ledger connect failed', err)
+
+                this.hwError = `Ledger connection failed — ${err.message || 'the request was rejected'}`
+            } finally {
+                this.hwBusy = false
+            }
+        },
+
+        /** Forget the Ledger session (closes the transport; see the store). */
+        disconnectLedger() {
+            if (!this.$store) {
+                return
+            }
+
+            this.$store.dispatch('ledger/disconnect')
+        },
     },
     data() {
         return {
@@ -583,6 +644,11 @@ export default {
                session itself lives in the metamask store module). */
             mmBusy: false,
             mmError: null,
+
+            /* The Ledger connector row's LOCAL busy/error state (the
+               session lives in the ledger store module). */
+            hwBusy: false,
+            hwError: null,
         }
     },
     computed: {
@@ -614,6 +680,29 @@ export default {
         },
         mmShortAddress() {
             return shortAddress(this.mmAddress)
+        },
+
+        /* The shared Ledger (BCH) session (store/modules/ledger.js).
+           NULL-SAFE: the row simply reports not-supported in store-less
+           contexts (standalone unit mounts). */
+        hwSupported() {
+            return this.$store?.state?.ledger?.supported ?? false
+        },
+        hwConnected() {
+            return this.$store?.state?.ledger?.connected ?? false
+        },
+        hwAddress() {
+            return this.$store?.state?.ledger?.address ?? null
+        },
+        hwBalance() {
+            return this.$store?.state?.ledger?.balance ?? null
+        },
+        hwShortAddress() {
+            const address = this.hwAddress
+
+            if (!address) return null
+
+            return address.slice(0, 16) + '…' + address.slice(-6)
         },
     },
 }

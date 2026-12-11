@@ -73,8 +73,13 @@ import '@/compiled-icons/alarm'
 import '@/compiled-icons/vault'
 
 // FOR DEVELOPMENT PURPOSES ONLY
-import LedgerTransport from '@ledgerhq/hw-transport-webusb'
-import LedgerBtc from '@ledgerhq/hw-app-btc'
+/* The Ledger debug button now rides the FULL hardware integration
+   (src/lib/hardware/) — the same adapter the connect surfaces use
+   (WebHID-first transport, the cashaddr format, the in-flight guards).
+   This REPLACES the ad-hoc LedgerTransport.create() + main-entry SDK call
+   (the static @ledgerhq imports are GONE — the SDK now ships only in the
+   lazy ledger-* chunk, out of the main bundle). */
+import { makeWallet, ledgerAccountPath } from '@/lib/hardware/index.js'
 
 export default {
     components: {
@@ -126,17 +131,17 @@ export default {
 
         ledgerConnect() {
             const getBtcAddress = async () => {
-                const transport = await LedgerTransport.create()
-                /* @ledgerhq/hw-app-btc v11 constructor takes a NAMED object
-                   `{ transport, scrambleKey?, currency? }` (the v5 positional
-                   `new Btc(transport)` destructures `transport` out of the
-                   Transport instance -> undefined -> throws). */
-                const btc = new LedgerBtc({ transport })
+                const wallet = makeWallet('ledger')
+                const account = await wallet.getAddress(ledgerAccountPath('mainnet'))
 
-                const result = await btc.getWalletPublicKey(`44'/145'/0'/0/0`)
-                // const result = await btc.getWalletPublicKey(`44'/145'/0'/0/1`)
+                /* One-shot debug probe: close the transport after the read
+                   (the connect surfaces keep the session open; this button
+                   only logs the address). */
+                await wallet.disconnect()
 
-                return result.bitcoinAddress
+                // const second = await wallet.getAddress(ledgerAccountPath('mainnet', 1))
+
+                return account.address
             }
 
             getBtcAddress().then(addr => console.log('ADDRESS', addr))

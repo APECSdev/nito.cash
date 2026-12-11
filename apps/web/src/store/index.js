@@ -30,6 +30,7 @@ import aleo from './modules/aleo'
 import blockchain from './modules/blockchain'
 import cashaccount from './modules/cashaccount'
 import concierge from './modules/concierge'
+import ledger from './modules/ledger'
 import metamask from './modules/metamask'
 import pool from './modules/pool'
 import profile from './modules/profile'
@@ -43,6 +44,7 @@ const MODULES = {
     blockchain,
     cashaccount,
     concierge,
+    ledger,
     metamask,
     pool,
     profile,
@@ -160,8 +162,13 @@ export const useStore = defineStore('main', {
            The whole `aleo` module is the metamask class again — SESSION
            state: the account re-derives from the persisted master seed on
            demand (initAleo), and the scan result is always one button-press
-           away; a persisted copy would only resurrect a stale balance. */
-        omit: ['pool.notes', 'pool.multi6Scan', 'system.nm', 'system.em', 'metamask', 'aleo'],
+           away; a persisted copy would only resurrect a stale balance.
+           The whole `ledger` module is the hardware-wallet session — same
+           class again: a USB/HID device cannot survive a page reload; a
+           persisted "connected" would resurrect a phantom hardware
+           session. Transport support re-detects at every boot
+           (App.vue init, like metamask). */
+        omit: ['pool.notes', 'pool.multi6Scan', 'system.nm', 'system.em', 'metamask', 'aleo', 'ledger'],
     },
 })
 
