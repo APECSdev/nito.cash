@@ -124,7 +124,11 @@ if (ACTION === 'demo' || process.env.M6_CROSS_CHILD === '1') {
  *   → action → GRACEFUL close, the shutdown hooks below) and APPENDS its
  *   result to the accumulated acceptance.json. */
 if (ACTION === 'cross') {
-    const seq = ['ds', 't', 'e', 'bimport', 'u', 'bcheck']
+    /* THE FULL SIX-CLASS MATRIX, each class its own session (the owner order
+       2026-12-11: "once you have successfully run against tPUSD from any
+       mint on Chipnet, WE ARE DONE") — ds, ds2, t, e, u, de — plus the two
+       B legs (bimport: receive; bcheck: resume). */
+    const seq = ['ds', 'ds2', 't', 'e', 'bimport', 'u', 'de', 'bcheck']
     for (let i = 0; i < seq.length; i++) {
         const step = seq[i]
         console.log(`\n══ cross: session ${i + 1}/${seq.length} — ${step.toUpperCase()} ══`)

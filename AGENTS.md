@@ -1021,9 +1021,43 @@ a pre-pinia relic, benign in prod (one store) — tests must assert on deltas.)
   synchronously to test a write); the ephemeral createBrowserContext vs the
   default persistent context; the pkill self-match exit-255 (kill + launch in
   SEPARATE ssh calls); EADDRINUSE (fuser -k 5412/tcp before EVERY launch).
-· NEXT: Hush's funding → the FULL six-class acceptance (ds2 + DE legs against
-  their 56f3a4e1… UTXOs) → the registry flip decision; the VM-only
-  walletProverCompatible flip stays until then.
+· SUPERSEDED SAME DAY (the owner's follow-up ruling): "Hush's funding" was
+  NEVER a requirement — the owner called it out ("if you can run against
+  tPUSD and potentially tMUSD then there is NOTHING special about their
+  token") and ORDERED: run everything on OUR mint + a courtesy-only note to
+  Hush. EXECUTED + ALL GREEN (commits 0bcc00d + the tMUSD leg below):
+  · THE FULL SIX-CLASS MATRIX against OUR tPUSD, cross-session pattern, all
+    green: DS `45cf676e…`@369797 → DS2 `4fb76635…`@369799 → T `5c83b3e2…`@369801
+    → E `2d500b87…`@369804 (4 packets to B) → BIMPORT (B: 7 notes) →
+    U `31f81f00…`@369807 → **DE `4e033349…`@369811 (the first-ever DE run)** →
+    BCHECK (B resumed 7 notes, 7 unspent).
+  · THE REGISTRY FLIP IS COMMITTED (0bcc00d): chipnet-multi6
+    walletProverCompatible: true + depCategory = OUR tPUSD (050b5934…) —
+    the VM-only hack became the shipped reality; status 'live'. THE OLD
+    "committed value stays Hush's" DISCIPLINE IS DEAD.
+  · THE tMUSD CONFIRMATION (the owner's "ONLY thing to confirm": both tokens,
+    same wallet): a SECOND self-minted stand-in `7940dbb1…` (100M supply,
+    minted via the NEW scripts/mint-standin.mjs — the anchor+mint legs of
+    deploy-pool.mjs extracted; the chipnet genesis-category rule: the
+    category = the anchor tx's txid, NO field-range retry in multi6 — the
+    category splits into TWO limbs catHi/catLo): DS 1,000 tMUSD `…`@369837 →
+    T topup @369871 (the U's first attempt failed HONESTLY: "the U carve
+    (61000) exceeds the in-pool BCH note (28000) — top up first") →
+    U 300 tMUSD PUBLIC PAYOUT `…`@369879, VERIFIED ON CHAIN (300 FT of
+    7940dbb1… at ba371fe2…:9). A's wallet held 27 unspent tPUSD notes
+    ALONGSIDE the tMUSD notes through every session — BOTH TOKENS, ONE
+    WALLET, ONE POOL (the multi6 generation's entire point: what needed two
+    pools in the old generation lives in ONE tree here; a literal second
+    POOL DEPLOYMENT would add nothing the multi-asset core doesn't prove).
+  · THE HUSH COURTESY NOTES (results only, asks WITHDRAWN): the cross-session
+    acceptance doc + the acceptance-complete doc (their repo,
+    CROSS-SESSION-ACCEPTANCE-2026-12-11-NITO.md + MULTI6-ACCEPTANCE-COMPLETE-
+    2026-12-11-NITO.md) — funding asks retracted, their mainnet-side items
+    (the holdings audit, the F1 gate re-run) remain theirs, no Nito action
+    pending.
+  · The VM registry restored to the committed tPUSD value after the tMUSD
+    leg (the VM tree == git again); the tMUSD category 7940dbb1… stays
+    deployed on chipnet with ~700 in-pool + A's 300 public payout.
 · The demo's `DEMO_SEQUENCE = ['ds','t','e','u']`, amounts ds 1000 / t 130000 /
   e 300 / u 300, typeSlow Ctrl+A-clear, the `status` mode, the pkill self-match
   (never put a literal chrome path in the same ssh command as the pkill),
