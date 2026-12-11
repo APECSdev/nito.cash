@@ -16,12 +16,23 @@ repo facts cite file:line or commit.
 2. **MAIN TASK:** determine **HOW** we can integrate Zano (fUSD / Freedom Dollar).
 3. **At session end: NO CODE — save this handoff for a future session.**
 
+**ROUND 2 (same session, later — see §10 for the verified answers):**
+4. **USDCx scope:** "we ONLY plan to offer USDCx on Aleo" — the wanted surfaces are
+   **RECEIVE + SEND** (Aleo-native; the privacy lives on Aleo, per the quoted caveat).
+5. **WalletConnect v2 must ship WITHOUT a dedicated library/package** — the user does NOT
+   want any new packages specifically for WC v2. Feasibility verdict: **YES** (§10.2).
+6. **MUSD v2** — "okay, we will add MUSD v2 in the next round of updates."
+7. **Zano/fUSD:** NOT concerned with a BCH↔Zano rail; just support fUSD — **can we do it
+   NATIVELY from our wallet, WITHOUT a 3rd-party extension?** User's pre-set rule: if not,
+   we do NOT implement Zano at this time. Verdict: **NOT possible natively today → Zano is
+   NOT implemented at this time** (§10.4).
+
 ## 1. THE STABLECOIN-RAIL STATE TODAY (the four assets)
 
 | Rail | Asset | State | Source |
 |---|---|---|---|
 | BCH pool (shielded) | PUSD | The multi6 pool generation supports PUSD + **ANY fungible CashToken** + a BCH sentinel, one tree, category hidden in the note commitment (AGENTS.md:1194). Mainnet multi6 `depCategory` = the real PUSD `2469acc5…` (AGENTS.md, commit `c744fe2` tranche 4). PUSD itself is PARKED per the 2026-12-08 order. | repo |
-| BCH (2nd stablecoin) | **MUSD (Moria)** | **USER GO (this session): v2 is ready; add as the 2nd BCH stablecoin.** Standing recommendation: same chain / same CashTokens standard as PUSD (AGENTS.md:263-266). moria.live's own meta description: "Moria is a stablecoin protocol for secure, oracle-based borrowing against BCH collateral with 100% transparency" (moria.money, fetched 2026-12-11; the site is a JS SPA — content not readable server-side). Work items for the future session: pin the v2 MUSD **category ID + decimals**, the oracle/redemption path, then a `wallets.js` row + the multi6 pool acceptance (the pool is category-agnostic by design). | user order + moria.money |
+| BCH (2nd stablecoin) | **MUSD (Moria)** | **USER GO: "we will add MUSD v2 in the next round of updates" (round-2 order).** Standing recommendation: same chain / same CashTokens standard as PUSD (AGENTS.md:263-266). moria.money's own meta description: "Moria is a stablecoin protocol for secure, oracle-based borrowing against BCH collateral with 100% transparency" (fetched 2026-12-11; the site is a JS SPA — content not readable server-side). Work items: pin the v2 MUSD **category ID + decimals**, the oracle/redemption path, then a `wallets.js` row + the multi6 pool acceptance (the pool is category-agnostic by design). | user order + moria.money |
 | Aleo rail | USDCx | ADOPTED 2026-12-04 (commit `cf20309`); MetaMask v1 SHIPPED (`9e4a859` + `f246fea`) = the xReserve bridge SOURCE side only. Open milestones: Aleo account/view-key, xReserve bridging, client-side SnarkVM proving (AGENTS.md:267-272). UI today: `apps/web/src/lib/wallets.js:52` — USDCx under Naked Cash, status `'exploring'`. | repo |
 | Zano rail | **fUSD (Freedom Dollar)** | **RESEARCHED THIS SESSION (this doc).** Not adopted; no code. | this doc |
 
@@ -41,10 +52,12 @@ repo facts cite file:line or commit.
   dossier: "USDCx is private ONLY on Aleo. Transactions involving USDCx on non-Aleo
   chains are not private by default" (`docs/USDCX-ALEO.md:24-26`). Anything we can wire
   today (MetaMask = EVM = transparent) is naked by default.
-- **Open decision for a future session (recorded, not decided):** once Aleo-native
-  integration lands (accounts/view-keys/records), where does USDCx sit? Its privacy
-  lives on Aleo's ZK, not in our pool — the four-wallet taxonomy may need its own
-  treatment for chain-native-private assets (same question applies to fUSD, §6).
+- **RESOLVED by the round-2 order (§0.4):** USDCx is offered **ONLY on Aleo** — the wanted
+  surfaces are **RECEIVE + SEND**, i.e. Aleo-native (where the privacy actually lives).
+  The MetaMask v1 door stays what AGENTS.md:269-272 says it is: the xReserve bridge's
+  SOURCE side (USDC on Ethereum), never for holding/using USDCx. The remaining design
+  question for the build session is only the taxonomy/placement of an Aleo-native panel
+  (it is neither our-pool-shielded nor EVM-naked — same class of question as fUSD, §6).
 
 ### 2.2 Why do we need WalletConnect for Aleo?
 
@@ -175,6 +188,9 @@ Sources: Zano FAQ (docs.zano.org `learn/frequently-asked-questions`), `https://w
 
 ## 5. THE BCH ↔ ZANO RAILS (how value moves between our chain and theirs)
 
+> **ROUND-2 ORDER (§0.7): "WE ARE NOT CONCERNED WITH A BCH<=>ZANO RAIL AT THIS TIME —
+> WE JUST WANT TO SUPPORT fUSD."** This section is kept as research archive only.
+
 - **Confidential Layer** (Zano FAQ, "Can I bridge assets like BTC or ETH to Zano?"):
   a protocol **built on the Bridgeless L1 blockchain** enabling "decentralized,
   non-custodial bridging" that moves "assets like **BTC, BCH**, and EVM tokens" into
@@ -192,7 +208,11 @@ Sources: Zano FAQ (docs.zano.org `learn/frequently-asked-questions`), `https://w
   freedomswap.com; its /docs is a JS SPA — content unverified, open item §7).
 - **ZEL bridge:** Zano↔ZEL exists but ZEL is testnet-only (§3) — unusable.
 
-## 6. THE "HOW" — INTEGRATION OPTIONS (research only; NO decision made this session)
+## 6. THE "HOW" — INTEGRATION OPTIONS (research archive; the round-2 verdict is §10.4)
+
+> **ROUND-2 OUTCOME:** the user's constraint — fUSD natively, WITHOUT a 3rd-party
+> extension — is NOT achievable today, so **Zano is not implemented at this time**
+> (§10.4). Options A–C below survive only as the re-open paths.
 
 Our hard constraints (repo): client-side SPA, **no backend server** (AGENTS.md project
 overview), keys stay local, 4-wallet model, 100% Tailwind/M3, tests+coverage ratchet.
@@ -262,6 +282,9 @@ tests+coverage with the feature, 100% Tailwind/M3 UI.
 
 ## 7. OPEN FACTS TO VERIFY NEXT SESSION (the checklist)
 
+**Zano items 1–6 are RE-OPEN-CONDITIONALS ONLY** (per the round-2 verdict, §10.4 — skip
+them unless Zano is ever re-opened):
+
 1. **zano_web3 WEB API method surface** (connect/auth/transfer/balance) — from the SDK
    types (npm tarball) and the Companion docs (docs.zano.org `build/zano-companion/*`;
    the `/overview` path 404s — find the real index). Also: is there an event API
@@ -281,12 +304,23 @@ tests+coverage with the feature, 100% Tailwind/M3 UI.
 6. **Chain-restart discipline:** treat block **3,833,000** / 2026-09-27 as the history
    floor for any restore; confirm current HF status (HF7 live; Gateway disabled pending
    audit — recheck the audit status before building anything service-side).
+
+**ACTIVE items (the real next-session checklist):**
+
 7. **MUSD v2 (moria.money):** render the SPA (portable Chrome on the apecsdev VM or
    their docs), pin the v2 category ID + decimals + oracle/redemption path; then the
-   `wallets.js` row (2nd BCH stablecoin — the user GO, §0) + the multi6-pool test
-   (the pool is category-agnostic: AGENTS.md:1194).
-8. **Aleo dApp-connect surfaces** (only if mobile Aleo reach is ever wanted): do
-   Alcove/Shield expose WalletConnect or any dApp-connect standard? (Unverified — §2.2.)
+   `wallets.js` row (2nd BCH stablecoin — the user GO, §0.6) + the multi6-pool test
+   (the pool is category-agnostic: AGENTS.md:1194). **Next round of updates** per the
+   user (round 2).
+8. **Aleo (USDCx receive+send, §10.1):** pin the Aleo account derivation scheme
+   (private key → view key → address), the credits/token program + client-side SnarkVM
+   proving options (wasm/SDK availability WITHOUT new packages? — the same question WC
+   was asked in §10.2, now for SnarkVM; if a package is required, that is a user
+   decision), and the USDCx program ID on mainnet; the aleo.org-listed wallets
+   (Alcove/Shield/Ledger) remain the reference.
+9. **WC v2 (when ordered, §10.2):** confirm the live relay's DID-JWT acceptance vs the
+   spec, interop-test against MetaMask mobile/Trust, and design the pairing UX.
+   ZERO new packages (user order).
 
 ## 8. DO-NOTs (recorded)
 
@@ -295,9 +329,115 @@ tests+coverage with the feature, 100% Tailwind/M3 UI.
 - Do **not** integrate Gateway Addresses (disabled pending the independent audit).
 - Do **not** touch ZEL (testnet-only).
 - Do **not** copy fUSD's "overcollateralized" claim — the live counter reads 0.55x.
+- **DO NOT IMPLEMENT ZANO AT THIS TIME** (the round-2 verdict, §10.4) — re-open only per
+  the §10.4 conditions.
+- **NO new packages for WalletConnect v2** (user order, §0.5) — if/when WC v2 is ordered,
+  it ships as a hand-rolled protocol module over the in-tree @noble/* primitives (§10.2).
 - **No code this session** (user order) — this doc is the only artifact.
 
-## 9. SOURCE INDEX (all fetched live 2026-12-11 from this host)
+## 10. ROUND 2 — THE NEW ORDERS + THE VERIFIED ANSWERS (2026-12-11, same session)
+
+*(Note: §11 is the consolidated source index covering both rounds.)*
+
+### 10.1 USDCx: Aleo-ONLY, RECEIVE + SEND (scope recorded; no code today)
+
+The user confirmed the framing ("USDCx is private ONLY on Aleo") and set the scope: we offer
+USDCx **on Aleo only**, as a **RECEIVE + SEND** option. What that means against the recorded
+milestones (AGENTS.md:271-272 — unchanged, now with explicit scope):
+- **RECEIVE** = an Aleo account/address in our wallet (Aleo account + view-key support; the
+  aleo.org/usdcx page lists the current USDCx-holding wallets: Alcove, Shield, Ledger — §2.2).
+- **SEND** = a USDCx record transfer = client-side SnarkVM program execution + proof
+  (the "client-side SnarkVM proving" milestone).
+No Aleo code exists in the repo today; this is the next Aleo build session's mission spec.
+
+### 10.2 WalletConnect v2 WITHOUT a dedicated library/package — YES, POSSIBLE
+
+User constraint: NO new packages specifically for WC v2. Verified feasibility (all sources
+fetched 2026-12-11):
+
+**Every crypto primitive WC v2 needs is already in our tree** — the same @noble family the
+official SDK itself uses. From the OFFICIAL specs (github.com/WalletConnect/walletconnect-specs,
+`docs/specs/clients/core/`):
+- **crypto-keys.md**: Ed25519 (authentication keypairs), Curve25519/**X25519** (ephemeral
+  encryption + Diffie-Hellman), **HKDF** (symmetric key derivation from the DH secret),
+  **ChaCha20-Poly1305** (message encryption), **SHA-256** (topic hashing).
+- **crypto-envelopes.md**: Type 0 (`tp+iv+sealbox`) and Type 1 (`tp+pk+iv+sb`) envelopes,
+  ChaCha20-Poly1305, 12-byte IV, 16-byte tag.
+- **crypto-authentication.md**: DID-JWT, alg **EdDSA (Ed25519)**, did:key `iss`,
+  act/iat/exp/iss/aud/sub claims, base64url.
+- **pairing-uri.md**: `wc:<topic>@2?symKey=…&methods=[wc_sessionPropose]&relay-protocol=irn&expiryTimestamp=…`
+  (EIP-1328 schema).
+- **relay-server-rpc.md**: plain JSON-RPC over wss — `irn_publish` / `irn_batchPublish` /
+  `irn_subscribe` / `irn_batchSubscribe` / `irn_unsubscribe` / `irn_subscription`.
+
+In-tree coverage (`apps/web/package.json`): `@noble/curves ^2.4.0` (x25519 + ed25519),
+`@noble/hashes ^2.4.0` (sha256/hkdf/hmac), `@noble/ciphers ^2.1.1` (chacha20poly1305),
+`@noble/secp256k1 ^2.3.0`, `@bitauth/libauth` — plus native WebSocket/WebCrypto/JSON.
+(The official `@walletconnect/crypto@1.1.0` deps are exactly `@noble/hashes + @noble/ciphers`;
+`@walletconnect/relay-auth@1.1.0` deps are `@noble/curves + @noble/hashes` — verified via
+registry.npmjs.org. We would use OUR noble versions, not add theirs.)
+
+**What we would hand-roll** (precedent: the in-repo hand-rolled `src/lib/nostr/` stack —
+canonical event id + BIP-340 schnorr `event.js`, official NIP-44 v2 padding `nip44.js`,
+NIP-59 gift wrap `nip59.js`, wss relay client `relay.js`):
+1. a wss relay client (JSON-RPC publish/subscribe + the DID-JWT auth),
+2. pairing URI generation + the pairing settle handshake,
+3. the envelope codec (type 0/1, x25519+HKDF keys, chacha20-poly1305),
+4. the Sign-client session lifecycle (wc_sessionPropose → settle; ping/extend/events),
+5. request/response for the methods we need (eip155: eth_sendTransaction / personal_sign …).
+Open items when ordered: confirm the live relay's current DID-JWT acceptance against the
+spec, interop-test against real wallets (MetaMask mobile, Trust), and the session-persist
+UX (QR/pairing copy). NOTE: WC v2 remains DEFERRED per the standing 2026-12-04 order and
+slots AFTER the ETH send flow (AGENTS.md:275-279) — this section is the feasibility record
+only; zero packages confirmed possible.
+
+### 10.3 MUSD v2 — "we will add MUSD v2 in the next round of updates" (recorded)
+
+Timing confirmed by the user (round 2). Work items unchanged from §1.
+
+### 10.4 ZANO VERDICT — NOT natively possible today → NOT IMPLEMENTED AT THIS TIME
+
+The user's question: can we support fUSD NATIVELY from our wallet, WITHOUT a 3rd-party
+extension? **Verified answer: NO — not today.** Therefore, per the user's pre-set rule,
+**we do NOT implement Zano at this time.** The evidence (all fetched 2026-12-11):
+
+1. **No browser-native wallet library exists.** The complete hyle-team GitHub org listing
+   (41 repos, via api.github.com): the C++ core (`zano`), the browser extension
+   (`zano-extension`), the extension-glue TS lib (`zano_web3`), the C++ mobile wallet lib
+   (`zano_native_lib`), a Dart/Flutter plugin, a react-native wrapper, and `zano-utils-js`
+   ("helpers and tools for JS developers" — bn.js/elliptic/keccak utilities, NOT wallet
+   crypto), plus mining pools/explorers/docs. **No JS/wasm wallet core anywhere.**
+2. **Zano's own flagship web app does not do it natively either:** `zano_trade_frontend`
+   (the source of trade.zano.org, package "zano-p2p") depends on `zano_web3 ^10.3.0` —
+   their official web DEX signs through the Companion extension.
+3. **No usable public transport for a browser wallet:** the only public node is a dev-only
+   plaintext-HTTP daemon (docs public-nodes — "not meant for production"); the explorer API
+   is read-only with no broadcast method (§3). A native wallet would need an HTTPS RPC we
+   would have to host ourselves = a backend — violating the no-backend architecture.
+4. **The wallet crypto has no portable implementation to vendor:** stealth-address
+   scanning with the view key, d/v-CLSAG ring signatures, Bulletproofs+ range proofs,
+   blinded asset IDs — the C++ core is the only reference; an emscripten port of
+   `zano_native_lib` would be a new, unproven engineering project.
+5. The Lite Wallet is a remote-node **desktop app** (zano.org/wallets), not a reusable JS lib.
+
+**Re-open conditions (any one):** (i) Zano ships an official JS/wasm light-wallet library;
+(ii) the user ever accepts the Companion-extension path (§6 Option A — the MetaMask
+pattern, fully buildable today); (iii) a hosted-infra model is ever approved. Until then:
+no Zano in the app; the fUSD research stays archived in this doc.
+
+### 10.5 Round-2 source additions (fetched 2026-12-11)
+
+- https://api.github.com/orgs/hyle-team/repos (complete org listing) ·
+  https://raw.githubusercontent.com/hyle-team/zano_trade_frontend/master/package.json
+  (deps: `zano_web3 ^10.3.0`) · https://raw.githubusercontent.com/hyle-team/zano-utils-js/master/package.json
+- https://registry.npmjs.org/@walletconnect/{crypto@1.1.0, relay-auth@1.1.0, core@2.26.1,
+  relay-api, jsonrpc-utils} (dependency graphs)
+- github.com/WalletConnect/walletconnect-specs — docs/specs/clients/core/{crypto-keys,
+  crypto-envelopes, crypto-authentication, pairing-uri, pairing-methods}.md and
+  docs/specs/servers/relay/relay-server-rpc.md (raw fetches)
+- apps/web/package.json:19-49 (the in-tree @noble/* + libauth coverage)
+
+## 11. SOURCE INDEX (all fetched live 2026-12-11 from this host)
 
 - https://zano.org/ (homepage + stats JSON) · https://zano.org/wallets
 - https://docs.zano.org/docs/learn/how-zano-works/ · …/learn/what-is-zano/ ·
