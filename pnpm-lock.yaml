@@ -83,9 +83,6 @@ importers:
       currency-codes:
         specifier: 2.1.0
         version: 2.1.0
-      js-cookie:
-        specifier: 2.2.1
-        version: 2.2.1
       lottie-web:
         specifier: 5.6.6
         version: 5.6.6
@@ -2366,9 +2363,6 @@ packages:
     resolution: {integrity: sha512-cyFbh3tkPhknnTD/0bLf0T0yy2ZIbqL05mttzbt4y1Zfr7NxqXQZ62dkBLKs3oHH/lpjmDRAnciJiSUyOy8XwQ==}
     engines: {node: '>=14'}
     hasBin: true
-
-  js-cookie@2.2.1:
-    resolution: {integrity: sha512-HvdH2LzI/EAZcUwA8+0nKNtWHqS+ZmijLA30RwZA0bo7ToCckjK5MkGhjED9KoRcXO6BaGI3I9UIzSA1FKFPOQ==}
 
   js-cookie@3.0.8:
     resolution: {integrity: sha512-yeJd4aNAdYZQjaon2bpD/Gb0B/omw7HQOsynXXcOiWVCacbBcPlgn8S/d1X6blFSaHao7ozqtW7NZW19xpCtIw==}
@@ -5839,8 +5833,6 @@ snapshots:
       glob: 13.0.6
       js-cookie: 3.0.8
       nopt: 10.0.1
-
-  js-cookie@2.2.1: {}
 
   js-cookie@3.0.8: {}
 

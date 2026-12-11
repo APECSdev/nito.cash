@@ -24,8 +24,6 @@
 /* Import Pinia. */
 import { defineStore } from 'pinia'
 
-/* Import cookie helper (for the `nito` target's cross-subdomain persistence). */
-import Cookies from 'js-cookie'
 
 /* Import (local) module definitions. */
 import blockchain from './modules/blockchain'
@@ -97,25 +95,17 @@ Object.keys(MODULES).forEach((modName) => {
  * under its module key, so `state.profile.ms`, `state.wallets.a`, etc. work
  * exactly as before.
  */
-/* Build the target-dependent storage (cookie for `nito`, else localStorage).
-   Declared before `defineStore` so it's available at store-definition time. */
+/* Build the storage: localStorage ONLY.
+   Declared before `defineStore` so it's available at store-definition time.
+   OWNER ORDER 2026-12-11: the legacy `.nito.cash` cross-subdomain COOKIE
+   path (js-cookie, VITE_APP_TARGET === 'nito') is REMOVED — "we DO NOT need
+   to support *.nito.cash, ONLY nito.cash". localStorage is per-origin with
+   a ~5 MiB cap and — unlike a domain cookie — it is NEVER auto-attached to
+   requests (the original devs' own FIXME: the cookie carried the whole
+   wallet state, seed included, to every *.nito.cash service). Current
+   production already ran the localStorage branch (CI builds build-for-all). */
 function buildStorage() {
-    if (import.meta.env.VITE_APP_TARGET === 'nito') {
-        /* Cross-subdomain secure cookie options (see original store/index.js). */
-        const options = {
-            domain: '.nito.cash',
-            secure: true,
-        }
-
-        return {
-            getItem: (key) => Cookies.get(key, options) ?? null,
-            setItem: (key, value) => Cookies.set(key, value, options),
-            removeItem: (key) => Cookies.remove(key, options),
-        }
-    }
-
-    /* Default: localStorage (for-all deployment; cookies NOT used).
-       Guard `window` for non-browser (test/SSR) contexts. */
+    /* Guard `window` for non-browser (test/SSR) contexts. */
     return (typeof window !== 'undefined') ? window.localStorage : undefined
 }
 
@@ -135,8 +125,9 @@ export const useStore = defineStore('main', {
     },
 
     /* Persistence (Phase B-half-2, parity with vuex-persistedstate):
-       the whole root state is persisted. On the `nito` target it goes to a
-       cross-subdomain secure cookie (`.nito.cash`); otherwise localStorage.
+       the whole root state is persisted — to localStorage ONLY (the legacy
+       `nito`-target cookie path was removed 2026-12-11 by owner order; see
+       buildStorage above).
        `VITE_APP_TARGET` replaces the old `process.env.VUE_APP_TARGET`. */
     persist: {
         key: 'vuex',
@@ -156,7 +147,15 @@ export const useStore = defineStore('main', {
            be locked or absent on the next boot, so a persisted
            "connected" would resurrect a phantom session; detection +
            event subscriptions re-run at every boot (App.vue init). */
-        omit: ['pool.notes', 'system.nm', 'system.em', 'metamask'],
+        /* pool.multi6Scan is DISPLAY-ONLY (a fresh scan runs at every
+           panel mount and every submit) AND its payload carries raw BigInts
+           (roots/floats/holdings) — persistState's serializer throws on
+           BigInt and the plugin SWALLOWS it (debug off), which silently
+           killed EVERY subsequent localStorage write for any session that
+           scanned: pool.sealed never landed and every note was lost on the
+           next boot (measured 2026-12-10, four demo runs). The scan is
+           worthless across boots — omit it. */
+        omit: ['pool.notes', 'pool.multi6Scan', 'system.nm', 'system.em', 'metamask'],
     },
 })
 

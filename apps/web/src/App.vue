@@ -85,7 +85,8 @@ export default {
          */
         securityCheck() {
             /* Validate security for ALL Nito distributions. */
-            // NOTE: Nito uses cookies vs localstorage for ALL others.
+            // NOTE: ALL distributions persist to localstorage (the legacy
+            //       `nito`-target cookie storage was removed 2026-12-11).
             if (process.env.VUE_APP_TARGET === 'nito') {
                 /* Validate SSL connection. */
                 if (window.location.protocol === 'http:') {
