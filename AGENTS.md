@@ -1022,6 +1022,114 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
+## CURRENT MISSION (2026-12-11d, session end) — THE 1st PQAI VAULT: ALL SIX BUILD PARAMETERS DECIDED BY THE OWNER + THE TRUST ANCHOR 61/61 + THE MAINNET BYTE-ORACLE COMMITTED (88d75de) + TRANCHE 1 (THE CLEAN-ROOM SLH-DSA-SHA2-128s SIGNER) SHIPPED CI-GREEN (51b9ade); NEXT: TRANCHE 2 — THE SCRIPT BUILDERS
+
+**THE SIX DECISIONS (the owner, this session — binding):**
+1. **CLEAN-ROOM** implementation from FIPS 205 + CHIP-2026-06 + the published docs/thread +
+   the on-chain mainnet txs. The pq-vault repo LICENSE is now CONFIRMED ABSENT (GitHub API
+   `license: None`; the only LICENSE in the tree covers their vendored FN-DSA dep) — their
+   code is NOT vendored, and will not be unless a grant lands. The owner's X ask to Pat is
+   LIVE (x.com/0xShomari/status/2131475080463176019 — "can i add MIT or grant permission 🙏
+   rather NOT reinvent ur *perfect* wheel ✨"); clean-room proceeds regardless of the reply.
+2. **Nito-seed-derived** vault keys (the owner's pick, best UX) — the m/20561'/… hardened
+   legs derive from the Nito wallet master seed, keys RAM-only, zero backend.
+3. **P2SH20** (their launch default; P2SH32 shares the same keys/derivation if ever added —
+   the sole delta is the 12-B self-pinning preamble).
+4. **Chipnet acceptance first**: create → deposit → withdraw → escape, pre-broadcast VM
+   gate, our Fulcrum cluster, txids recorded; mainnet only on the owner GO.
+5. **THE SURFACE: the Vault lives UNDER THE CONCIERGE — Door 01 (Quantumroot) becomes the
+   real vault service** (the CashShuffle in-page pattern: the `activeService` swap inside
+   Lobby.vue, NO new top-level route, no nav entries — the door's preview content is
+   replaced by the real create/deposit/withdraw/escape flows; the hotel theming hosts it).
+6. The X post — posted by the owner in their own words (link at #1).
+
+**THE TRUST ANCHOR — their suite 61/61 ON THE VM.** pq-vault cloned at ~/apps/pq-vault
+(`497c307` "Init"), npm-installed. First run 51/61 — 10 `TestTimeoutError` casualties (their
+5s default vs the shared 4-core VM). CLI `--testTimeout` rerun → 59/61. The last 2 carry
+HARDCODED per-test budgets the CLI cannot override — PATCHED in the VM clone
+(verification-only edits, uncommitted in their repo): `composite-vault.test.ts:1238`
+`30_000→600_000`, `vault.test.ts:2049` `60_000→600_000` → **61/61 GREEN**, including every
+critical-path test (the 317-B router + 6 canonical SHA256 pins + live-mainnet lock; the
+hardened-only m/20561' derivation; the NIST ACVP KAT + @noble cross-checks; the multi-UTXO
+escape; the P2SH20 end-to-end). Recipe: `PATH=$HOME/bin:$PATH npm test --
+--testTimeout=600000` from ~/apps/pq-vault on the VM.
+
+**THE BYTE-ORACLE — COMMITTED 88d75de, CI-green (32 files + PROVENANCE.md).** The 4
+canonical mainnet txs pulled via the blockchair public API (bch.imaginary.cash and the
+esplora REST paths do NOT serve raw txs from this network; blockchair
+`/bitcoin-cash/raw/transaction/{txid}` is the working API): fund `efe37f6a…` → hybrid
+spend `aebd17ed…` → escape `265b690d…` ALL confirmed in block 980,918 (the escape
+provably spends the hybrid's own out1 — the two-branch lineage is live chain state), pure
+CashTokens spend `6302dd40…` @980,263. Every vin[0] scriptSig push + every output lock
+extracted to tests/fixtures/pqvault/oracle/ + the full provenance table. EVERY published
+pin verified ON-CHAIN: the 317-B router HASH256 `c1a354f0…` (identical in both the spend
+and the escape), the 613-B slhdsa_cds_body SHA256 `8ecc835c…`, the 118-B escape_builder
+`6c7e005a…`, the 800-B filler all-zero, the compound sig 7,922 B =
+`0x40‖schnorr64‖slhdsa7856‖0x61`, the compound pk 66 B = `secp33‖0x08‖slhdsa32`. The
+on-chain redeem uses the P2SH32 preamble `02aa20c1aa…`; OUR P2SH20 build swaps ONLY the
+12-B preamble (published `02a914c1a901877e7ec0c788`). Economics measured: fund 100,000 →
+hybrid spend (50,000 out + 38,458 back to the same vault, fee 11,542) → escape (26,939
+out, vault emptied, fee 11,519) ≈ 1.15 sat/B.
+
+**TRANCHE 1 SHIPPED — 51b9ade, CI-green (CI, the real runner, is the authoritative gate;
+the shared VM flakes under the parallel team's load are advisory).**
+`apps/web/src/lib/pqvault/slhdsa128s.js` — the clean-room SLH-DSA-SHA2-128s
+keygen/sign/verify authored from the FIPS 205 standard text itself (public domain; fetched
++ pdftotext'd — Algorithms 1-24, Section 11.2.1, Tables 1/2/3). THREE independent oracles,
+all green (`tests/unit/pqvault-slhdsa.spec.js`, 9/9):
+- the NIST ACVP `SLH-DSA-keyGen-FIPS205` tcId=1 KAT — keygen pk/sk BYTE-EXACT + the
+  deterministic hedged SigGen signature BYTE-EXACT (sha256 `e65c96de…`);
+- **the live mainnet signatures** (from the byte-oracle fixtures): the real hybrid-spend
+  signature verifies with msg = SHA256(mid); the real Q-Day-escape signature verifies with
+  msg = the `'HYB-MIG'` digest DIRECTLY — **an empirical protocol fact**: branch `<1>` feeds
+  SHA256(mid) to the SLH leg, branch `<0>` feeds the builder digest as-is; the SAME 613-B
+  body, two framings;
+- round-trips, the FIPS deterministic/hedged variants, pure-mode ctx binding, tamper
+  rejection.
+BigInt end-to-end for the hypertree index (idx_tree < 2^54 exceeds
+Number.MAX_SAFE_INTEGER). Measured on the dev host (the naive first-block-per-call hash
+path): keygen 1.8 s | sign 14.7 s | verify 13 ms — suits a savings vault's rare spends; a
+2× midstate optimization is available via libauth `instantiateSha256` if the browser
+acceptance wants it. The spec is slimmed to 4 signs total (the KAT signature stashed +
+reused across tests), explicit 240s/420s budgets (the DISCOVERY-suite precedent).
+
+**THE 2026-12-11c OPEN ITEMS — ALL ANSWERED:** LICENSE = ABSENT (clean-room confirmed);
+the scheme 100' derivation = read (BIP32_DERIVATION.md: m/20561'/coin'/account'/scheme'/
+change'/index'/leg', hardened-only at all 7 levels, the PQ leaf seed =
+privateKey‖chainCode[0..16], legs 0' secp / 1' SLH-normal / 2' SLH-hidden-escape committed
+as HASH256(esc_pk), P2SH20/P2SH32 share keys); the escape authorization = verified from
+source + chain (gated by EXACTLY the canonical-body SHA256 pins + the canonical builder +
+msg == builder(tx) + HASH256(esc_pk) + strict-NULLFAIL SLH-DSA — nothing weaker gates it,
+and the escape is 0 SigChecks); slhdsa browser-readiness = PROVEN by our own signer
+(theirs is libauth-only too, same version); the WC2 anchor format = MOOT (we are not
+building the WC2 lane).
+
+**NEW LANDMINES (this session):**
+- **vitest `coverage.reportOnFailure` defaults FALSE** — any failed test silently skips
+  the coverage reports ENTIRELY (two full-suite runs printed "Coverage enabled with v8"
+  and wrote NOTHING because of 1-2 flakes). No green suite, no coverage numbers.
+- CLI `--testTimeout` CANNOT override per-test `it(..., timeout)` args — the budget lives
+  in the spec source or nowhere.
+- The FIPS 205 ADRS_c order is `layer(1) ‖ tree(8) ‖ type(1) ‖ union(12)` — writing the
+  type before the tree yields a SELF-CONSISTENT implementation that round-trips its own
+  signatures but is NIST-incompatible (the first draft's exact bug; the ACVP KAT caught
+  it — always run the KAT before trusting a self-round-trip).
+- The shared VM under the parallel team's load flakes ~20s-budget tests at random; CI is
+  the gate. Also shipped in 51b9ade: `pool-multi6-witness.spec.js`'s full-pipeline test
+  pinned to 60s (was the 20s default — the renders-each-wallet-surface precedent; it
+  passes 11/11 in isolation).
+
+**THE NEXT TRANCHE (2 — the script builders):** the 613-B `slhdsa_cds_body`, the 118-B
+`'HYB-MIG\x02'` escape_builder, the 56-B hybrid_prefix, and the 317-B router with OUR
+P2SH20 preamble — authored from FIPS 205 + CHIP-2026-06 + the on-chain bytes, pinned
+BYTE-EXACT against the oracle fixtures (the WOTS+/FORS-in-script semantics from the spec
++ the published SHA256 pins as the parity gate). Then 3: the tx builder
+(create/deposit/withdraw/escape, two-pass placeholder signing — Schnorr is fixed-length so
+the fee is byte-identical across passes, pre-broadcast `createVirtualMachineBch2026` gate
+in both modes, our Fulcrum cluster); 4: the m/20561' derivation + the RAM-only store
+module (persist public metadata ONLY — the ledger-session pattern); 5: the Door 01 UI
+(option A); 6: the chipnet acceptance → then the mainnet GO ask.
+
 ## CURRENT MISSION (2026-12-11c, session end) — LEDGER v1 + v1.1 SHIPPED (device test DELAYED); NEXT SESSION: THE 1ST PQAI VAULT — DECIDED: in-app `Schnorr + SLH-DSA (with Q-Day Escape)` vaults against the PQVault spec
 
 **This session shipped the FULL Ledger integration (the owner's pick from 2026-12-11) in two
@@ -1183,6 +1291,11 @@ vendoring any code); the exact "scheme 100'" derivation (BIP32_DERIVATION.md); t
 exact authorization (HYBRID_AUDIT.md + the script source); whether `slhdsa128s.ts` is
 browser-ready as-is (it powers their web app — likely, verify signing time in-browser);
 the WC2 anchor-message format (only if we ever want their app as a second surface).
+
+> **ALL FIVE ANSWERED 2026-12-11d** (see the 2026-12-11d CURRENT MISSION section above):
+> LICENSE = ABSENT (clean-room confirmed, the X ask live); the derivation = read; the escape
+> authorization = verified from source + chain (nothing weaker than the SLH-DSA check gates
+> it); browser-readiness = proven by OUR OWN clean-room signer; WC2 = moot (no WC2 lane).
 
 **The rest of the queue (unchanged):** the Cauldron.Quest auto-swap (awaiting the parallel
 team's design), the 2026-12-04 chipnet multi-wallet test mission (the WizardConnect NULLFAIL
