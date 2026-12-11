@@ -1,27 +1,49 @@
 <template>
     <Modal :label="$t('receive-view.title')" :help="true">
-        <div class="flex-1 pt-[40px] px-[20px] pb-0">
-            <QR :value="getAddress('BCH')" />
-        </div>
+        <!-- RECEIVE ASSET PICKER (owner order 2026-12-11): PUSD, then MUSD,
+             then USDCx — the M3 segmented rail. PUSD + MUSD are BCH
+             CashTokens and ride the SAME BCH address; USDCx lives on Aleo
+             (its receive surface lands with the Aleo account build). -->
+        <Tabs :tab="receiveAsset" :tabs="receiveAssets" @tab-change="receiveAsset = $event" />
 
-        <div class="text-[22px] leading-[28px] font-normal text-fg text-center mt-[48px] break-all">
-            {{displayAddress}}
-        </div>
+        <template v-if="receiveAsset !== 'USDCx'">
+            <div class="flex-1 pt-[40px] px-[20px] pb-0">
+                <QR :value="getAddress('BCH')" />
+            </div>
 
-        <div class="text-[14px] leading-[20px] font-medium text-fg-muted text-center mt-[16px] break-all">
-            {{getAddress('BCH')}}
-        </div>
+            <div class="text-[22px] leading-[28px] font-normal text-fg text-center mt-[48px] break-all">
+                {{displayAddress}}
+            </div>
 
-        <!-- First-time visitors look for a separate "PUSD address" — there
-             is none: CashTokens ride the SAME BCH address. Say it. -->
-        <div class="text-[12px] leading-[16px] font-normal text-fg-muted text-center mt-[10px] px-[24px]">
-            This ONE address receives BOTH Bitcoin Cash (BCH) and ParyonUSD
-            (PUSD) — send either to it.
-        </div>
+            <div class="text-[14px] leading-[20px] font-medium text-fg-muted text-center mt-[16px] break-all">
+                {{getAddress('BCH')}}
+            </div>
 
-        <Footer>
-            <Button @click.native="copyAddress" label="Copy shareable link" />
-        </Footer>
+            <!-- First-time visitors look for a separate "PUSD address" — there
+                 is none: CashTokens ride the SAME BCH address. Say it. -->
+            <div class="text-[12px] leading-[16px] font-normal text-fg-muted text-center mt-[10px] px-[24px]">
+                This ONE address receives BOTH Bitcoin Cash (BCH) and
+                {{receiveAsset === 'PUSD' ? 'ParyonUSD (PUSD)' : 'Moria USD (MUSD)'}} — send either to it.
+            </div>
+
+            <Footer>
+                <Button @click.native="copyAddress" label="Copy shareable link" />
+            </Footer>
+        </template>
+
+        <!-- USDCx (Aleo) — honest not-yet state: Aleo account support is the
+             next Aleo build; USDCx receive lands with it. -->
+        <template v-else>
+            <div class="flex-1 flex flex-col items-center justify-center gap-[16px] pt-[48px] px-[24px] pb-[40px]">
+                <div class="rounded-full bg-secondary text-secondary-fg text-[12px] leading-[16px] font-medium tracking-[0.5px] px-[12px] py-[4px]">
+                    COMING SOON
+                </div>
+                <div class="text-[14px] leading-[20px] font-normal text-fg-muted text-center">
+                    USDCx lives on Aleo — receive uses a private Aleo address,
+                    which lands with the Aleo account build.
+                </div>
+            </div>
+        </template>
     </Modal>
 </template>
 
@@ -30,7 +52,7 @@
 import { mapActions, mapGetters, mapState } from 'vuex'
 
 /* Import components. */
-import { Button, Footer, Modal, QR } from '@/components'
+import { Button, Footer, Modal, QR, Tabs } from '@/components'
 
 export default {
     components: {
@@ -38,9 +60,14 @@ export default {
         Footer,
         Modal,
         QR,
+        Tabs,
     },
     data: () => {
         return {
+            /* The active receive asset (owner order: PUSD, MUSD, then USDCx). */
+            receiveAsset: 'PUSD',
+            receiveAssets: ['PUSD', 'MUSD', 'USDCx'],
+
             address: null,
             amount: null,
             loading: false,
