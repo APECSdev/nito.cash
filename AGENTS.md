@@ -966,8 +966,64 @@ a pre-pinia relic, benign in prod (one store) — tests must assert on deltas.)
   regenerated on the VM (pnpm 11.21.0, nvm-node PATH) + synced back. VERIFIED:
   the 9 store spec files 86/86 pass on the VM + `vite build` clean (2,020
   modules) — joins the uncommitted queue. (4) the E-packet fix so B's RECEIVED
-  notes also persist + re-unlock
-  on B's next session.
+  notes also persist + re-unlock on B's next session.
+
+**ALL FOUR WORK ITEMS COMPLETE + PROVEN LIVE (2026-12-11, the session after
+  the ruling; commits 6523887 + da37579, both CI-green pushes):**
+· (1)+(4) THE CROSS-SESSION ACCEPTANCE RAN GREEN END-TO-END — SIX separate
+  Chrome sessions, a GRACEFUL CLOSE between every one, every action resuming
+  from the PERSISTED SEALED NOTES: DS `f3eff18b…`@369700 + `cebda36e…`@369723
+  → T `7e5dd344…`@369726 → E `a1c57ee4…`@369735 (3 packets exported) → BIMPORT
+  (B holds 3 notes, "1000 FT 050b5934…" visible on B's panel) → U
+  `83ebe47f…`@369744 → BCHECK (B resumed 3 notes, 3 unspent, sealed PRESENT).
+  The full accumulated record: `scripts/.m6-accept/acceptance.json` (the
+  children APPEND; the e-diagnosis run `e2392dca…`@369684 is in there too).
+  Run: `node scripts/m6-browser-accept.mjs cross` — the parent spawns each
+  class as its own full session (launch → restore → action → graceful close).
+· (2) THE RESTORE RE-ARM SHIPPED (6523887): restoreWallet now resets the pool
+  ONLY on a SEED CHANGE (a same-seed reconnect PRESERVES the notes — the
+  ciphertext still decrypts) and ALWAYS re-dispatches pool/unlockPool (the
+  module _sealKey re-derivation); 28 wallet-spec tests pin all three branches.
+· THE ROOT CAUSES THE CROSS RUN FLUSHED OUT (four instrumented failures before
+  the green — BOTH were HARNESS bugs, the store was sound all along):
+  (a) THE EPHEMERAL CONTEXT: page A ran inside puppeteer
+      `createBrowserContext()` — an ephemeral storage partition that DIED WITH
+      THE CONTEXT AT EVERY CLOSE; nothing any acceptance session ever wrote
+      reached the persistent chrome-profile (the demo's "persistence" was
+      context-internal — a RELOAD keeps the context, a CLOSE does not).
+      FIX: page A rides the browser's DEFAULT context (the persistent
+      profile); B rides its own chrome-profile-B second instance (the old
+      ephemeral ctxB could never persist a received note).
+  (b) THE CDP REACTIVE-ARRAY READBACK: returning the store's m6Outbox (a Vue
+      reactive proxy array) through page.evaluate serialized it as a NON-array
+      → `Array.isArray` false → the "E: 0 recipient packets exported" that
+      plagued the DEMO was this, NEVER a store bug (the in-page JSON read
+      showed len 2, value "300", while the raw CDP return filtered to 0).
+      FIX: JSON.stringify in-page, JSON.parse in-node. **THE E-PACKET "BUG" IS
+      CLOSED** — the ADD_M6_OUTBOX push worked every time.
+  HARNESS HARDENING (all measured live): the process-level
+  uncaughtException/unhandledRejection hooks close BOTH browsers via CDP before
+  exit (proven on a real crash mid-run — the leveldb-wiping external pkill is
+  BANNED forever); gotoHash = domcontentloaded (networkidle2 NEVER settles on a
+  booted wallet — 2 runs stalled 180 s) + one retry with a longer timeout (a
+  load-induced hang, recovered live) + the 120 s mount-wait (the shared VM
+  runs a PARALLEL TEAM's vitest — load 7.7 stalled boots; coordinate, don't
+  fight); the LS-SPY (evaluateOnNewDocument journals every 'vuex' write —
+  bytes + sealed + m6Outbox counts); the session-end persistence dump; cross
+  children skip the in-session B-import (B receives in its OWN bimport session).
+  STORE TELEMETRY: reseal logs 'sealed N notes (persisted at the next flush)' —
+  a SYNCHRONOUS localStorage readback after commit('SET_SEALED') races pinia's
+  BATCHED subscription flush and lies NOT-WRITTEN (measured: the session-end
+  blob held the seal while the sync read said NOT-WRITTEN — the write-outcome
+  probe belongs AFTER the flush, hence the driver's session-end dump).
+· LANDMINES ADDED: a CDP-returned reactive array is NOT an array (stringify
+  in-page, always); the pinia $subscribe flush is BATCHED (never read back
+  synchronously to test a write); the ephemeral createBrowserContext vs the
+  default persistent context; the pkill self-match exit-255 (kill + launch in
+  SEPARATE ssh calls); EADDRINUSE (fuser -k 5412/tcp before EVERY launch).
+· NEXT: Hush's funding → the FULL six-class acceptance (ds2 + DE legs against
+  their 56f3a4e1… UTXOs) → the registry flip decision; the VM-only
+  walletProverCompatible flip stays until then.
 · The demo's `DEMO_SEQUENCE = ['ds','t','e','u']`, amounts ds 1000 / t 130000 /
   e 300 / u 300, typeSlow Ctrl+A-clear, the `status` mode, the pkill self-match
   (never put a literal chrome path in the same ssh command as the pkill),
