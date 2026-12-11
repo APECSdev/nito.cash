@@ -241,6 +241,21 @@ const RELEASE_ASSETS = {
     "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-multi6-bls12381-v1/our-multi6.fixtures.json",
   "SHA256SUMS-multi6":
     "https://github.com/APECSdev/pusd-shielded-pool/releases/download/role2-proving-assets-multi6-bls12381-v1/SHA256SUMS",
+  /* ALEO USDCx keys (2026-12-11 — the owner-approved KEY MIRROR plan): the
+     test_usdcx_stablecoin.aleo/transfer_private proving + verifying key
+     pair, synthesized ONCE via the wasm's direct synthesizeKeyPair API and
+     published to the nito.cash repo's `aleo-keys-testnet-v1` release. The
+     keys are PUBLIC deterministic circuit artifacts — NOT secret material —
+     and NOT on Provable's official parameters CDN (that serves only the
+     core credits.aleo keys the wasm fetches itself). The wallet FETCHES
+     these instead of synthesizing ~24 minutes in-wasm (lib/aleo/send.js's
+     USDCX_KEY_MIRROR). Raw-byte bodies — the SDK's
+     keyProvider.fetchKeys feeds them straight into ProvingKey/VerifyingKey
+     .fromBytes. */
+  "usdcx-transfer_private-testnet.prover":
+    "https://github.com/APECSdev/nito.cash/releases/download/aleo-keys-testnet-v1/usdcx-transfer_private-testnet.prover",
+  "usdcx-transfer_private-testnet.verifier":
+    "https://github.com/APECSdev/nito.cash/releases/download/aleo-keys-testnet-v1/usdcx-transfer_private-testnet.verifier",
 };
 
 async function handleAsset(url) {

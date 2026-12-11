@@ -48,6 +48,13 @@ const fakes = vi.hoisted(() => {
         useCache(value) {
             this.cached = value
         }
+        async fetchRemoteKeys(proverUrl, verifierUrl, cacheKey) {
+            keyFetches.push({ proverUri: proverUrl, verifierUri: verifierUrl, cacheKey })
+            if (keyFetchesImpl) {
+                return keyFetchesImpl({ proverUri: proverUrl, verifierUrl: verifierUrl, cacheKey })
+            }
+            return [FAKE_PK, FAKE_VK]
+        }
     }
 
     class FakeProgramManager {
@@ -69,7 +76,14 @@ const fakes = vi.hoisted(() => {
         }
     }
 
-    return { FakePrivateKey, FakeKeyProvider, FakeProgramManager, constructed, managerInstances, lastOptions }
+    /* The pre-synthesized key stand-ins (opaque objects passed through) +
+       the mirror-fetch recorder (factory locals — the hoisted TDZ rule). */
+    const FAKE_PK = { tag: 'proving-key' }
+    const FAKE_VK = { tag: 'verifying-key' }
+    const keyFetches = []
+    let keyFetchesImpl = null
+
+    return { FakePrivateKey, FakeKeyProvider, FakeProgramManager, constructed, managerInstances, lastOptions, FAKE_PK, FAKE_VK, keyFetches, setKeyFetchesImpl: (impl) => { keyFetchesImpl = impl } }
 })
 
 vi.mock('@provablehq/sdk/testnet.js', () => ({
@@ -91,6 +105,7 @@ vi.mock('@/lib/aleo/freezelist.js', () => ({
 import {
     __resetSendCacheForTests,
     buildUsdcxTransfer,
+    loadUsdcxKeys,
     parseTokenRecord,
     submitUsdcxTransaction,
 } from '@/lib/aleo/send.js'
@@ -105,6 +120,8 @@ const RECORD = `{ owner: ${SENDER}.private, amount: 2000u128.private, _nonce: 30
 beforeEach(() => {
     vi.clearAllMocks()
     __resetSendCacheForTests()
+    fakes.keyFetches.length = 0
+    fakes.setKeyFetchesImpl(null)
     fakes.constructed.length = 0
     fakes.managerInstances.length = 0
     fakes.lastOptions.length = 0
@@ -186,6 +203,14 @@ describe('aleo/send — the transfer_private execution wiring', () => {
         expect(options.priorityFee).toBe(7)
         expect(options.privateKey).toBe(KEY)
 
+        /* THE KEY MIRROR (default ON): the pre-synthesized keys ride the
+           build — no in-wasm synthesis. */
+        expect(fakes.keyFetches).toHaveLength(1)
+        expect(fakes.keyFetches[0].proverUri).toContain('prover.nito.cash/assets/usdcx-transfer_private-testnet.prover')
+        expect(fakes.keyFetches[0].verifierUri).toContain('usdcx-transfer_private-testnet.verifier')
+        expect(options.provingKey).toEqual({ tag: 'proving-key' })
+        expect(options.verifyingKey).toEqual({ tag: 'verifying-key' })
+
         /* The result envelope. */
         expect(result.txid).toBe('fake-txid')
         expect(result.senderAddress).toBe(SENDER)
@@ -214,6 +239,33 @@ describe('aleo/send — the transfer_private execution wiring', () => {
 })
 
 describe('aleo/send — submit', () => {
+    it('loadUsdcxKeys fetches from the MIRROR URLs with the program-scoped cache key', async () => {
+        const [pk, vk] = await loadUsdcxKeys('testnet')
+
+        expect(pk).toEqual({ tag: 'proving-key' })
+        expect(vk).toEqual({ tag: 'verifying-key' })
+        expect(fakes.keyFetches[0].cacheKey).toBe('test_usdcx_stablecoin.aleo/transfer_private')
+    })
+
+    it('keyMode local skips the mirror entirely (the in-wasm synthesis fallback)', async () => {
+        await buildUsdcxTransfer({ networkKey: 'testnet', privateKey: KEY, recipient: RECIPIENT, amountMicro: 1000n, recordPlaintext: RECORD, keyMode: 'local' })
+
+        expect(fakes.keyFetches).toHaveLength(0)
+        expect(fakes.lastOptions[0].provingKey).toBeUndefined()
+    })
+
+    it('a MIRROR OUTAGE falls back to in-wasm synthesis (the build never blocks)', async () => {
+        fakes.setKeyFetchesImpl(async () => {
+            throw new Error('mirror unreachable')
+        })
+
+        const result = await buildUsdcxTransfer({ networkKey: 'testnet', privateKey: KEY, recipient: RECIPIENT, amountMicro: 1000n, recordPlaintext: RECORD })
+
+        expect(result.txid).toBe('fake-txid')
+        expect(fakes.lastOptions[0].provingKey).toBeUndefined()
+        expect(fakes.lastOptions[0].verifyingKey).toBeUndefined()
+    })
+
     it('broadcasts through the ProgramManager\'s network client', async () => {
         const built = await buildUsdcxTransfer({ networkKey: 'testnet', privateKey: KEY, recipient: RECIPIENT, amountMicro: 1000n, recordPlaintext: RECORD })
 

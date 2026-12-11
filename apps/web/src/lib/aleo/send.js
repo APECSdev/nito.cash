@@ -51,6 +51,65 @@ import { ALEO_NETWORKS, isAleoAddress, loadAleoSdk } from './account.js'
 import { fetchFreezelistRoot, buildUsdcxFreezelistProofs } from './freezelist.js'
 
 /*
+ * THE USDCx KEY MIRROR (the owner-approved plan 2026-12-11): the
+ * transfer_private proving/verifying keys are PUBLIC, deterministic circuit
+ * artifacts — NOT on Provable's official parameters CDN (that serves only
+ * the core credits.aleo keys), so WE synthesize them once and serve them
+ * from the prover.nito.cash Worker mirror (the BCH zkey/wasm pattern). The
+ * wallet then FETCHES the keys instead of synthesizing ~24 minutes in-wasm.
+ *
+ * The standard credits keys (the fee + inclusion machinery) DO come from
+ * the official CDN (parameters.provable.com) — the wasm fetches those
+ * itself in the browser; nothing to mirror there.
+ */
+export const USDCX_KEY_MIRROR = {
+    mainnet: {
+        prover: 'https://prover.nito.cash/assets/usdcx-transfer_private.prover',
+        verifier: 'https://prover.nito.cash/assets/usdcx-transfer_private.verifier',
+    },
+    testnet: {
+        prover: 'https://prover.nito.cash/assets/usdcx-transfer_private-testnet.prover',
+        verifier: 'https://prover.nito.cash/assets/usdcx-transfer_private-testnet.verifier',
+    },
+}
+
+/*
+ * Load the USDCx transfer_private keys from the mirror into the cached
+ * ProgramManager's key provider (idempotent — the provider's own cache
+ * short-circuits the second fetch; the IndexedDB-backed store persists
+ * them across browser sessions).
+ *
+ * Returns [provingKey, verifyingKey] — the exact pair
+ * buildExecutionTransaction accepts to SKIP in-wasm synthesis.
+ */
+export async function loadUsdcxKeys(networkKey = 'mainnet') {
+    const network = ALEO_NETWORKS[networkKey]
+
+    if (!network) {
+        throw new Error(`aleo send: unknown network "${networkKey}"`)
+    }
+
+    const mirror = USDCX_KEY_MIRROR[networkKey]
+
+    const { AleoKeyProvider } = await loadAleoSdk(networkKey)
+
+    /* A STANDALONE provider for the mirror fetch — the cached ProgramManager's
+       provider is shared with the credits-key machinery; a separate provider
+       keeps the mirror's cache key space clean. */
+    const keyProvider = new AleoKeyProvider()
+    keyProvider.useCache(true)
+
+    /* NOTE: the SDK's OWN docstring calls this `keyProvider.fetchKeys(...)` —
+       the REAL method is `fetchRemoteKeys(proverUrl, verifierUrl, cacheKey)`
+       with POSITIONAL args (a docstring-vs-API mismatch in 0.13.2). */
+    return keyProvider.fetchRemoteKeys(
+        mirror.prover,
+        mirror.verifier,
+        `${network.program}/transfer_private`,
+    )
+}
+
+/*
  * Parse the owner + amount out of a Token record plaintext (the scanner's
  * `record_plaintext` format):
  *   { owner: aleo1….private, amount: 1000u128.private, _nonce: …group.public }
@@ -126,6 +185,13 @@ export async function buildUsdcxTransfer({
     recordPlaintext,
     frozenAddresses = [],
     priorityFee = 0,
+
+    /* THE KEY MIRROR (default ON — the owner-approved plan): fetch the
+       pre-synthesized keys from prover.nito.cash instead of the ~24-minute
+       in-wasm synthesis. `keyMode: 'local'` opts out (synthesize in-wasm —
+       the trustless fallback if the mirror is unreachable the code falls
+       back too, see below). */
+    keyMode = 'mirror',
 }) {
     /* ── validation ── */
     if (!privateKey) {
@@ -174,6 +240,19 @@ export async function buildUsdcxTransfer({
     /* ── the execution build ── */
     const programManager = await getUsdcxProgramManager(networkKey)
 
+    /* The pre-synthesized keys (best-effort: a mirror outage falls back to
+       in-wasm synthesis — slower but never blocking). */
+    let provingKey = null
+    let verifyingKey = null
+
+    if (keyMode === 'mirror') {
+        try {
+            ;[provingKey, verifyingKey] = await loadUsdcxKeys(networkKey)
+        } catch (error) {
+            console.warn('aleo send: the key mirror fetch failed — falling back to in-wasm synthesis:', error) // eslint-disable-line no-console
+        }
+    }
+
     const transaction = await programManager.buildExecutionTransaction({
         programName: network.program,
         functionName: 'transfer_private',
@@ -181,6 +260,8 @@ export async function buildUsdcxTransfer({
         privateKey: sdk.PrivateKey.from_string(privateKey),
         privateFee: false,
         priorityFee,
+        provingKey: provingKey || undefined,
+        verifyingKey: verifyingKey || undefined,
     })
 
     return {

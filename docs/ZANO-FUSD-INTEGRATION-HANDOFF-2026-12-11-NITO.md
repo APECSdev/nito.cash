@@ -1089,3 +1089,78 @@ the delegated /prove/request prover (the owner trust decision) is the
 fast path for production UX. THE GAS THRESHOLDS VALIDATED: fees are flat
 ~2.3k micro, so the provisional 25,000 (insufficient) / 250,000 (low)
 floors cover ~10 / ~108 transactions — conservative, kept as shipped.
+
+
+### 13.15 THE KEY-MIRROR (the owner-approved plan, 2026-12-11 fourth session)
+
+**THE DELEGATED-PROVER DEAD END (verified live):** the SDK 0.13.2 ships the
+full encrypted-delegated-proving PROTOCOL (`setProverUri` +
+`submitProvingRequest` → GET /pubkey → CryptoBox-sealed POST /prove/request
+with broadcast) — but the SERVICE does not exist publicly:
+`prover.provable.prove` is NXDOMAIN and no /pubkey route exists on any
+Provable host (403/404). The official wallets prove on their own infra.
+
+**THE REFRAME — the official parameters CDN exists:**
+`https://parameters.provable.com/testnet/` (the wasm's baked-in baseUrl; S3
+origin `testnet.parameters`, no listing, checksum-suffixed file names via
+the wasm's `Metadata` table — the wasm's internal fetch FAILED in node both
+bare and SDK-loaded; in the BROWSER it works). The CDN serves ALL the core
+credits.aleo keys INCLUDING the inclusion key (`Metadata.inclusion()`) —
+`AleoKeyProvider.fetchCreditsKeys(CREDITS_PROGRAM_KEYS.<fn>)` /
+`inclusionKeys()` fetch them by URL. CONSEQUENCE: the node-probe
+"synthesis" times (~15 min inclusion, the 22-min credits proof) were NODE
+artifacts — in the browser the wasm fetches the CDN keys itself; ONLY the
+USDCx keys (a non-core program, NOT on any CDN) need synthesis — and those
+are PUBLIC DETERMINISTIC circuit artifacts: synthesize ONCE, mirror, fetch.
+**The 0.0023-ALEO fee is ~$0.000041** (ALEO ≈ $0.018, Gate+MEXC verified).
+
+**THE SHIP:**
+- `src/lib/aleo/send.js`: `USDCX_KEY_MIRROR` (the prover.nito.cash
+  /assets/ URLs per network) + `loadUsdcxKeys(networkKey)` (a standalone
+  `AleoKeyProvider.fetchKeys({proverUri, verifierUri, cacheKey})` → the
+  [pk, vk] pair) + `buildUsdcxTransfer({ keyMode: 'mirror' | 'local' })` —
+  mirror DEFAULT ON, the keys ride `buildExecutionTransaction({ provingKey,
+  verifyingKey })` (skips in-wasm synthesis), a mirror outage WARNs + falls
+  back to in-wasm synthesis (never blocks).
+- `workers/prover/src/index.js`: the two testnet key pins →
+  the `aleo-keys-testnet-v1` GitHub release (the BCH zkey pattern — raw
+  byte bodies; `ProvingKey.fromBytes` / `VerifyingKey.fromBytes` feed
+  straight in).
+- Spec: +3 (the mirror URLs + cache key, the keyMode 'local' opt-out, the
+  outage fallback) — 13 tests.
+
+**THE SYNTHESIS PROBES (the landmine trail):**
+1. `ProgramManager.synthesizeKeyPair` (the wasm base — the SDK's own
+   `ProgramManager` class SHADOWS it; import from `@provablehq/wasm`) runs
+   the FULL TRACE — it fetched the state path for the synthetic record's
+   commitment and died (682s) exactly like the online execution build.
+2. `ProgramManager.executeFunctionOffline(pk, program, fn, inputs,
+   prove_execution=false, cache=true, imports, ..., QueryOption.offlineQuery(
+   new OfflineQuery(blockHeight, stateRoot)))` — the OFFLINE path: no
+   network; `response.getKeys()` returns the synthesized KeyPair. The
+   stateRoot must be a REAL parseable field — the API's bech32m form
+   (`sr1…` from /stateRoot/latest) works; a bare `1field` throws
+   'Invalid byte size for a bech32m hash'.
+3. The wasm package imports in node REQUIRE the SDK imported first (its
+   node-polyfill); bare wasm-only imports die 'not implemented... yet...'
+   in undici.
+
+**THE SYNTHESIS RESULT + THE LIVE VALIDATION (the capstone numbers):**
+- The synthesized pair: proving key **271,585,052 B (272 MB!)** sha256
+  `3c2f8dc9…a12` / verifying key 673 B sha256 `cfc3efec…b70` — synthesized
+  in 1,171.5s (~19.5 min single-threaded). THE 272 MB KEY WAS THE ENTIRE
+  COLD-SEND GRIND.
+- Published: GitHub release `aleo-keys-testnet-v1` (nito.cash repo) →
+  served LIVE from the Worker (version a4a45cdb) at
+  `https://prover.nito.cash/assets/usdcx-transfer_private-testnet.prover`
+  + `.verifier` — byte-exact (sha256-matched through the proxy).
+- THE VALIDATION: the build with the keys PRE-LOADED (the exact
+  `fetchRemoteKeys` path) reached the synthetic record's state-path
+  failure in **54.7s vs ~919s cold** — the in-wasm synthesis is GONE;
+  the remaining ~55s is the program/imports fetch + witness setup (and a
+  REAL record's state-path fetch serves in seconds). THE WALLET UX: a
+  ONE-TIME 272 MB key download (HTTP-cached + persisted in the
+  keyProvider's IndexedDB store across sessions) → every send ~1 min.
+- SDK LANDMINE: the docstring says `keyProvider.fetchKeys(...)` — the
+  REAL method is `fetchRemoteKeys(proverUrl, verifierUrl, cacheKey)`,
+  POSITIONAL (a docstring-vs-API mismatch in 0.13.2).
