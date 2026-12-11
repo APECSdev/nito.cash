@@ -608,3 +608,114 @@ so risk is bounded to protocol details).
 - VM live state: `ps` on apecsdev (the other team's m6 acceptance + pq-pool
   prover + fusion-coord players), /tmp/m6-demo.log (an ERR_AMBIGUOUS_MODULE_
   SYNTAX crash from an earlier attempt of theirs — their business, untouched).
+
+
+---
+
+## 13. THE ALEO/USDCx INTEGRATION — PHASE 1 SHIPPED (2026-12-11, the follow-up session)
+
+The owner approved the packages ("you are approved to add the new packages")
+and ordered the USDCx integration to proceed. PHASE 1 — the Aleo ACCOUNT +
+the RECEIVE surface — is the session's build; the SEND path (transfer_private
+with freezelist proofs) is spec'd below for the next Aleo session.
+
+### 13.1 The packages (installed, pinned, reviewed at install time per 12.2)
+
+- `@provablehq/wasm@0.13.2` (EXACT pin) — the SnarkVM wasm (21.8 MB per
+  network; the browser entry runs a TOP-LEVEL-AWAIT init that fetches it via
+  `new URL("aleo_wasm.wasm", import.meta.url)`).
+- `@provablehq/sdk@0.13.2` (EXACT pin) — the low-level toolkit over it:
+  Account/keys, RecordScanner, AleoNetworkClient, ProgramManager. Its
+  browser entry re-exports from `@provablehq/wasm/mainnet.js` (the DEFAULT
+  package entry is the TESTNET build — the explicit subpath is REQUIRED).
+- Install-time review verdict (the 12.2 checklist, executed): the legacy
+  `xmlhttprequest-ssl` + `node:fs` deps live ONLY in the node entry (grep-
+  verified absent from browser.js — they never enter the browser bundle);
+  `core-js/proposals/json-parse-with-source.js` is the only core-js import
+  in the browser path (a single proposal polyfill, acceptable);
+  `@serenity-kit/noble-sodium` = the CryptoBox sealing for scanner
+  registration. Lockfile regenerated on the VM (pnpm 11.21.0, +57 lines,
+  `pnpm install --frozen-lockfile` re-verified on the dev host).
+
+### 13.2 The verified-live Aleo/USDCx facts (this session's live research)
+
+- MAINNET explorer `https://api.explorer.provable.com/v1/mainnet` — OPEN,
+  no API key (height ~24.7M).
+- **`usdcx_stablecoin.aleo` IS the deployed USDCx program** (found via the
+  ProvableHQ/sdk repo's own test fixture name, then verified live on the
+  explorer): full source pulled (1,815 lines); Token record
+  `{ owner, amount u128 }`; `token_info` mapping read live → **decimals 6,
+  supply 6,348,550,918,994 micro ≈ 6.35M USDCx**; imports
+  merkle_tree.aleo + usdcx_multisig_core.aleo + usdcx_freezelist.aleo.
+- The Record Scanner Service `https://edge.provable.com/api/scanner` —
+  OPEN, no API key: `/mainnet/pubkey` 200 (ephemeral CryptoBox key),
+  `register/encrypted` ACCEPTED (idempotent — "view key already
+  registered" → ok), `records/owned` queried. This is the SAME hosted scan
+  service the official Aleo wallets (Shield, Alcove — aleo.org/usdcx lists
+  exactly these + Ledger) use; a client-side full-chain scan is infeasible
+  (24M+ blocks). Trust note: the VIEW key is CryptoBox-SEALED to the
+  service's ephemeral key at registration (never plaintext on the wire)
+  and the SPEND key never leaves the device.
+- The SDK derivation API verified live on the VM:
+  `PrivateKey.from_seed_unchecked(32-byte seed)` → deterministic
+  APrivateKey1…/AViewKey1…/aleo1… (63-char bech32m).
+
+### 13.3 What shipped (the account + the receive surface)
+
+- `apps/web/src/lib/aleo/account.js` — the account core: deterministic
+  derivation from the wallet's OWN master seed (domain-separated exactly
+  like the pool seal key: sha256('nito-aleo/v1/account' ‖ accountLE32 ‖
+  entropy) → SnarkVM PrivateKey), the memoized `loadAleoSdk()` DYNAMIC
+  import (the wasm is NEVER in the initial bundle), the pure edges
+  (formatUsdcx 2-decimal display, isAleoAddress 63-char shape check) +
+  the verified-live constants.
+- `apps/web/src/lib/aleo/scan.js` — the receive-side record scan: the
+  RecordScanner protocol (CryptoBox-sealed registration, startBlock 0 =
+  full history, owned records → client-side decryption → the Token-amount
+  parse). PURE `parseTokenRecords` exported for direct testing.
+- `apps/web/src/store/modules/aleo.js` — the session store (the metamask
+  pattern): initAleo (no-op without a seed, idempotent, errors through
+  displayError), scanUsdcx (busy state, rethrow after displayError),
+  resetAleo. The whole module is in the persist omit list — the account
+  RE-DERIVES from the seed (nothing new to back up).
+- `apps/web/src/views/Receive.vue` — the USDCx tab is REAL: the aleo1
+  address + QR + copy link + the balance row + a manual "Check for incoming
+  USDCx" button (the scanner is a PULL index — no push subscription), the
+  honest NO WALLET FOUND state without a seed, and the honest busy state on
+  the first open (the one-time ~12 MB gzip wasm fetch).
+- Build verified on the VM: vite 8/rolldown emitted the wasm as a LAZY
+  chunk asset (`aleo_wasm-*.wasm` 21.8 MB, 12.3 MB gz) + a separate
+  `browser-*.js` SDK chunk + a `scan-*.js` chunk — the main bundle is
+  UNCHANGED; a non-USDCx user never downloads any of it.
+
+### 13.4 The tests (26 new)
+
+- `aleo-account.spec.js` (8) — THE REAL SDK: the golden vectors captured
+  from the live mainnet build (entropy 'ab'×32 → the exact
+  APrivateKey1…/AViewKey1…/aleo1… strings), determinism, entropy-uniqueness,
+  the canonical formats, the pure edges + the live-verified constants. The
+  only spec that loads the wasm (one 22 MB load per run, node entry).
+- `aleo-store.spec.js` (10) — the store wiring with the lib mocked at the
+  boundary: derivation wiring, the no-seed no-op, idempotence, error paths
+  (displayError + system.em), the scan happy/error/busy paths, the reset,
+  + a REAL persistence assertion (the module never lands in localStorage —
+  piniaPersist registered in the harness, the system-persist pattern).
+- `receive-assets.spec.js` (8, extended) — the USDCx tab: the real
+  address/QR/copy/balance-check surfaces, the scan-informed balance row,
+  the caught scan failure, the honest no-seed state.
+
+### 13.5 What is NOT in this build (the honest scope line)
+
+- **SEND** — `transfer_private` needs `[MerkleProof; 2]` inputs: sender +
+  recipient NON-membership proofs against `usdcx_freezelist.aleo/
+  freeze_list_root` (recomputed in finalize against the live mapping
+  root) + a SnarkVM execution proof + the fee (public credits or a fee
+  record). The ProgramManager.execute path exists in the SDK; the proof
+  construction + the freezelist state fetch are the next Aleo session.
+- **xReserve bridging** (USDC-on-Ethereum → USDCx) — the MetaMask v1
+  integration is the EVM side door; the actual bridge UX is not specced.
+- The record scan is a PULL (no push notifications) — the honest UI answer
+  is the manual check button (shipped); a background poll is a future UX
+  decision.
+- `aleo1` address QR deep-linking (wallet-intent URIs) — not standardized
+  yet; the plain address QR is what Shield/Alcove accept.
