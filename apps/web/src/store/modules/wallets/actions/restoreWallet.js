@@ -52,6 +52,21 @@ const restoreWallet = async ({ getters, rootGetters, commit, dispatch }, _mnemon
        against the NEW seed (the facade getters close over live state). */
     await dispatch('profile/updateMasterSeed', entropy, { root: true })
 
+    /* ----- The restored wallet is a NEW wallet for the pool -----
+       restoreWallet REPLACES the wallet (see NOTE above), but the pool's
+       device-local state belongs to the PREVIOUS wallet: the old `sealed`
+       ciphertext is undecryptable under the NEW entropy (the next boot's
+       unsealJSON would THROW and kill the notes mirror), and the module
+       seal key (_sealKey — see modules/pool.js) still matches the OLD
+       seed. unlockPool runs at BOOT ONLY (main.js), so without a re-arm
+       here, a mid-session restore leaves every later note sealed under a
+       key the next boot can never open. Reset the pool state (the same
+       treatment as "Burn your wallet") and re-arm the seal key for the
+       new seed (a no-op unseal: `sealed` is now null; the value is the
+       _sealKey re-derivation for the NEW entropy). */
+    await dispatch('pool/resetPool', null, { root: true })
+    await dispatch('pool/unlockPool', null, { root: true })
+
     /* ----- Discover used indexes (BOTH chains) ----- */
     const network = rootGetters['profile/getNetwork']
     const hdNode = getters.getHDNode

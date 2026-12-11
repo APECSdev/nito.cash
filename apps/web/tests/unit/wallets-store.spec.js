@@ -239,6 +239,21 @@ describe('wallets/actions', () => {
 
         /* The restored seed is written to the profile. */
         expect(dispatch).toHaveBeenCalledWith('profile/updateMasterSeed', entropy, { root: true })
+
+        /* The restored wallet is a NEW wallet for the pool: the previous
+           wallet's device-local pool state is reset (sealed ciphertext,
+           notes mirror, leaves, outboxes) and unlockPool is RE-ARMED for
+           the new seed — it otherwise runs at boot only, so a mid-session
+           restore would leave the module seal key on the OLD wallet and
+           the next boot's unseal would throw on the old ciphertext. */
+        expect(dispatch).toHaveBeenCalledWith('pool/resetPool', null, { root: true })
+        expect(dispatch).toHaveBeenCalledWith('pool/unlockPool', null, { root: true })
+
+        /* The re-arm happens in order: seed update -> pool reset -> re-arm
+           (before the discovery scan commits anything). */
+        const dispatchTypes = dispatch.mock.calls.map((c) => c[0])
+        expect(dispatchTypes.indexOf('pool/resetPool')).toBe(dispatchTypes.indexOf('profile/updateMasterSeed') + 1)
+        expect(dispatchTypes.indexOf('pool/unlockPool')).toBe(dispatchTypes.indexOf('pool/resetPool') + 1)
     })
 
     it('restoreWallet rejects an invalid phrase before touching state', async () => {
