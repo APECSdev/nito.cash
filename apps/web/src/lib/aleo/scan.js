@@ -4,13 +4,14 @@
 // view key with Provable's public Record Scanner Service and fetch the
 // usdcx_stablecoin.aleo Token records it finds.
 //
-// PROTOCOL (the SDK's RecordScanner, verified live 2026-12-11):
-//   1. GET  {scanner}/mainnet/pubkey          → the service's ephemeral
+// PROTOCOL (the SDK's RecordScanner, verified live 2026-12-11 on BOTH the
+// /mainnet and /testnet gateways):
+//   1. GET  {scanner}/{network}/pubkey        → the service's ephemeral
 //      CryptoBox public key + key_id.
-//   2. POST {scanner}/mainnet/register/encrypted { key_id, ciphertext } —
+//   2. POST {scanner}/{network}/register/encrypted { key_id, ciphertext } —
 //      the view key + start block SEALED to that ephemeral key (the view
 //      key never travels in plaintext; see account.js for the trust note).
-//   3. POST {scanner}/mainnet/records/owned { uuid, programs, unspent } →
+//   3. POST {scanner}/{network}/records/owned { uuid, filter, unspent } →
 //      the owned records. With decryptEnabled the SDK decrypts each
 //      record_ciphertext IN PLACE (client-side, wasm) into record_plaintext.
 //
@@ -20,8 +21,13 @@
 // wallet restored onto a device (records may pre-date the first open); the
 // service handles the scan load (it is their standard product flow — the
 // official Aleo wallets use the same service).
+//
+// NETWORKS: the scan takes the network config from lib/aleo/account.js
+// (mainnet: usdcx_stablecoin.aleo · testnet: test_usdcx_stablecoin.aleo —
+// both verified live; the SDK BUILD selects the gateway's /mainnet or
+// /testnet segment + the consensus parameters).
 
-import { ALEO_SCANNER_URL, USDCX_PROGRAM, loadAleoSdk } from '@/lib/aleo/account.js'
+import { getAleoNetwork, loadAleoSdk } from '@/lib/aleo/account.js'
 
 /*
  * Parse owned usdcx Token records into a balance summary (PURE — exported
@@ -63,21 +69,24 @@ export function parseTokenRecords(records, address) {
  * Scan the account's USDCx holdings via the Record Scanner Service.
  *
  * Requires the account's { viewKey, address } strings (from
- * deriveAleoAccount). Returns { balanceMicro, recordCount, records }.
+ * deriveAleoAccount) + the network key ('mainnet' | 'testnet' — the store
+ * maps chipnet to testnet). Returns { balanceMicro, recordCount, records }.
  * Throws on transport/registration failure — callers route errors through
  * displayError (the house store pattern).
  */
-export async function scanUsdcxRecords({ viewKey, address }) {
+export async function scanUsdcxRecords({ viewKey, address, network = 'mainnet' }) {
     if (!viewKey || !address) {
         throw new Error('aleo scan: the account keys are required')
     }
 
-    const { ViewKey, RecordScanner } = await loadAleoSdk()
+    const net = getAleoNetwork(network)
+
+    const { ViewKey, RecordScanner } = await loadAleoSdk(net.key)
 
     const viewKeyObj = ViewKey.from_string(viewKey)
 
     const scanner = new RecordScanner({
-        url: ALEO_SCANNER_URL,
+        url: net.scanner,
 
         /* decrypt the returned ciphertexts client-side (wasm) — the
            plaintexts then carry the amounts we parse below. */
@@ -88,16 +97,17 @@ export async function scanUsdcxRecords({ viewKey, address }) {
     /* Idempotent per view key: the service derives a stable scanning UUID
        from the key itself (Poseidon(viewKey, domain)), so re-registering
        on every scan is safe and covers full history (startBlock 0). */
-    const registration = await scanner.register(viewKeyObj, 0)
+    const registration = await scanner.register(viewKeyObj, 0) /* startBlock 0 */
 
     if (!registration || registration.ok !== true) {
         throw new Error(`aleo scan: registration failed — ${JSON.stringify(registration && registration.error)}`)
     }
 
     /* The typed OwnedFilter shape (the SDK's own findCreditsRecord
-       pattern): filter.programs + filter.records + unspent. */
+       pattern): filter.programs + filter.records + unspent — the network's
+       verified-live USDCx program. */
     const owned = await scanner.owned({
-        filter: { programs: [USDCX_PROGRAM], records: ['Token'] },
+        filter: { programs: [net.program], records: ['Token'] },
         unspent: true,
     })
 

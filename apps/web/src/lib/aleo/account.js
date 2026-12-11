@@ -24,57 +24,124 @@
 //     same trust class as our Fulcrum cluster (indexed third-party
 //     servers) — documented honestly here.
 //
+// NETWORKS (the chipnet pattern, applied to the Aleo rail): Aleo keys are
+// NETWORK-AGNOSTIC (the same seed derives the same account on mainnet and
+// testnet — verified live against both SDK builds 2026-12-11); only the
+// SDK BUILD (mainnet/testnet consensus parameters), the API endpoints and
+// the USDCx program id differ. The store maps the app's BCH network to the
+// Aleo network (mainnet → mainnet, chipnet → testnet) so the whole app runs
+// in test mode together, exactly like the chipnet tPUSD stand-in.
+//
 // VERIFIED LIVE (2026-12-11): mainnet explorer api.explorer.provable.com/v1
-// (no key needed), scanner gateway /pubkey 200 + register accepted, and the
-// usdcx_stablecoin.aleo program IS deployed on mainnet (Token record:
-// owner + amount u128; token_info mapping: decimals 6, live supply
-// 6,348,550,918,994 micro-units ≈ 6.35M USDCx).
+// (no key needed), scanner gateway /pubkey 200 on BOTH /mainnet and
+// /testnet + register accepted; usdcx_stablecoin.aleo IS deployed on
+// mainnet (Token record: owner + amount u128; decimals 6, live supply
+// ~6.35M USDCx) AND test_usdcx_stablecoin.aleo IS deployed on TESTNET
+// (same shape; decimals 6, live supply ~836K test units) — plus the
+// testnet xReserve source domain: USDC test token on Ethereum Sepolia
+// (Circle's supported-blockchains reference).
 //
 // SDK loading: @provablehq/wasm's browser entry runs a TOP-LEVEL-AWAIT init
 // that fetches the 21.8 MB aleo_wasm.wasm AT IMPORT TIME. Importing it
 // statically would put the download on EVERY app boot; the SDK is therefore
 // loaded exclusively through the memoized dynamic import below, triggered by
-// the first Aleo action (initAleo / scanUsdcx). Vite emits the wasm as a
-// lazily-fetched chunk asset.
+// the first Aleo action (initAleo / scanUsdcx). Vite emits each network
+// build's wasm as a lazily-fetched chunk asset.
+//
+// LEGACY AUDIT (2026-12-11, grep-verified against the built chunks): the
+// SDK's Node-era dependencies NEVER reach the browser bundle —
+// xmlhttprequest-ssl + node:fs live only in the node entry (the ONLY
+// 'xmlhttprequest' string in the shipped JS is the browser's own
+// Resource-Timing API constant), and the single core-js import
+// (proposals/json-parse-with-source — a functional SDK dependency) rides
+// the lazy aleo chunk. Nothing to clean at the bundle level; the node-path
+// deps are the official package's own test/node tooling.
 
 import { sha256 } from '@bitauth/libauth'
 
 import { hexToBytes } from '@/lib/bch/crypto.js'
 
+/*
+ * The Aleo networks. `sdk` is the package subpath whose BUILD carries the
+ * network's consensus parameters (the DEFAULT package entry is the TESTNET
+ * build — the explicit subpath is required); `scanner` is the same public
+ * Record Scanner Service base for both (the SDK build appends the network
+ * segment); `program` is the verified-live USDCx program for that network.
+ */
+export const ALEO_NETWORKS = {
+    mainnet: {
+        key: 'mainnet',
+        label: 'Aleo Mainnet',
+        sdk: '@provablehq/sdk/mainnet.js',
+        api: 'https://api.explorer.provable.com/v1/mainnet',
+        scanner: 'https://edge.provable.com/api/scanner',
+        program: 'usdcx_stablecoin.aleo',
+    },
+    testnet: {
+        key: 'testnet',
+        label: 'Aleo Testnet',
+        sdk: '@provablehq/sdk/testnet.js',
+        api: 'https://api.explorer.provable.com/v1/testnet',
+        scanner: 'https://edge.provable.com/api/scanner',
+        program: 'test_usdcx_stablecoin.aleo',
+    },
+}
+
 /* Aleo mainnet public API (Provable's explorer — verified live, no key). */
-export const ALEO_API_URL = 'https://api.explorer.provable.com/v1/mainnet'
+export const ALEO_API_URL = ALEO_NETWORKS.mainnet.api
 
 /* Provable's public Record Scanner Service (verified live, no key). */
-export const ALEO_SCANNER_URL = 'https://edge.provable.com/api/scanner'
+export const ALEO_SCANNER_URL = ALEO_NETWORKS.mainnet.scanner
 
 /* The USDCx stablecoin program, verified live on Aleo mainnet
    (usdcx_stablecoin.aleo — the Circle/Aleo private stablecoin; Token
    record { owner, amount u128 }; token_info.decimals = 6). */
-export const USDCX_PROGRAM = 'usdcx_stablecoin.aleo'
+export const USDCX_PROGRAM = ALEO_NETWORKS.mainnet.program
 
-/* USDCx has 6 decimals (verified from the live token_info mapping). */
+/* USDCx has 6 decimals (verified from the live token_info mapping on BOTH
+   networks). */
 export const USDCX_DECIMALS = 6
 
 /*
- * Memoized SDK loader.
- *
- * `@provablehq/sdk/mainnet.js` re-exports the SnarkVM wasm objects
- * (PrivateKey, ViewKey, Address, RecordScanner…) for MAINNET — the default
- * package entry is the TESTNET build, so the explicit subpath is required.
+ * Resolve a network key ('mainnet' | 'testnet') to its config — unknown
+ * values fall back to mainnet (the value-producing default).
  */
-let sdkPromise = null
+export function getAleoNetwork(key) {
+    return ALEO_NETWORKS[key] || ALEO_NETWORKS.mainnet
+}
 
-export function loadAleoSdk() {
-    if (!sdkPromise) {
-        sdkPromise = import('@provablehq/sdk/mainnet.js')
+/*
+ * The per-network SDK loaders. Each import() carries its specifier as a
+ * LITERAL — Vite/rolldown's static analysis REQUIRES this (a variable
+ * specifier makes the build treat the SDK as external: the wasm chunks
+ * silently vanish and the browser runtime-imports a bare specifier that
+ * cannot resolve). Both builds emit as separate lazy chunks.
+ *
+ * '@provablehq/sdk/<network>.js' re-exports the SnarkVM wasm objects
+ * (PrivateKey, ViewKey, Address, RecordScanner…) whose build carries that
+ * network's consensus parameters — the default package entry is the TESTNET
+ * build, so the explicit subpath is required for mainnet.
+ */
+const SDK_LOADERS = {
+    mainnet: () => import('@provablehq/sdk/mainnet.js'),
+    testnet: () => import('@provablehq/sdk/testnet.js'),
+}
+
+const sdkPromises = {}
+
+export function loadAleoSdk(networkKey = 'mainnet') {
+    const network = getAleoNetwork(networkKey)
+
+    if (!sdkPromises[network.key]) {
+        sdkPromises[network.key] = SDK_LOADERS[network.key]()
             .catch((err) => {
                 /* Do not memoize a failed load — the next call retries. */
-                sdkPromise = null
+                delete sdkPromises[network.key]
                 throw err
             })
     }
 
-    return sdkPromise
+    return sdkPromises[network.key]
 }
 
 /*
@@ -84,13 +151,15 @@ export function loadAleoSdk() {
  * accountLE32 || entropyBytes), hashed once with sha256 and fed to
  * SnarkVM's PrivateKey.from_seed_unchecked — the officially supported
  * seed-based constructor (verified deterministic + format-correct against
- * the live mainnet SDK build).
+ * the live mainnet AND testnet SDK builds; Aleo keys are NETWORK-AGNOSTIC,
+ * so the derivation is identical on both — the network only selects which
+ * SDK build's wasm loads).
  *
  * Returns { privateKey, viewKey, address } — the canonical Aleo bech32m
  * STRING forms (APrivateKey1…, AViewKey1…, aleo1…), serializable and
  * persistence-safe (no wasm object handles).
  */
-export async function deriveAleoAccount(entropyHex, accountIndex = 0) {
+export async function deriveAleoAccount(entropyHex, accountIndex = 0, networkKey = 'mainnet') {
     if (!entropyHex) {
         throw new Error('aleo account: wallet entropy is required')
     }
@@ -109,7 +178,7 @@ export async function deriveAleoAccount(entropyHex, accountIndex = 0) {
 
     const seed = sha256.hash(preimage)
 
-    const { PrivateKey } = await loadAleoSdk()
+    const { PrivateKey } = await loadAleoSdk(networkKey)
 
     const privateKey = PrivateKey.from_seed_unchecked(seed)
 

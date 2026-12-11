@@ -235,6 +235,22 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         expect(wrapper.vm.$store.state.system.em).toContain('scanner offline')
     })
 
+    it('USDCx badges ALEO TESTNET when the app runs on chipnet (the chipnet pattern)', async () => {
+        /* Mainnet BCH (profile.net unset) shows NO badge. */
+        let wrapper = mountReceive()
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+        expect(wrapper.text()).not.toContain('ALEO TESTNET')
+
+        /* Chipnet BCH ⇒ Aleo testnet — the honest test-mode badge. */
+        wrapper = mountReceive()
+        wrapper.vm.$store.state.profile.net = 'chipnet'
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+
+        expect(wrapper.text()).toContain('ALEO TESTNET')
+    })
+
     it('USDCx without a wallet seed shows the honest NO WALLET FOUND state', async () => {
         const wrapper = mountReceive()
         wrapper.vm.$store.state.profile.ms = null

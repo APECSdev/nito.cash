@@ -55,6 +55,24 @@ const state = {
 /* Getters. */
 const getters = {
     /**
+     * The Aleo network key for THIS session: the app's BCH network maps to
+     * the Aleo network (mainnet → 'mainnet', chipnet → 'testnet') — the
+     * chipnet-pattern test mode, so the whole app runs in test mode
+     * together (the BCH network toggle does a full-app reload, so the
+     * mapping is stable for a session's lifetime).
+     */
+    getAleoNetwork: (_state, _getters, rootState) => (
+        rootState.profile && rootState.profile.net === 'chipnet' ? 'testnet' : 'mainnet'
+    ),
+
+    /**
+     * The Aleo network's display label ('Aleo Mainnet' / 'Aleo Testnet').
+     */
+    getAleoNetworkLabel: (_state, getters, _rootState) => (
+        getters.getAleoNetwork === 'testnet' ? 'Aleo Testnet' : 'Aleo Mainnet'
+    ),
+
+    /**
      * The Aleo account address (aleo1…) — the USDCx receive address.
      */
     getAleoAddress: (state) => state.address,
@@ -96,7 +114,7 @@ const actions = {
      * NOTE: first call on a boot loads the SnarkVM wasm (21.8 MB) — the
      * action awaits it; the UI shows the busy state.
      */
-    async initAleo({ commit, state, rootGetters, dispatch }) {
+    async initAleo({ commit, state, getters, rootGetters, dispatch }) {
         if (state.ready) {
             return true
         }
@@ -111,7 +129,11 @@ const actions = {
         commit('setBusy', true)
 
         try {
-            const account = await deriveAleoAccount(entropyHex)
+            /* Aleo keys are network-agnostic; the network only selects
+               which SDK build's wasm loads. */
+            const network = getters.getAleoNetwork
+
+            const account = await deriveAleoAccount(entropyHex, 0, network)
 
             commit('setAleoAccount', account)
 
@@ -136,7 +158,7 @@ const actions = {
      * house store pattern — callers that care catch; the UI stays informed
      * either way).
      */
-    async scanUsdcx({ commit, state, dispatch }) {
+    async scanUsdcx({ commit, state, getters, dispatch }) {
         if (!state.ready || !state.viewKey || !state.address) {
             throw new Error('USDCx scan: the Aleo account is not initialized')
         }
@@ -149,6 +171,7 @@ const actions = {
             const result = await scanUsdcxRecords({
                 viewKey: state.viewKey,
                 address: state.address,
+                network: getters.getAleoNetwork,
             })
 
             commit('setUsdcxScan', {

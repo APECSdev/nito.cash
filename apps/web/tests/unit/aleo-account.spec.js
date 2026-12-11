@@ -15,11 +15,13 @@ import { describe, expect, it } from 'vitest'
 
 import {
     ALEO_API_URL,
+    ALEO_NETWORKS,
     ALEO_SCANNER_URL,
     USDCX_DECIMALS,
     USDCX_PROGRAM,
     deriveAleoAccount,
     formatUsdcx,
+    getAleoNetwork,
     isAleoAddress,
 } from '@/lib/aleo/account.js'
 
@@ -101,5 +103,31 @@ describe('lib/aleo/account — the pure edges + the verified-live constants', ()
         expect(ALEO_SCANNER_URL).toBe('https://edge.provable.com/api/scanner')
         expect(USDCX_PROGRAM).toBe('usdcx_stablecoin.aleo')
         expect(USDCX_DECIMALS).toBe(6)
+    })
+
+    it('carries BOTH verified-live networks (mainnet + testnet — the chipnet pattern)', async () => {
+        /* The testnet facts, verified live 2026-12-11: the test program IS
+           deployed (test_usdcx_stablecoin.aleo, decimals 6, supply
+           ~836K test units), the testnet scanner gateway answered 200, and
+           Circle's xReserve lists Aleo Testnet + Ethereum Sepolia as its
+           testnet bridge domains. */
+        expect(ALEO_NETWORKS.testnet.program).toBe('test_usdcx_stablecoin.aleo')
+        expect(ALEO_NETWORKS.testnet.api).toBe('https://api.explorer.provable.com/v1/testnet')
+        expect(ALEO_NETWORKS.testnet.sdk).toBe('@provablehq/sdk/testnet.js')
+
+        /* The same seed derives the SAME account through EITHER network's
+           SDK build (Aleo keys are network-agnostic — verified live against
+           both builds). */
+        const viaMainnet = await deriveAleoAccount(ENTROPY_A, 0, 'mainnet')
+        const viaTestnet = await deriveAleoAccount(ENTROPY_A, 0, 'testnet')
+
+        expect(viaTestnet.address).toBe(viaMainnet.address)
+        expect(viaTestnet.privateKey).toBe(viaMainnet.privateKey)
+    }, 60000)
+
+    it('resolves unknown network keys to the value-producing default', () => {
+        expect(getAleoNetwork('testnet').key).toBe('testnet')
+        expect(getAleoNetwork('nonsense').key).toBe('mainnet')
+        expect(getAleoNetwork(undefined).key).toBe('mainnet')
     })
 })

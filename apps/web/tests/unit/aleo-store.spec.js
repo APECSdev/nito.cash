@@ -80,7 +80,8 @@ describe('store/modules/aleo — initAleo (the session account derivation)', () 
         const ok = await facade.dispatch('aleo/initAleo')
 
         expect(ok).toBe(true)
-        expect(deriveMock).toHaveBeenCalledWith(ENTROPY)
+        /* Default (mainnet BCH) → the mainnet Aleo SDK build. */
+        expect(deriveMock).toHaveBeenCalledWith(ENTROPY, 0, 'mainnet')
         expect(facade.getters['aleo/getAleoAddress']).toBe(ACCOUNT.address)
         expect(facade.getters['aleo/isAleoReady']).toBe(true)
         expect(facade.state.aleo.viewKey).toBe(ACCOUNT.viewKey)
@@ -131,11 +132,33 @@ describe('store/modules/aleo — scanUsdcx (the receive-side balance check)', ()
 
         const result = await facade.dispatch('aleo/scanUsdcx')
 
-        expect(scanMock).toHaveBeenCalledWith({ viewKey: ACCOUNT.viewKey, address: ACCOUNT.address })
+        expect(scanMock).toHaveBeenCalledWith({ viewKey: ACCOUNT.viewKey, address: ACCOUNT.address, network: 'mainnet' })
         expect(result.balanceMicro).toBe('2500500')
         expect(facade.getters['aleo/getUsdcxBalance']).toBe('2.50')
         expect(facade.state.aleo.recordCount).toBe(2)
         expect(facade.state.aleo.lastScan).not.toBeNull()
+    })
+
+    it('maps chipnet BCH to Aleo TESTNET (the chipnet pattern) and threads it through the scan', async () => {
+        /* The BCH network toggle does a full-app reload, so the mapping is
+           stable for a session — but assert both sides anyway. */
+        expect(facade.getters['aleo/getAleoNetwork']).toBe('mainnet')
+        expect(facade.getters['aleo/getAleoNetworkLabel']).toBe('Aleo Mainnet')
+
+        store.profile.net = 'chipnet'
+
+        expect(facade.getters['aleo/getAleoNetwork']).toBe('testnet')
+        expect(facade.getters['aleo/getAleoNetworkLabel']).toBe('Aleo Testnet')
+
+        /* The scan threads the network to the lib. */
+        scanMock.mockResolvedValue({ balanceMicro: '0', recordCount: 0 })
+        await facade.dispatch('aleo/scanUsdcx')
+
+        expect(scanMock).toHaveBeenCalledWith({
+            viewKey: ACCOUNT.viewKey,
+            address: ACCOUNT.address,
+            network: 'testnet',
+        })
     })
 
     it('throws (not a silent no-op) before the account is initialized', async () => {

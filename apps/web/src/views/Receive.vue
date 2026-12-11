@@ -39,6 +39,12 @@
         <template v-else>
             <div class="flex-1 flex flex-col pt-[40px] px-[20px] pb-0">
                 <template v-if="isAleoReady">
+                    <!-- The honest test-mode badge (only on testnet — the
+                         chipnet pattern: chipnet BCH ⇒ Aleo testnet USDCx). -->
+                    <div v-if="isAleoTestnet" class="rounded-full bg-secondary text-secondary-fg text-[12px] leading-[16px] font-medium tracking-[0.5px] px-[12px] py-[4px] mx-auto mb-[12px]">
+                        ALEO TESTNET
+                    </div>
+
                     <QR :value="getAleoAddress" />
 
                     <div class="text-[14px] leading-[20px] font-medium text-fg text-center mt-[40px] break-all">
@@ -140,6 +146,11 @@ export default {
             'isAleoReady',
             'isAleoBusy',
         ]),
+
+        /* The test-mode badge (mainnet shows no badge). */
+        isAleoTestnet() {
+            return this.$store.getters['aleo/getAleoNetwork'] === 'testnet'
+        },
 
         /* The raw record count rides the store state (a count display, not
             a formatted balance — no getter needed). NOTE: the vuex-shim's
