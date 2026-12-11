@@ -1244,3 +1244,63 @@ prover service is DEAD (NXDOMAIN — the key mirror replaces it); gas =
 credits, fees FLAT ~2.3k micro ≈ $0.000041 (ALEO ≈ $0.018, Gate+MEXC); the
 mainnet acquire model PUSD|MUSD→BCH→ALEO with the CEX hop; the thresholds
 25k/250k validated conservative; receive is always free (senders pay).
+
+
+### 13.17 THE FUNDED USDCx END-TO-END ACCEPTANCE — COMPLETE (2026-12-11, fifth session)
+
+**THE OWNER FUNDED THE RAIL LIVE:** the Circle xReserve bridge (the corrected,
+CURRENT flow — xreserve.xyz is an EXPIRED parked domain; the live bridge UI is
+usdcx.aleo.org, and Circle's own docs developers.circle.com/xreserve pin the
+whole procedure): Sepolia test-USDC (faucet.circle.com) → depositToRemote on
+the xReserve contract 0x008888878f94C0d87defdf0B07f46B93C1934442, domain
+10002 (Aleo), recipient = our bytes32 → **the mint is AUTOMATIC** (~15 min):
+**10 USDCx PUBLIC** at aleo1ja4… (deposit tx 0x10b5e72f…, block 12,317,091;
+the testnet supply moved +46.5 USDCx the same window).
+
+**THE FULL LIFECYCLE, ALL CONFIRMED ON-CHAIN (the product path end-to-end):**
+1. **transfer_public_to_private** (the 76 MB mirrored key, the production
+   ProgramManager path): public 10 USDCx → a private Token record. Build
+   449s in node (proof grind; the CDN fee_public + inclusion keys loaded
+   from parameters.provable.com via the SDK's JS-side fetch — node-safe).
+   Tx `at17chvgn…r8dy` CONFIRMED (~7 min; balances[aleo1ja4…]: 10,000,000
+   → 0u128). THE CONVERSION IS A PRODUCT SURFACE: the bridge delivers
+   PUBLIC — users must convert to enter the private rail.
+2. **transfer_private — the REAL production buildUsdcxTransfer** (the
+   272 MB mirrored key + the freezelist proofs vs the live empty root;
+   frozenAddresses: []): 3 USDCx from the golden account to the account-#1
+   sibling `aleo1psuefm2s98s2s4wjfg4p5ax5n6xpu2t0672ru9sfygzaeq8mfupsczf2sq`
+   (same entropy, account index 1). Build 2,985s in node (55s key fetch +
+   ~45-min single-threaded proof). Tx `at192nxe…pfp3x` **CONFIRMED**.
+3. **THE DELIVERY VERIFIED BOTH SIDES** (the production scanUsdcxRecords):
+   sender = one 7,000,000 unspent change record; recipient = one
+   **3,000,000 unspent Token record owned by aleo1psue…** — the
+   cross-account PRIVATE delivery, decrypted by the recipient's view key.
+
+**THE FEE LEDGER (all measured):** conversion ~2,304 · USDCx transfer_private
+**4,611 micro base** (the heavyweight circuit, ~2x a credits transfer,
+≈ $0.00008) — flat, value-independent. The gas thresholds (25k/250k) hold.
+
+**THE STARVATION EVENT + THE WEIGHT-MULTIPLIER LANDMINE:** the zero-priority
+transfer sat "pending" ~2h while blocks ran mostly EMPTY (1 tx per ~24
+blocks; the tx was consensus-valid — check_transaction=true PASS on both
+gateways — it simply starved). A priority rebuild (priorityFee 50,000) was
+BROADCAST-REJECTED: "Fee verification failed: insufficient balance" against
+a 8.99M-micro balance — **Aleo's priority fee is PER WEIGHT UNIT** (50,000 ×
+~180 weight ≈ 9M > balance). The first tx landed on its own before the
+third rebuild broadcast (no fee was ever lost — a rejected broadcast costs
+nothing). PRODUCT RULES: (a) heavy-circuit priority fees must be sized
+per-weight (1,000-5,000 ≈ 0.2-0.9 credits total — dominant; 50,000 on a
+heavy tx ≈ 9 credits — REJECTED); (b) zero-priority lands eventually
+(hours) — the UI should offer a small default priority on sends.
+
+**THE SCANNER LAG LANDMINE:** a record for a FRESHLY-registered view key
+took ~10 min to surface (the sender's same-transition change record showed
+immediately — the recipient's needed the indexer's pass). The product's
+receive UX (the check-incoming button) should hint at this window. Also:
+the explorer API's execute-tx JSON carries NO block field ever — state
+changes (mapping balances / record scans) are the confirmation oracle.
+
+**BALANCES AT SESSION END:** golden account = 7 USDCx private + ~8.99M
+microcredits public (+ the old private credits records); account #1 =
+3 USDCx private. Test-USDCx acquisition is SOLVED (faucet → bridge →
+mint; repeatable at will).
