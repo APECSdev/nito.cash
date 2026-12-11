@@ -24,6 +24,8 @@
         "@noble/hashes": "^2.4.0",
         "@noble/secp256k1": "^2.3.0",
         "@paytaca/wizardconnect-vue": "^0.2.2",
+        "@provablehq/sdk": "0.13.2",
+        "@provablehq/wasm": "0.13.2",
         "@scure/base": "^2.4.0",
         "@scure/bip32": "^2.4.0",
         "@scure/bip39": "^2.4.0",

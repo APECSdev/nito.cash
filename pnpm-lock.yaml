@@ -56,6 +56,12 @@ importers:
       '@paytaca/wizardconnect-vue':
         specifier: ^0.2.2
         version: 0.2.2(vue@3.5.43)
+      '@provablehq/sdk':
+        specifier: 0.13.2
+        version: 0.13.2
+      '@provablehq/wasm':
+        specifier: 0.13.2
+        version: 0.13.2
       '@scure/base':
         specifier: ^2.4.0
         version: 2.4.0
@@ -876,6 +882,12 @@ packages:
     peerDependencies:
       vue: ^3.0.0
 
+  '@provablehq/sdk@0.13.2':
+    resolution: {integrity: sha512-EBgz6kphhjH2T+eqCdTFuwbnYM6V347kjAyy1ZGN2CH+oS7yperFkd8VokQxOICrMkTgpPWNLeAXtxLXy7OsRQ==}
+
+  '@provablehq/wasm@0.13.2':
+    resolution: {integrity: sha512-I9e4lyNX/NLfTcEVhtFJFcEwG+lfW8rYaJJcifBaEWnaXm06aiLCVaNDsNIb2AsJOg06zF3eNR0Mb/RFRMVDlw==}
+
   '@puppeteer/browsers@3.2.4':
     resolution: {integrity: sha512-okJ6yQMc0SBexOKxMi966omwAV1uAPwgF/YMZdb04gZQPXVjWHl9bmXjZYtIcsN1+PN3Bz4iFfGK3g+c6lZJ0Q==}
     engines: {node: '>=22.12.0'}
@@ -1202,6 +1214,9 @@ packages:
         optional: true
       pinia:
         optional: true
+
+  '@serenity-kit/noble-sodium@0.2.3':
+    resolution: {integrity: sha512-/IQuvJHJXg8M8SvrZexB/kI5vP0jkoMhNglFpm12h1SitJldncoOA0aF5asvtybJ8nldnkA/HwGEvEL7t+VIyw==}
 
   '@tailwindcss/node@4.3.3':
     resolution: {integrity: sha512-/T8IKEsf9VTU6tLjgC7+sv2mOPtQxzE2jMw7u4Tt40Tx+QSZxpzh95/H6cMKoja9XuW7iMdLJYBB0o9G1CaAgg==}
@@ -1750,6 +1765,9 @@ packages:
     resolution: {integrity: sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg==}
     engines: {node: '>= 0.8'}
 
+  comlink@4.4.2:
+    resolution: {integrity: sha512-OxGdvBmJuNKSCMO4NTl1L47VRp6xn2wG4F/2hYzB6tiCb709otOxtEYCSvK80PtjODfXXZu8ds+Nw5kVCjqd2g==}
+
   commander@14.0.3:
     resolution: {integrity: sha512-H+y0Jo/T1RZ9qPP4Eh1pkcQcLRglraJaSLoyOtHxu6AapkjWVCy2Sit1QQ4x3Dng8qDlSsZEet7g5Pq06MvTgw==}
     engines: {node: '>=20'}
@@ -1769,6 +1787,9 @@ packages:
   cookie@0.7.2:
     resolution: {integrity: sha512-yki5XnKuf750l50uGTllt6kKILY4nQ1eNIQatoXEByZ5dWgnKqbnqmTrBE5B4N7lrMJKQ2ytWMiTO2o0v6Ew/w==}
     engines: {node: '>= 0.6'}
+
+  core-js@3.51.0:
+    resolution: {integrity: sha512-7bDKx/5jm5MxzsXxc93g6Z2+4ZsuT/MddrfRmTDJNAkWsYWHU8EVNEsBiIEWnMAMCHMmRfUEjkuo3jeNBOIHRw==}
 
   core-util-is@1.0.2:
     resolution: {integrity: sha512-3lqz5YjWTYnW6dlDa5TLaTCcShfar1e40rmcJVwCBJC6mWlFuj0eCHIElmG1g5kyuJ/GD+8Wn4FFCcz4gJPfaQ==}
@@ -2181,6 +2202,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   globals@14.0.0:
     resolution: {integrity: sha512-oahGvuMGQlPw/ivIYBjVSrWAfWLBeku5tpPE2fOPLi+WHffIWbuh2tCjhyQhTBPMf5E9jDEH4FOmTYgYwbKwtQ==}
@@ -2643,6 +2665,11 @@ packages:
   mime@3.0.0:
     resolution: {integrity: sha512-jSCU7/VB1loIWBZe14aEYHU/+1UMEHoaO7qxCOVJOw9GgH72VAWppxNcjU+x9a2k3GSIBXNKxXQFqRvvZ7vr3A==}
     engines: {node: '>=10.0.0'}
+    hasBin: true
+
+  mime@4.1.2:
+    resolution: {integrity: sha512-ikRzZ2RwbUVDyL9SsU0f2Phcmav4yq5r8faH5ZZKHtOZrMBLnrQOrj0uvqZ5R1uQnj+RO7Wcklw/lAf81mP9LQ==}
+    engines: {node: '>=16'}
     hasBin: true
 
   miniflare@4.20250409.0:
@@ -3529,6 +3556,10 @@ packages:
   xmlchars@2.2.0:
     resolution: {integrity: sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==}
 
+  xmlhttprequest-ssl@4.0.0:
+    resolution: {integrity: sha512-b7DXzbCm8VWmII2mQiQHy5VG1L6YBUnNxuCooldWpMUXTwa08uXEz1q5Nv6wlULnSI5GiHuwBIq6pNJrqRh/8Q==}
+    engines: {node: '>=13.0.0'}
+
   xtend@4.0.2:
     resolution: {integrity: sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ==}
     engines: {node: '>=0.4'}
@@ -4324,6 +4355,18 @@ snapshots:
       - typescript
       - utf-8-validate
 
+  '@provablehq/sdk@0.13.2':
+    dependencies:
+      '@provablehq/wasm': 0.13.2
+      '@scure/base': 2.4.0
+      '@serenity-kit/noble-sodium': 0.2.3
+      comlink: 4.4.2
+      core-js: 3.51.0
+      mime: 4.1.2
+      xmlhttprequest-ssl: 4.0.0
+
+  '@provablehq/wasm@0.13.2': {}
+
   '@puppeteer/browsers@3.2.4':
     dependencies:
       modern-tar: 0.8.5
@@ -4535,6 +4578,12 @@ snapshots:
       vue: 3.5.43
     optionalDependencies:
       pinia: 4.0.3(@vue/devtools-api@8.2.1)(vue@3.5.43)
+
+  '@serenity-kit/noble-sodium@0.2.3':
+    dependencies:
+      '@noble/ciphers': 2.1.1
+      '@noble/curves': 2.4.0
+      '@noble/hashes': 2.4.0
 
   '@tailwindcss/node@4.3.3':
     dependencies:
@@ -5143,6 +5192,8 @@ snapshots:
     dependencies:
       delayed-stream: 1.0.0
 
+  comlink@4.4.2: {}
+
   commander@14.0.3: {}
 
   concat-map@0.0.1: {}
@@ -5157,6 +5208,8 @@ snapshots:
   constants-browserify@1.0.0: {}
 
   cookie@0.7.2: {}
+
+  core-js@3.51.0: {}
 
   core-util-is@1.0.2: {}
 
@@ -6071,6 +6124,8 @@ snapshots:
       mime-db: 1.52.0
 
   mime@3.0.0: {}
+
+  mime@4.1.2: {}
 
   miniflare@4.20250409.0:
     dependencies:
@@ -7024,6 +7079,8 @@ snapshots:
   xml-name-validator@5.0.0: {}
 
   xmlchars@2.2.0: {}
+
+  xmlhttprequest-ssl@4.0.0: {}
 
   xtend@4.0.2: {}
 

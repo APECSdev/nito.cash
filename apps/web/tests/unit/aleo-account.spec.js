@@ -1,0 +1,105 @@
+// apps/web/tests/unit/aleo-account.spec.js
+//
+// The REAL-SDK golden spec for the Aleo account derivation — the only spec
+// that loads the official @provablehq SnarkVM wasm (via the package's node
+// entry; ~22 MB, ONE load per run — the derivation, formats and
+// determinism are format-critical, exactly like the pool's oracle-pinned
+// crypto specs).
+//
+// GOLDEN VECTORS: captured from the LIVE mainnet SDK build 0.13.2 on the
+// apecsdev VM (2026-12-11) — entropy 'ab'×32 derives a FIXED account; any
+// change in the derivation preimage, the SDK seed constructor or the
+// bech32m encoding breaks these strings.
+
+import { describe, expect, it } from 'vitest'
+
+import {
+    ALEO_API_URL,
+    ALEO_SCANNER_URL,
+    USDCX_DECIMALS,
+    USDCX_PROGRAM,
+    deriveAleoAccount,
+    formatUsdcx,
+    isAleoAddress,
+} from '@/lib/aleo/account.js'
+
+/* The golden vectors (the live SDK, mainnet build, captured 2026-12-11). */
+const GOLDEN_PK = 'APrivateKey1zkp64g9WHCy1SetTVqfCQsRhUh6d2VnAgQA3eNu92NvdZd9'
+const GOLDEN_VK = 'AViewKey1gVe8njfGhnqGmEoGvy2JVd8pP6SrnQn4gLeWxLzF4CQB'
+const GOLDEN_ADDRESS = 'aleo1ja4vpq9q4wjws3tkwdwxcd0hvudyaake978lr5lg99lfzv3d5g8qwg9e9v'
+
+const ENTROPY_A = 'ab'.repeat(32)
+const ENTROPY_B = 'cd'.repeat(32)
+
+describe('lib/aleo/account — derivation (the REAL SnarkVM SDK)', () => {
+    it('derives the golden account from the fixed entropy (format oracle)', async () => {
+        const account = await deriveAleoAccount(ENTROPY_A)
+
+        expect(account.privateKey).toBe(GOLDEN_PK)
+        expect(account.viewKey).toBe(GOLDEN_VK)
+        expect(account.address).toBe(GOLDEN_ADDRESS)
+    }, 60000)
+
+    it('is deterministic (the same entropy re-derives the same account)', async () => {
+        const first = await deriveAleoAccount(ENTROPY_A)
+        const second = await deriveAleoAccount(ENTROPY_A)
+
+        expect(second.privateKey).toBe(first.privateKey)
+        expect(second.viewKey).toBe(first.viewKey)
+        expect(second.address).toBe(first.address)
+    }, 60000)
+
+    it('is entropy-unique (a different seed derives a different account)', async () => {
+        const a = await deriveAleoAccount(ENTROPY_A)
+        const b = await deriveAleoAccount(ENTROPY_B)
+
+        expect(b.privateKey).not.toBe(a.privateKey)
+        expect(b.address).not.toBe(a.address)
+    }, 60000)
+
+    it('emits the canonical Aleo key/address forms', async () => {
+        const account = await deriveAleoAccount(ENTROPY_A)
+
+        expect(account.privateKey.startsWith('APrivateKey1')).toBe(true)
+        expect(account.viewKey.startsWith('AViewKey1')).toBe(true)
+        expect(isAleoAddress(account.address)).toBe(true)
+    }, 60000)
+
+    it('rejects a missing entropy', async () => {
+        await expect(deriveAleoAccount('')).rejects.toThrow('entropy is required')
+        await expect(deriveAleoAccount(null)).rejects.toThrow('entropy is required')
+    })
+})
+
+describe('lib/aleo/account — the pure edges + the verified-live constants', () => {
+    it('validates the aleo1 address shape (and rejects lookalikes)', () => {
+        expect(isAleoAddress(GOLDEN_ADDRESS)).toBe(true)
+
+        /* 63 chars: 'aleo1' + 58 bech32m chars. */
+        expect(GOLDEN_ADDRESS.length).toBe(63)
+
+        /* Lookalikes rejected. */
+        expect(isAleoAddress('aleo1' + 'a'.repeat(57))).toBe(false)
+        expect(isAleoAddress('bitcoincash:qpt2lckk5ck5x7rwcnl6ucj6z0h9njm0pvy5nudg50')).toBe(false)
+        expect(isAleoAddress(undefined)).toBe(false)
+        expect(isAleoAddress(123)).toBe(false)
+    })
+
+    it('formats micro-USDCx as a 2-decimal display string', () => {
+        expect(formatUsdcx(0)).toBe('0.00')
+        expect(formatUsdcx('2500500')).toBe('2.50') /* 2.5005 USDCx */
+        expect(formatUsdcx(123456789)).toBe('123.45') /* floored at cents */
+        expect(formatUsdcx('1000000')).toBe('1.00')
+        expect(formatUsdcx(null)).toBe('0.00')
+    })
+
+    it('carries the verified-live Aleo/USDCx constants', () => {
+        /* All three verified live 2026-12-11 (the explorer answered 200;
+           the scanner /pubkey answered 200; the program is deployed with
+           token_info.decimals = 6). */
+        expect(ALEO_API_URL).toBe('https://api.explorer.provable.com/v1/mainnet')
+        expect(ALEO_SCANNER_URL).toBe('https://edge.provable.com/api/scanner')
+        expect(USDCX_PROGRAM).toBe('usdcx_stablecoin.aleo')
+        expect(USDCX_DECIMALS).toBe(6)
+    })
+})

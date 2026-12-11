@@ -31,18 +31,65 @@
             </Footer>
         </template>
 
-        <!-- USDCx (Aleo) — honest not-yet state: Aleo account support is the
-             next Aleo build; USDCx receive lands with it. -->
+        <!-- USDCx (Aleo) — the REAL receive surface: the deterministic Aleo
+             account (derived from THIS wallet's seed; keys local-only) with
+             its aleo1 address + QR, plus the Record Scanner Service balance
+             check. The account derives on tab-open (initAleo) — the first
+             USDCx open loads the official SnarkVM wasm (21.8 MB, lazily). -->
         <template v-else>
-            <div class="flex-1 flex flex-col items-center justify-center gap-[16px] pt-[48px] px-[24px] pb-[40px]">
-                <div class="rounded-full bg-secondary text-secondary-fg text-[12px] leading-[16px] font-medium tracking-[0.5px] px-[12px] py-[4px]">
-                    COMING SOON
-                </div>
-                <div class="text-[14px] leading-[20px] font-normal text-fg-muted text-center">
-                    USDCx lives on Aleo — receive uses a private Aleo address,
-                    which lands with the Aleo account build.
+            <div class="flex-1 flex flex-col pt-[40px] px-[20px] pb-0">
+                <template v-if="isAleoReady">
+                    <QR :value="getAleoAddress" />
+
+                    <div class="text-[14px] leading-[20px] font-medium text-fg text-center mt-[40px] break-all">
+                        {{getAleoAddress}}
+                    </div>
+
+                    <!-- The USDCx balance (micro-units, 6 decimals, displayed
+                         2-decimal) + the manual incoming-funds check — the
+                         Aleo receive path has no push subscription (the
+                         scanner service is a pull index), so the user checks
+                         on demand (the pool's check-incoming pattern). -->
+                    <div class="text-[12px] leading-[16px] font-normal text-fg-muted text-center mt-[14px]">
+                        <template v-if="getUsdcxBalance !== null">
+                            USDCx balance: {{getUsdcxBalance}}
+                            <template v-if="aleoRecordCount"> · {{aleoRecordCount}} record{{aleoRecordCount === 1 ? '' : 's'}}</template>
+                        </template>
+                        <template v-else>No USDCx scan yet this session.</template>
+                    </div>
+
+                    <!-- First-time USDCx recipients: this is NOT the BCH
+                         address — USDCx lives on Aleo with its own account. -->
+                    <div class="text-[12px] leading-[16px] font-normal text-fg-muted text-center mt-[10px] px-[24px]">
+                        USDCx lives on Aleo — this private Aleo address (derived
+                        from your wallet) is the USDCx receive address. Senders
+                        pay from any USDCx wallet (Alcove, Shield, Ledger).
+                    </div>
+                </template>
+
+                <!-- The honest not-yet state: no wallet seed → no Aleo
+                     account (mirrors the BCH tab's empty state). -->
+                <div v-else class="flex-1 flex flex-col items-center justify-center gap-[16px] pt-[48px] px-[24px] pb-[40px]">
+                    <div class="rounded-full bg-secondary text-secondary-fg text-[12px] leading-[16px] font-medium tracking-[0.5px] px-[12px] py-[4px]">
+                        {{isAleoBusy ? 'PREPARING ALEO ACCOUNT…' : 'NO WALLET FOUND'}}
+                    </div>
+                    <div class="text-[14px] leading-[20px] font-normal text-fg-muted text-center">
+                        <template v-if="isAleoBusy">
+                            Deriving your Aleo account (first USDCx open loads
+                            the Aleo proving engine — one-time, ~20 MB).
+                        </template>
+                        <template v-else>
+                            USDCx receive uses a private Aleo address derived
+                            from your wallet — create or restore a wallet first.
+                        </template>
+                    </div>
                 </div>
             </div>
+
+            <Footer v-if="isAleoReady">
+                <Button @click.native="copyAleoAddress" label="Copy USDCx receive link" />
+                <Button @click.native="checkUsdcx" :disabled="isAleoBusy" :label="isAleoBusy ? 'Checking…' : 'Check for incoming USDCx'" class="double" />
+            </Footer>
         </template>
     </Modal>
 </template>
@@ -87,6 +134,21 @@ export default {
             'getAddress',
         ]),
 
+        ...mapGetters('aleo', [
+            'getAleoAddress',
+            'getUsdcxBalance',
+            'isAleoReady',
+            'isAleoBusy',
+        ]),
+
+        /* The raw record count rides the store state (a count display, not
+            a formatted balance — no getter needed). NOTE: the vuex-shim's
+            mapState takes the OBJECT form only (the fn receives the ROOT
+            state) — no namespaced two-arg form. */
+        ...mapState({
+            aleoRecordCount: (state) => state.aleo && state.aleo.recordCount,
+        }),
+
         displayAddress() {
             /* Set abbreviation length. */
             const lenAbbr = 24
@@ -129,6 +191,48 @@ export default {
             'closeConn',
             'openConn',
         ]),
+
+        ...mapActions('aleo', [
+            'initAleo',
+            'scanUsdcx',
+        ]),
+
+        /**
+         * Ensure the Aleo account (USDCx tab open): derive on demand — the
+         * first call loads the SnarkVM wasm; later calls are a cheap ready
+         * check. initAleo surfaces its own errors and never rejects.
+         */
+        async ensureAleoAccount() {
+            if (this.receiveAsset !== 'USDCx') return
+            if (this.isAleoReady || this.isAleoBusy) return
+
+            await this.initAleo()
+        },
+
+        /**
+         * Copy Aleo Address
+         */
+        copyAleoAddress() {
+            /* Set clipboard (with the current Aleo address). */
+            this.setClipboard(this.getAleoAddress)
+
+            /* Display notification. */
+            this.displayNotification('USDCx receive link copied to clipboard')
+        },
+
+        /**
+         * Check for incoming USDCx (the Record Scanner pull — the Aleo
+         * receive path has no push subscription). Errors already surface
+         * through displayError in the store action; catch keeps the click
+         * handler itself from unhandling the rejection.
+         */
+        async checkUsdcx() {
+            try {
+                await this.scanUsdcx()
+            } catch (_error) {
+                /* displayError already informed the user. */
+            }
+        },
 
         /**
          * Set Clipboard
@@ -184,7 +288,18 @@ export default {
         this.openConn()
     },
     mounted: function () {
-        //
+        /* The USDCx tab derives the Aleo account on demand (never at boot —
+           the SnarkVM wasm is 21.8 MB and loads only for USDCx users). */
+        this.ensureAleoAccount()
+    },
+    watch: {
+        /* Re-arm when the tab switches TO USDCx (the account derives once
+           per session; subsequent switches are a cheap ready check). */
+        receiveAsset: {
+            handler() {
+                this.ensureAleoAccount()
+            },
+        },
     },
     beforeUnmount() {
         /* Wait 60 seconds, then close the real-time blockchain connection. */

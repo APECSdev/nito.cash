@@ -26,6 +26,7 @@ import { defineStore } from 'pinia'
 
 
 /* Import (local) module definitions. */
+import aleo from './modules/aleo'
 import blockchain from './modules/blockchain'
 import cashaccount from './modules/cashaccount'
 import concierge from './modules/concierge'
@@ -38,6 +39,7 @@ import wallets from './modules/wallets'
 
 /* Module registry (name -> { namespaced, state, getters, actions, mutations }). */
 const MODULES = {
+    aleo,
     blockchain,
     cashaccount,
     concierge,
@@ -154,8 +156,17 @@ export const useStore = defineStore('main', {
            killed EVERY subsequent localStorage write for any session that
            scanned: pool.sealed never landed and every note was lost on the
            next boot (measured 2026-12-10, four demo runs). The scan is
-           worthless across boots — omit it. */
-        omit: ['pool.notes', 'pool.multi6Scan', 'system.nm', 'system.em', 'metamask'],
+           worthless across boots — omit it.
+           The whole `aleo` module is the metamask class again — SESSION
+           state: the account re-derives from the persisted master seed on
+           demand (initAleo), and the scan result is always one button-press
+           away; a persisted copy would only resurrect a stale balance. */
+        omit: ['pool.notes', 'pool.multi6Scan', 'system.nm', 'system.em', 'metamask', 'aleo'],
+        /* DIAGNOSIS (2026-12-11): a live DS measured `reseal → NOT-WRITTEN`
+           with a CLEAN poison walk — the write throws somewhere the walk
+           can't see (deepOmit? setItem quota?). debug:true makes the plugin
+           print the ACTUAL exception. REMOVE once the poison is fixed. */
+        debug: true,
     },
 })
 

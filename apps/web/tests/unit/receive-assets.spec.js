@@ -41,6 +41,39 @@ import Receive from '@/views/Receive.vue'
 
 const ENTROPY = 'ab'.repeat(32)
 
+/* The mocked Aleo account (the derivation is stubbed at the lib boundary —
+   the format-correct derivation is pinned against the REAL wasm in
+   aleo-account.spec.js). 63-char aleo1 address. */
+const ALEO_ADDRESS = 'aleo1' + 'a'.repeat(58)
+const ALEO_ACCOUNT = {
+    privateKey: 'APrivateKey1test',
+    viewKey: 'AViewKey1test',
+    address: ALEO_ADDRESS,
+}
+
+const { deriveAleoMock, scanAleoMock } = vi.hoisted(() => ({
+    deriveAleoMock: vi.fn(),
+    scanAleoMock: vi.fn(),
+}))
+
+vi.mock('@/lib/aleo/account.js', async (importOriginal) => {
+    /* Keep the pure edges real; stub only the wasm-backed derivation. */
+    const actual = await importOriginal()
+
+    return { ...actual, deriveAleoAccount: deriveAleoMock }
+})
+
+vi.mock('@/lib/aleo/scan.js', () => ({
+    scanUsdcxRecords: scanAleoMock,
+    parseTokenRecords: vi.fn(),
+}))
+
+/* Shared handles for the USDCx-tab tests below. */
+const scanMock = scanAleoMock
+
+/* Drain the microtask queue (the tab watcher + initAleo are async). */
+const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
+
 /* The Button stub MUST render its label PROP (the real Button renders
    `label`, not slot content) and pass `disabled` through. */
 const stubs = {
@@ -90,6 +123,10 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
 
         getClusterMock.mockReset()
         getClusterMock.mockResolvedValue(cluster)
+
+        deriveAleoMock.mockReset()
+        deriveAleoMock.mockResolvedValue(ALEO_ACCOUNT)
+        scanAleoMock.mockReset()
     })
 
     it('offers exactly PUSD, MUSD then USDCx — in the owner-specified order', () => {
@@ -137,21 +174,78 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         expect(noteText(wrapper)).toContain('Moria USD (MUSD)')
     })
 
-    it('USDCx shows the honest not-yet state — no QR, no address, no copy button', async () => {
+    it('USDCx derives the REAL Aleo account — QR + address + copy + balance check', async () => {
+        const wrapper = mountReceive()
+
+        /* Opening the USDCx tab triggers initAleo (derivation mocked at the
+           lib boundary — the real wasm golden path is aleo-account.spec.js). */
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+
+        expect(wrapper.vm.receiveAsset).toBe('USDCx')
+        expect(wrapper.vm.isAleoReady).toBe(true)
+
+        /* The Aleo QR + the full aleo1 address render. */
+        expect(wrapper.find('.qr-stub').exists()).toBe(true)
+        const aleoAddress = wrapper.findAll('div')
+            .map((d) => d.text())
+            .find((t) => t.startsWith('aleo1'))
+        expect(aleoAddress).toBeTruthy()
+        expect(aleoAddress.startsWith(ALEO_ADDRESS)).toBe(true)
+
+        /* The dedicated USDCx copy + the incoming-funds check render. */
+        expect(wrapper.text()).toContain('Copy USDCx receive link')
+        expect(wrapper.text()).toContain('Check for incoming USDCx')
+
+        /* No BCH surfaces leak onto the Aleo tab. */
+        expect(wrapper.findAll('div').map((d) => d.text()).some((t) => t.startsWith('bitcoincash:'))).toBe(false)
+    })
+
+    it('USDCx checkUsdcx surfaces the scanned balance (the Record Scanner pull)', async () => {
         const wrapper = mountReceive()
 
         await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
 
-        expect(wrapper.vm.receiveAsset).toBe('USDCx')
+        /* No scan yet this session. */
+        expect(wrapper.text()).toContain('No USDCx scan yet this session.')
 
-        /* No QR, no BCH address, no copy button on the Aleo tab. */
+        scanMock.mockResolvedValue({ balanceMicro: '2500500', recordCount: 2 })
+        await wrapper.vm.checkUsdcx()
+        await flushPromises()
+
+        /* The 2-decimal balance + the record count. */
+        expect(wrapper.text()).toContain('USDCx balance: 2.50')
+        expect(wrapper.text()).toContain('2 records')
+    })
+
+    it('USDCx scan failures keep the view usable (displayError carries the message)', async () => {
+        const wrapper = mountReceive()
+
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+
+        scanMock.mockRejectedValue(new Error('scanner offline'))
+
+        /* The click handler catches — no unhandled rejection. */
+        await wrapper.vm.checkUsdcx()
+        await flushPromises()
+
+        expect(wrapper.vm.getUsdcxBalance).toBeNull()
+        expect(wrapper.vm.$store.state.system.em).toContain('scanner offline')
+    })
+
+    it('USDCx without a wallet seed shows the honest NO WALLET FOUND state', async () => {
+        const wrapper = mountReceive()
+        wrapper.vm.$store.state.profile.ms = null
+
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+
+        expect(wrapper.vm.isAleoReady).toBe(false)
+        expect(wrapper.text()).toContain('NO WALLET FOUND')
+        expect(wrapper.text()).toContain('create or restore a wallet first')
         expect(wrapper.find('.qr-stub').exists()).toBe(false)
-        expect(wrapper.findAll('div').map((d) => d.text()).some((t) => t.startsWith('bitcoincash:'))).toBe(false)
-        expect(wrapper.text()).not.toContain('Copy shareable link')
-
-        /* The coming-soon badge + the Aleo explanation. */
-        expect(wrapper.text()).toContain('COMING SOON')
-        expect(wrapper.text()).toContain('USDCx lives on Aleo')
     })
 
     it('copyAddress still copies the full BCH shareable link', async () => {
