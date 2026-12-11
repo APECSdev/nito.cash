@@ -719,3 +719,65 @@ with freezelist proofs) is spec'd below for the next Aleo session.
   decision.
 - `aleo1` address QR deep-linking (wallet-intent URIs) — not standardized
   yet; the plain address QR is what Shield/Alcove accept.
+
+
+### 13.6 OWNER Q1 ANSWERED (2026-12-11): "can we clean up the legacy deps?"
+
+The grep-verified audit of what ACTUALLY ships vs what merely installs:
+
+| Legacy item | Where it lives | Ships to users? | Verdict |
+|---|---|---|---|
+| `xmlhttprequest-ssl@4.0.0` | ONLY the SDK's node entry (`dist/*/node.js` line 12, a bare side-effect `import 'xmlhttprequest-ssl'`) | **NEVER** — zero browser chunks reference it (the ONLY 'xmlhttprequest' string in the shipped JS is the browser's own Resource-Timing API `initiatorType` constant, grep-proved) | KEEP — it is the official package's own Node tooling; our vitest golden spec exercises the node entry; a pnpm-override stub would diverge the lockfile from the official package for zero shipping benefit |
+| `node:fs` / node polyfills | the node entry only | **NEVER** (grep-proved absent from every browser chunk) | KEEP — same reasoning |
+| `core-js` (full package) | ONE browser import: `core-js/proposals/json-parse-with-source.js` (a functional SDK dependency — JSON.parse source-text access) | Only the single proposal module (~KBs), inside the LAZY aleo chunk — a non-USDCx user never downloads it | KEEP — functional, tiny, tree-shaken |
+| `comlink`, `mime`, `@serenity-kit/noble-sodium`, `@scure/base` | modern deps | only as used in the lazy chunk | none are legacy |
+
+CONCLUSION: the browser path was ALREADY as clean as it can get without
+forking the SDK; the "legacy" bits are dev/test-install only. 0.13.2 is the
+LATEST SDK (published 2026-12-06) — there is no newer release to move to.
+
+### 13.7 OWNER Q2 ANSWERED (2026-12-11): "is there a Testnet for this?"
+
+**YES — and it is now WIRED (commit `f17ac3b`).** Circle's own xReserve
+supported-blockchains reference (developers.circle.com, fetched live) lists
+the testnet domains:
+
+| Side | Testnet | Contract/program |
+|---|---|---|
+| SOURCE (USDC) | **Ethereum Sepolia** | USDC test token `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` + the Circle xReserve testnet contract `0x008888878f94C0d87defdf0B07f46B93C1934442` |
+| REMOTE (USDCx) | **Aleo Testnet** | **`test_usdcx_stablecoin.aleo`** (verified live: deployed, Token record shape identical, decimals 6, ~836K test units circulating — the testnet bridge is actively used) |
+
+Also on testnet: Arc Testnet (the other source), Canton TestNet, Movement
+Bardock, Stacks Testnet. The remote-chain BRIDGE UIs listed are
+mainnet-only (usdcx.aleo.org for Aleo); testnet deposits go through
+Circle's quickstart/API flow (a free Circle dev API key works on testnet).
+
+**What shipped (`f17ac3b`):** `ALEO_NETWORKS` (per-network SDK build + API +
+scanner base + program id) with `getAleoNetwork` mapping the app's BCH
+network to the Aleo network — **chipnet ⇒ Aleo Testnet** (one toggle,
+whole-app test mode, the exact chipnet-tPUSD pattern); network threading
+through `initAleo`/`scanUsdcx`; the honest ALEO TESTNET badge on the receive
+surface. Aleo keys are NETWORK-AGNOSTIC (the same seed derives the same
+account on both networks — verified live against both wasm builds, pinned
+in the golden spec).
+
+**THE BUILD LANDMINE (recorded for every future Vite/dynamic-import
+session):** the SDK dynamic import MUST carry a LITERAL specifier per
+network (`SDK_LOADERS` with `import('@provablehq/sdk/mainnet.js')` inline).
+The first cut assigned `network.sdk` to a const and imported THAT — rolldown
+treated the SDK as EXTERNAL: the wasm chunks SILENTLY VANISHED from the
+build (assets/ had zero .wasm files; the browser would have
+runtime-imported the unresolvable bare specifier). Caught by the
+build-output audit (`ls assets | grep wasm`), fixed with per-network literal
+loaders; both wasm chunks now emit (12.3 MB gz each; only the active
+network's ever loads).
+
+**The testnet E2E recipe (for the send-path session):** (1) switch the app
+to Chipnet (Settings — full-app reload); (2) the USDCx tab now derives the
+SAME account against Aleo testnet (badge: ALEO TESTNET); (3) fund test USDCx
+via Sepolia USDC → Circle's xReserve testnet deposit (free Circle dev key)
+to the derived aleo1 address, or get any existing test-USDCx holder to
+transfer_private to it; (4) the "Check for incoming USDCx" button scans the
+TESTNET scanner gateway (verified live: /api/scanner/testnet/pubkey 200).
+Testnet CREDITS for future send-path fees: the Aleo faucet
+(faucet.aleo.org).
