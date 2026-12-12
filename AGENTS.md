@@ -1034,6 +1034,44 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
+## CURRENT MISSION (2026-12-12b, session end) — THE QUANTUM VAULT IS COMPLETE: ALL SIX TRANCHES SHIPPED CI-GREEN + THE CHIPNET ACCEPTANCE PASSED LIVE (deposit -> hybrid withdraw -> Q-Day escape, every action its own fresh browser session); AWAITING THE OWNER'S MAINNET GO
+
+**The state:** the first post-quantum vault — our clean-room scheme-100' `Schnorr + SLH-DSA
+(with Q-Day Escape)` product — is BUILT, UI-LIVE at Concierge Door 01, and PROVEN on chain.
+The chipnet acceptance ran the full lifecycle as three separate Chrome sessions with a
+graceful close between every action (the owner's cross-session ruling): the session-only
+store re-derived its keys + re-scanned the correct balance at every fresh boot.
+
+- **THE ACCEPTANCE TXS (all merkle-confirmed, every spend pre-broadcast VM-gated by the
+  store):** wallet `bchtest:qppnsmftwm34yz3ddf3ntfltz3x0e22vsy4c2dcrqv`, faucet-funded
+  250,000 sats (`9991cb8f…` @ 370,864). DEPOSIT `c7a70d4f…` (217 B) @ 370,887 — 100,000
+  into the P2SH20 lock `a914fc7c…f6f87`, change 149,774 (fee 226 ≈ 1.04 sat/B, decoded
+  from the on-chain tx). WITHDRAW `ab3a2455…` (**9,884 B** — the two-lock spend: Schnorr
+  AND the 7,856-B stateless SLH-DSA signature) @ 370,889 — 20,000 out, 68,458 re-vaulted
+  (100,000 − 20,000 − 11,542 exactly). ESCAPE `ad25d9a0…` (**9,872 B** — the hidden
+  escape key ALONE, zero classical checks) @ 370,890 — the sweep 56,939. THE LEDGER
+  CLOSES: 250,000 − 23,287 fees = 226,713 held (149,774 + 20,000 + 56,939,
+  electrum-verified).
+- **THE COMMIT LEDGER (all CI-green):** `88d75de` byte-oracle → `51b9ade` the clean-room
+  FIPS-205 signer → `b5a8b9e` docs → `554551f` script builders → `70ae9e0` tx builders →
+  `840c492` the naming order → `ffce5cd` derivation + store → `2f4ddba` the LIVE Door-01
+  panel → `2248723` the acceptance driver + the record.
+- **THE RUN RECIPE (re-runnable):** on the VM, `cd ~/apps/nito-qv/apps/web` (the pristine
+  git-archive build dir; a fresh tree needs `pnpm install --frozen-lockfile` +
+  `vite build`), then `QV_WALLET=~/apps/qv-accept/wallet.json CHROME_BIN=~/apps/chrome-
+  portable/opt/google/chrome/chrome node scripts/qv-browser-accept.mjs cross`
+  (sub-modes: `genwallet`, `status`, `deposit|withdraw|escape`). The acceptance artifacts
+  + the driver landmines live in `scripts/.qv-accept/` (gitignored) + the driver's
+  comments. The acceptance wallet record: `/Workspace/apecsdev/.secrets/qv-acceptance-wallet.json`.
+- **WHAT REMAINS — MAINNET, on the owner's GO** (the profile is mainnet-enabled; the
+  mainnet oracle txs — `efe37f6a…` fund, `aebd17ed…` hybrid, `265b690d…` escape — are our
+  byte-exact pins; the same driver runs mainnet with real sats). **Then the v2 queue:**
+  CashToken vault holdings, the 2-sha256-midstate signing optimization (sign ~15 s today),
+  multi-account indexes, vault re-keying.
+- **THE DOCS:** `docs/SESSION-HANDOFF-2026-12-11-PQVAULT-CLEANROOM.md` (the deep recipes +
+  the binding decisions; the completion addendum appended 2026-12-12). The tranche-by-tranche
+  build record + the acceptance ledger live in the 2026-12-11c section below.
+
 ## CURRENT MISSION (2026-12-11d, session end) — THE 1st PQAI VAULT: ALL SIX BUILD PARAMETERS DECIDED BY THE OWNER + THE TRUST ANCHOR 61/61 + THE MAINNET BYTE-ORACLE COMMITTED (88d75de) + TRANCHE 1 (THE CLEAN-ROOM SLH-DSA-SHA2-128s SIGNER) SHIPPED CI-GREEN (51b9ade); NEXT: TRANCHE 2 — THE SCRIPT BUILDERS
 
 **THE SIX DECISIONS (the owner, this session — binding):**
@@ -2404,7 +2442,10 @@ build clean):
   + NIP-42 AUTH + the round runner + the live relay opt-in; its card reads
   `Live · NIP-42 relay opt-in`. The **CashFusion** door (02) is a **DESIGN PREVIEW**
   (the round-table simulation; `design preview · no relay contacted`). The
-  **Quantumroot** door (01) is a **PREVIEW** (the orchestration simulation).
+  **Quantum Vault** door (01) is **LIVE · in-wallet** (since 2026-12-12, commit
+  `2f4ddba`): the REAL scheme-100′ PQ vault panel over `store/modules/quantumvault.js` —
+  deposit / the hybrid withdraw / the Q-Day escape, chipnet-accepted, every spend
+  VM-gated (the old third-party Quantumroot preview is gone, spec deleted with its feature).
 - **Persona**: **CashCode LIVE** (the resolver + the Fulcrum RPA scan); **CashID LIVE**
   (the challenge → the tweaked-key signature); **registration + the Nostr publish =
   PREVIEW** (the derived commitment + profile OP_RETURN are shown; the broadcast awaits
@@ -2422,9 +2463,9 @@ build clean):
 **WHAT IS LEFT TO COMPLETE THE CONCIERGE** (the real features behind the previews):
 
 1. **Desk** — the CashFusion protocol (the six-phase round + the NIP-59 transport + the
-   coordinator election; only the CashShuffle is implemented) and the Quantumroot
-   orchestration (LM-OTS vaults, the sweep); the real multi-peer CashShuffle round is
-   blocked on the daemons (`blackhost`, Hush-owned).
+   coordinator election; only the CashShuffle is implemented); the real multi-peer
+   CashShuffle round is blocked on the daemons (`blackhost`, Hush-owned). (The Quantumroot
+   LM-OTS preview was REPLACED by the live Quantum Vault — that item is DONE.)
 2. **Persona** — the registration covenant (the CashScript compile + the pre-broadcast
    VM gate + the deploy) and the Nostr binding (`nostr_seed` + the kind-0 profile).
 3. **Earn** — the PUSD Stability Pool (the actual Earn product; the Vault Desk is the

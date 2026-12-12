@@ -159,3 +159,68 @@ escape time; normal spends never expose it (address-reuse safe). Escape spends c
   pull + pin).
 - The probe used during development: `apps/web/.pq-probe.mjs` (untracked scratch, the
   `.a-*.mjs` convention).
+
+---
+
+# COMPLETION ADDENDUM — 2026-12-12 — THE QUANTUM VAULT IS CHIPNET-LIVE (all six tranches shipped; the acceptance passed)
+
+The original document above is kept verbatim (the 2026-12-11d record: the binding
+decisions, the trust anchor, the byte-oracle, tranche 1). Everything it planned is now
+DONE. The live state lives in AGENTS.md ("CURRENT MISSION (2026-12-12b)"); this addendum
+records the completion against the original plan.
+
+## The tranche ledger (every commit CI-green on master)
+
+| Tranche | Commit | What shipped |
+| --- | --- | --- |
+| byte-oracle | `88d75de` | The three mainnet proof txs pinned as fixtures (the fund `efe37f6a…`, the hybrid spend `aebd17ed…`, the escape `265b690d…` — raw hex + witness extracts in `tests/fixtures/quantum-vault/`) |
+| 1 — signer | `51b9ade` | `slhdsa128s.js` — the clean-room FIPS 205 SLH-DSA-SHA2-128s (n=16 h=63 d=7 h'=9 a=12 k=14 lg_w=4 m=30); 3 oracles: NIST ACVP byte-exact, the live mainnet sigs, round-trips |
+| docs | `b5a8b9e` | This handoff |
+| 2 — scripts | `554551f` | `script.js` (the 317-B router, both unlock wires byte-exact vs the oracle, the 4 canonical modules with SHA-256 registry pins + `checkModuleIntegrity`) + `hyb-mig.js` (the 'HYB-MIG\x02' digest) |
+| 3 — tx builders | `70ae9e0` | `vault-tx.js` — the two-pass size-exact signing seam, sighash 0x61, `verifyVaultSpend` (the pre-broadcast BCH-2026 VM gate); the gold lifecycle fund→withdraw→escape verified in-VM |
+| the naming order | `840c492` | "Quantum Vault" everywhere (the owner's order); upstream identifiers purged; repo-path citations + PROVENANCE.md attribution only |
+| 4 — derivation + store | `ffce5cd` | `derivation.js` (hardened-only m/20561'/coin'/account'/100'/change'/index'/leg'; legs 0' secp / 1' SLH / 2' hidden escape; PQ seed48) + `store/modules/quantumvault.js` (session-only, persist.omit'd; create/withdraw/escape all VM-gated before broadcast) |
+| 5 — the UI | `2f4ddba` | Door 01 goes LIVE: `views/Concierge/Desk/QuantumVault.vue` (the real panel; the preview + its spec deleted), the Lobby door card + honest house rules, 8 UI specs + the desk suite |
+| 6 — acceptance | `2248723` | `scripts/qv-browser-accept.mjs` (the cross-session driver) + the chipnet acceptance record below |
+
+## The chipnet acceptance — PASSED 2026-12-12 (the full on-chain lifecycle)
+
+Wallet `bchtest:qppnsmftwm34yz3ddf3ntfltz3x0e22vsy4c2dcrqv` (fresh CSPRNG, restored via the
+app's own 24-word flow; the record at `/Workspace/apecsdev/.secrets/qv-acceptance-wallet.json`),
+self-funded 250,000 sats from the chipnet faucet (`9991cb8f…` @ 370,864):
+
+- **DEPOSIT** `c7a70d4f1de553d20213473f7ab584ed98deae9ddc3ff04a0d828480677a259a` (217 B) @
+  370,887 — 100,000 sats into the P2SH20 lock `a914fc7cb083735be65791bee72e3a59eaf95de0df6f87`
+  (out0, 23 B), change 149,774 P2PKH (fee 226 ≈ 1.04 sat/B) — decoded from the on-chain tx.
+  The fresh boot re-derived + scanned **100,000** ✓.
+- **WITHDRAW** `ab3a2455abdf7f0228d38245a1a23b4e50487cd0053b72fcd47fabb2b7c03f40`
+  (**9,884 B**) @ 370,889 — the two-lock spend (the wallet's Schnorr AND the 7,856-B
+  stateless SLH-DSA signature); 20,000 out, 68,458 re-vaulted (100,000 − 20,000 − 11,542
+  exactly). The fresh boot scanned **68,458** ✓.
+- **ESCAPE** `ad25d9a06019ae5c002a15be7ea6b9b934cfed52407420b47c961cad250a9417`
+  (**9,872 B**) @ 370,890 — the hidden escape key ALONE (zero classical checks); the sweep
+  68,458 − 11,519 = 56,939.
+- **The ledger closes:** 250,000 in − 23,287 fees (226 + 11,542 + 11,519) = 226,713 held =
+  149,774 (change addr) + 20,000 + 56,939 — electrum-verified.
+
+Every action ran as its OWN Chrome session with a graceful close between them (the owner's
+cross-session ruling): the session-only vault store re-derived its keys from the persisted
+wallet seed + re-scanned the balance at every boot — the RAM-only design proven end-to-end.
+
+## The binding decisions — all honored
+
+1. Clean-room: FIPS 205 + CHIP-2026-06 + their published docs/thread + the on-chain txs;
+   nothing vendored; PROVENANCE.md carries the record. ✓
+2. Nito-seed-derived keys, RAM-only (the acceptance re-derived from the 24 words at every
+   session). ✓
+3. P2SH20 product default (chipnet lock `a914fc7c…f6f87` on chain). ✓
+4. Chipnet acceptance first, every spend pre-broadcast VM-gated, txids recorded. ✓
+5. The surface = Concierge Door 01, in-page, no new route. ✓
+6. The product name carries none of the upstream's identifiers (commit `840c492`). ✓
+
+## Remaining
+
+**MAINNET — awaiting the owner's GO.** The profile is mainnet-enabled; the mainnet oracle
+txs are our byte-exact pins; the same driver runs mainnet with real sats. Then the v2
+queue: CashToken vault holdings, the 2-sha256-midstate signing optimization (sign ~15 s
+today), multi-account indexes, vault re-keying.
