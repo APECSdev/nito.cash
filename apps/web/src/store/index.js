@@ -33,6 +33,7 @@ import concierge from './modules/concierge'
 import ledger from './modules/ledger'
 import metamask from './modules/metamask'
 import pool from './modules/pool'
+import quantumvault from './modules/quantumvault'
 import profile from './modules/profile'
 import system from './modules/system'
 import utils from './modules/utils'
@@ -48,6 +49,7 @@ const MODULES = {
     metamask,
     pool,
     profile,
+    quantumvault,
     system,
     utils,
     wallets,
@@ -167,8 +169,13 @@ export const useStore = defineStore('main', {
            class again: a USB/HID device cannot survive a page reload; a
            persisted "connected" would resurrect a phantom hardware
            session. Transport support re-detects at every boot
-           (App.vue init, like metamask). */
-        omit: ['pool.notes', 'pool.multi6Scan', 'system.nm', 'system.em', 'metamask', 'aleo', 'ledger'],
+           (App.vue init, like metamask).
+           The whole `quantumvault` module is the same class AGAIN — the
+           post-quantum vault SESSION: its keys re-derive deterministically
+           from the persisted master seed on demand (2 SLH keygens at first
+           panel open), so NOTHING key-shaped may ever persist, and the
+           chain state (utxos/totalSats) is one scan away at mount. */
+        omit: ['pool.notes', 'pool.multi6Scan', 'system.nm', 'system.em', 'metamask', 'aleo', 'ledger', 'quantumvault'],
     },
 })
 
