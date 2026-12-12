@@ -197,7 +197,13 @@ async function shoot(routeName, hash, theme, file) {
        boot once, commit profile/setFlags via the facade, then re-boot into
        the real route (the hydration + initProfile early-return preserve it). */
     await page.goto(`http://127.0.0.1:${PORT}/#/history`, { waitUntil: 'load', timeout: 30000 })
-    await page.waitForFunction(() => window.__nito_store_facade__, { timeout: 10000 })
+    /* The facade wait needs a GENEROUS budget: a COLD first chrome launch
+       parses + evaluates the whole (ever-growing) entry graph on the
+       shared VM's capped CPU — measured 2026-12-13 the 10s budget from the
+       M3 era went stale (the quantum-vault + aleo + cauldron libs grew the
+       bundle) and the harness silently died at the FIRST wait. 45s is the
+       m6-driver mount-wait class. */
+    await page.waitForFunction(() => window.__nito_store_facade__, { timeout: 45000 })
     await page.evaluate((t) => {
         const facade = window.__nito_store_facade__
         const flags = facade.getters['profile/getFlags'] || { bn: false, ut: true }
@@ -209,7 +215,7 @@ async function shoot(routeName, hash, theme, file) {
            wallet + mock blockchain, then navigate IN-PAGE (hash swap) so the
            seeded in-memory state persists and the target's created() runs with it. */
         await page.goto(`http://127.0.0.1:${PORT}/#/history`, { waitUntil: 'load', timeout: 30000 })
-        await page.waitForFunction(() => window.__nito_store_facade__, { timeout: 10000 })
+        await page.waitForFunction(() => window.__nito_store_facade__, { timeout: 45000 })
         await page.evaluate(seedWallet)
         await page.evaluate((h) => { window.location.hash = h }, hash)
     } else {

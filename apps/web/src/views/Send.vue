@@ -184,6 +184,37 @@
                                 class="input-base"
                             />
                         </form>
+
+                        <!-- THE CAULDRON SEND ASSIST (LEG 3 of the BCH
+                             abstraction, owner-ruled 2026-12-12): the user is
+                             sending BCH the wallet does not hold — offer the
+                             PUSD→BCH swap that covers the shortfall. GATED by
+                             the engine flag (hidden until the Cauldron
+                             mainnet acceptance flips it live). -->
+                        <div v-if="showSwapAssist" class="rounded-[12px] bg-secondary-container text-on-secondary-container px-[16px] py-[14px] mt-[12px]">
+                            <div class="text-[12px] leading-[16px] font-medium">
+                                Short by {{shortfallBchDisplay}} BCH — swap PUSD for it via Cauldron?
+                            </div>
+                            <div class="text-[12px] leading-[16px] font-normal mt-[6px]">
+                                <template v-if="assistStage === 'quoted'">
+                                    {{assistStableDisplay}} PUSD → {{shortfallBchDisplay}} BCH
+                                    (includes the 0.3% pool fee + a small router fee —
+                                    verified before anything is signed).
+                                </template>
+                                <template v-else-if="assistStage === 'done'">
+                                    Swap sent — the BCH arrives shortly, then send normally.
+                                </template>
+                                <template v-else-if="assistStage === 'failed'">
+                                    <span class="text-error">Swap failed — your PUSD is unchanged.</span>
+                                </template>
+                                <template v-else>
+                                    You hold ParyonUSD (PUSD) — the swap covers the
+                                    shortfall plus the network fee.
+                                </template>
+                            </div>
+                            <Button v-if="assistStage === 'idle' || assistStage === 'failed'" @click.native="onQuoteAssist" :label="assistStage === 'failed' ? 'Try again' : 'Get the swap quote'" class="mt-[10px]" />
+                            <Button v-else-if="assistStage === 'quoted'" @click.native="onSwapAssist" :disabled="assistBusy" :label="assistBusy ? 'Swapping…' : 'Swap PUSD → BCH'" class="mt-[10px]" />
+                        </div>
                     </div>
 
                     <Footer>
@@ -239,6 +270,9 @@ import {
     parseUsdcx,
 } from '@/lib/aleo/account.js'
 
+/* The PUSD display formatter (the Cauldron assist's quoted-stable line). */
+import { formatPusd } from '@/lib/pusd.js'
+
 /* Import QR Code scanner, with JS worker path. */
 import QrScanner from 'qr-scanner'
 QrScanner.WORKER_PATH = './js/qr-scanner-worker.min.js'
@@ -281,6 +315,13 @@ export default {
             usdcxAmount: '',
             sendStage: null,
             lastTxid: null,
+
+            /* The Cauldron send-assist state (LEG 3): 'idle' | 'quoting' |
+               'quoted' | 'done' | 'failed' + the busy flag + the quoted
+               stable cost (PUSD base units). */
+            assistStage: 'idle',
+            assistBusy: false,
+            assistNeededStableBase: null,
 
             video: null,
             scanner: null,
@@ -382,6 +423,75 @@ export default {
             return ((this.walletBalance.value || 0) * balanceMultiplier) / amountMultiplier
         },
 
+        /* LEG 3 — the Cauldron send assist. GATED by the engine flag: the
+           card only exists once the Cauldron mainnet acceptance flips the
+           engine live (cauldron/isEngineEnabled — the T-D gate). */
+        isCauldronEnabled() {
+            return this.$store.getters['cauldron/isEngineEnabled'] === true
+        },
+
+        /* The BCH send math (satoshis): the entered amount (in the input
+           unit) + the app's standard fee estimate, vs the spendable
+           balance (converted from the balance display unit). */
+        bchSendMath() {
+            if (this.sendAsset !== 'BCH') {
+                return { neededSats: 0n, balanceSats: 0n }
+            }
+
+            /* Unit multipliers (to satoshis) — the currentBalance table. */
+            const multipliers = {
+                SATS: 1,
+                SATOSHIS: 1,
+                BITS: Math.pow(10, 2),
+                MBCH: Math.pow(10, 5),
+                BCH: Math.pow(10, 8),
+            }
+
+            /* Amount (input) unit + multiplier. */
+            const amountUnit = (this.unit || '').toUpperCase()
+            const multiplier = multipliers[amountUnit] || 0
+            const amount = Number(this.amount) || 0
+
+            if (!multiplier || amount <= 0) {
+                return { neededSats: 0n, balanceSats: 0n }
+            }
+
+            /* The spendable balance + the need, both in satoshis (the fee
+               estimate mirrors the send pipeline's byte-count default). */
+            const balanceSats = BigInt(Math.round(this.currentBalance * multiplier))
+            const neededSats = BigInt(Math.round(amount * multiplier) + 226)
+
+            return { neededSats, balanceSats }
+        },
+
+        /* The BCH send shortfall in satoshis (the assist's trigger): zero
+           when the wallet already covers the send. */
+        bchShortfallSats() {
+            const { neededSats, balanceSats } = this.bchSendMath
+
+            return neededSats > balanceSats ? neededSats - balanceSats : 0n
+        },
+
+        /* Whether the assist card shows (engine-gated + a real shortfall
+           + a receiver in hand). */
+        showSwapAssist() {
+            return this.isCauldronEnabled
+                && this.bchShortfallSats > 0n
+                && !!this.receiver
+        },
+
+        /* The shortfall as a compact BCH display string. */
+        shortfallBchDisplay() {
+            return String(Number(this.bchShortfallSats) / 1e8)
+        },
+
+        /* The quoted stable cost as a PUSD display string (the 2-decimal
+           stablecoin edge). */
+        assistStableDisplay() {
+            return this.assistNeededStableBase === null
+                ? '…'
+                : formatPusd(this.assistNeededStableBase)
+        },
     },
     methods: {
         ...mapActions([
@@ -397,6 +507,11 @@ export default {
             'scanUsdcx',
             'fetchCredits',
             'sendUsdcx',
+        ]),
+
+        ...mapActions('cauldron', [
+            'quoteSendAssist',
+            'performSendAssist',
         ]),
 
         /**
@@ -489,6 +604,79 @@ export default {
                    pattern) — reset to the form. */
                 this.sendState = 'idle'
                 this.sendStage = null
+            }
+        },
+
+        /**
+         * LEG 3 — quote the shortfall swap (read-only; nothing moves).
+         * The store action gates itself (engine flag + mainnet); the view
+         * only renders its result.
+         */
+        async onQuoteAssist() {
+            this.assistStage = 'quoting'
+            this.assistNeededStableBase = null
+
+            try {
+                const result = await this.quoteSendAssist({
+                    neededSats: this.bchSendMath.neededSats,
+                    availableSats: this.bchSendMath.balanceSats,
+                })
+
+                /* Covered (the amount input changed since the card showed)
+                   or an engine gate — back to idle; the card hides itself
+                   when the shortfall disappears. */
+                if (!result || result.reason === 'covered' || !result.quote) {
+                    this.assistStage = 'idle'
+                    return
+                }
+
+                this.assistNeededStableBase = result.neededStableBase
+                this.assistStage = 'quoted'
+            } catch (_error) {
+                this.displayError((_error && _error.message) || 'Could not get a swap quote.')
+                this.assistStage = 'failed'
+            }
+        },
+
+        /**
+         * LEG 3 — perform the shortfall swap (build → VERIFY → sign →
+         * broadcast, all inside the store action). The store surfaces its
+         * own errors; the done/failed rails carry the view state. On done,
+         * the balance display refreshes so the send can proceed.
+         */
+        async onSwapAssist() {
+            this.assistBusy = true
+
+            try {
+                /* The store action is FAIL-CLOSED (it never rejects on a
+                   failed swap — it returns { performed: false } after its
+                   own displayError) — branch on the RESULT. */
+                const result = await this.performSendAssist({
+                    neededSats: this.bchSendMath.neededSats,
+                    availableSats: this.bchSendMath.balanceSats,
+                })
+
+                if (result && result.performed === true) {
+                    this.assistStage = 'done'
+
+                    /* Refresh the balance display so the send can proceed
+                       (the bought BCH lands at the wallet's own address). */
+                    const balance = await this.getBalance('BCH', 'USD')
+
+                    if (balance) {
+                        this.walletBalance = balance
+                    }
+                } else {
+                    /* displayError already informed the user (the store's
+                       fail-closed path) — the failed rail handles the view
+                       state. */
+                    this.assistStage = 'failed'
+                }
+            } catch (_error) {
+                /* Safety net (unexpected rejections — the house pattern). */
+                this.assistStage = 'failed'
+            } finally {
+                this.assistBusy = false
             }
         },
 

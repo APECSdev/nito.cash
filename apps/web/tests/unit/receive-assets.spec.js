@@ -119,7 +119,14 @@ const mountReceive = () => shallowMount(Receive, {
 })
 
 const tabButtons = (wrapper) => wrapper.findAll('nav button')
-const noteText = (wrapper) => wrapper.findAll('div').map((d) => d.text()).find((t) => t.includes('This ONE address'))
+
+/* D1 (owner-ruled 2026-12-12): the collapsed line is STABLECOIN-ONLY —
+   the BCH facts live in the opt-in "Also want to accept BCH?" reveal. */
+const collapsedNote = (wrapper) => wrapper.findAll('div')
+    .map((d) => d.text())
+    .find((t) => t.includes('no separate PUSD address') || t.includes('MUSD) v2 is coming soon'))
+const acceptBchButton = (wrapper) => wrapper.findAll('button')
+    .find((b) => b.text().includes('Also want to accept BCH'))
 
 describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
     beforeEach(() => {
@@ -158,7 +165,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         expect(tabButtons(wrapper).map((b) => b.text())).toEqual(['PUSD', 'MUSD', 'USDCx'])
     })
 
-    it('defaults to PUSD and shows the BCH address + QR + the PUSD note', () => {
+    it('defaults to PUSD and shows the BCH address + QR + the stablecoin-only line', () => {
         const wrapper = mountReceive()
 
         /* Default selection. */
@@ -172,11 +179,42 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
             .find((t) => t.startsWith('bitcoincash:'))
         expect(address).toBeTruthy()
 
-        /* The one-address note names ParyonUSD (PUSD). */
-        expect(noteText(wrapper)).toContain('ParyonUSD (PUSD)')
+        /* The D1 collapsed line: stablecoin-only, NO BCH mention. */
+        expect(collapsedNote(wrapper)).toContain('Send ParyonUSD (PUSD) to this address')
+        expect(collapsedNote(wrapper)).toContain('there is no separate PUSD address')
+        expect(wrapper.text()).not.toContain('This ONE address')
+        expect(wrapper.text()).not.toContain('auto-swapped')
     })
 
-    it('MUSD rides the SAME BCH address (QR + address unchanged), note names MUSD', async () => {
+    it('D1: the "Also want to accept BCH?" reveal carries the BCH facts, opt-in', async () => {
+        const wrapper = mountReceive()
+
+        /* The affordance renders collapsed. */
+        const affordance = acceptBchButton(wrapper)
+        expect(affordance).toBeTruthy()
+        expect(affordance.text()).toContain('▾')
+
+        /* Expand — the reveal carries the signed-off copy. */
+        await affordance.trigger('click')
+
+        expect(wrapper.text()).toContain('This ONE address receives BOTH Bitcoin Cash (BCH) and')
+        expect(wrapper.text()).toContain('ParyonUSD (PUSD) — send either to it')
+        expect(wrapper.text()).toContain('auto-swapped into PUSD')
+        expect(wrapper.text()).toContain('disable in Settings; for advanced users only')
+
+        /* The cauldron.quest anchor (a REAL external link). */
+        const anchor = wrapper.find('a[href="https://cauldron.quest"]')
+        expect(anchor.exists()).toBe(true)
+        expect(anchor.attributes('target')).toBe('_blank')
+        expect(anchor.attributes('rel')).toBe('noopener noreferrer')
+
+        /* Collapse again — the reveal hides. */
+        await acceptBchButton(wrapper).trigger('click')
+
+        expect(wrapper.text()).not.toContain('This ONE address')
+    })
+
+    it('MUSD rides the SAME BCH address — the honest v2-coming-soon line (the D2 deferral)', async () => {
         const wrapper = mountReceive()
 
         const pusdAddress = wrapper.findAll('div')
@@ -193,7 +231,15 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
             .find((t) => t.startsWith('bitcoincash:'))
         expect(musdAddress).toBe(pusdAddress)
 
-        expect(noteText(wrapper)).toContain('Moria USD (MUSD)')
+        /* The D2 ruling: v2 is not live — the coming-soon line, never a
+           "send MUSD now" instruction (v1 ended + was hacked). */
+        expect(collapsedNote(wrapper)).toContain('Moria USD (MUSD) v2 is coming soon')
+        expect(wrapper.text()).not.toContain('send either to it')
+
+        /* The MUSD reveal carries the honest v2-rides-it line. */
+        await acceptBchButton(wrapper).trigger('click')
+
+        expect(wrapper.text()).toContain('MUSD v2 will ride it when it launches')
     })
 
     it('USDCx derives the REAL Aleo account — QR + address + copy + balance check', async () => {

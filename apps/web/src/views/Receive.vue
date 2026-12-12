@@ -19,11 +19,52 @@
                 {{getAddress('BCH')}}
             </div>
 
-            <!-- First-time visitors look for a separate "PUSD address" — there
-                 is none: CashTokens ride the SAME BCH address. Say it. -->
+            <!-- D1 (owner-ruled 2026-12-12): the collapsed line is
+                 STABLECOIN-ONLY — first-time visitors look for a separate
+                 "PUSD address" and there is none (CashTokens ride the SAME
+                 BCH address). The BCH facts moved into the opt-in reveal
+                 below. MUSD (the D2 ruling): v2 is not live — the honest
+                 coming-soon line, never a "send MUSD now" instruction. -->
             <div class="text-[12px] leading-[16px] font-normal text-fg-muted text-center mt-[10px] px-[24px]">
-                This ONE address receives BOTH Bitcoin Cash (BCH) and
-                {{receiveAsset === 'PUSD' ? 'ParyonUSD (PUSD)' : 'Moria USD (MUSD)'}} — send either to it.
+                <template v-if="receiveAsset === 'PUSD'">
+                    Send ParyonUSD (PUSD) to this address — there is no separate PUSD address.
+                </template>
+                <template v-else>
+                    Moria USD (MUSD) v2 is coming soon — the v1 run has ended.
+                </template>
+            </div>
+
+            <!-- The D1 affordance: collapsed by default; the reveal carries
+                 the SAME-address fact + the auto-swap default + the
+                 Cauldron direction line (the owner's signed-off copy). -->
+            <button
+                type="button"
+                class="block mx-auto mt-[10px] text-[12px] leading-[16px] font-medium text-primary underline"
+                @click="acceptBchExpanded = !acceptBchExpanded"
+            >
+                Also want to accept BCH? {{acceptBchExpanded ? '▴' : '▾'}}
+            </button>
+
+            <div v-if="acceptBchExpanded" class="rounded-[12px] bg-secondary-container text-on-secondary-container px-[16px] py-[14px] mt-[10px] mx-[24px]">
+                <div class="text-[12px] leading-[16px] font-normal text-center">
+                    <template v-if="receiveAsset === 'PUSD'">
+                        This ONE address receives BOTH Bitcoin Cash (BCH) and
+                        ParyonUSD (PUSD) — send either to it.
+                    </template>
+                    <template v-else>
+                        This ONE address receives BOTH Bitcoin Cash (BCH) and
+                        CashTokens — MUSD v2 will ride it when it launches.
+                    </template>
+                </div>
+                <div class="text-[12px] leading-[16px] font-normal text-center mt-[6px]">
+                    By default, incoming BCH is auto-swapped into PUSD, the
+                    first integrated stablecoin (coming with the Cauldron
+                    integration — disable in Settings; for advanced users only).
+                </div>
+                <div class="text-[12px] leading-[16px] font-normal text-center mt-[6px]">
+                    Swapping between BCH and PUSD?
+                    <a href="https://cauldron.quest" target="_blank" rel="noopener noreferrer" class="underline text-primary">cauldron.quest</a>
+                </div>
             </div>
 
             <Footer>
@@ -201,6 +242,11 @@ export default {
             /* The active receive asset (owner order: PUSD, MUSD, then USDCx). */
             receiveAsset: 'PUSD',
             receiveAssets: ['PUSD', 'MUSD', 'USDCx'],
+
+            /* D1: the opt-in "Also want to accept BCH?" reveal — collapsed
+               by default (component-local; the collapsed line is
+               stablecoin-only per the owner's ruling). */
+            acceptBchExpanded: false,
 
             /* The SHIELD progress (the Send USDCx stage pattern):
                'idle' | 'scanning' | 'proving' | 'broadcasting' | 'sent' |

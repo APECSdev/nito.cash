@@ -491,12 +491,26 @@ describe('views/Receive', () => {
         expect(document.querySelectorAll('textarea').length).toBe(0)
     })
 
-    it('explains that ONE address receives BOTH BCH and PUSD (CashTokens)', async () => {
+    it('carries the stablecoin-only line + the opt-in BCH reveal (the D1 ruling)', async () => {
         const wrapper = mountView(Receive)
         await waitFor(() => !!wrapper.vm.getAddress('BCH'))
 
-        /* The first-time visitor's #1 question: "where is my PUSD address?" */
-        expect(wrapper.text()).toContain('ONE address receives BOTH Bitcoin Cash (BCH) and ParyonUSD')
+        /* The first-time visitor's #1 question: "where is my PUSD
+           address?" — answered on the collapsed STABLECOIN-ONLY line
+           (owner-ruled 2026-12-12: the BCH facts moved into the opt-in
+           reveal). */
+        expect(wrapper.text()).toContain('there is no separate PUSD address')
+        expect(wrapper.text()).not.toContain('ONE address receives BOTH')
+
+        /* The opt-in reveal carries the BCH facts + the auto-swap default. */
+        const affordance = wrapper.findAll('button')
+            .find((b) => b.text().includes('Also want to accept BCH'))
+        expect(affordance).toBeTruthy()
+        await affordance.trigger('click')
+
+        expect(wrapper.text()).toContain('This ONE address receives BOTH Bitcoin Cash (BCH) and')
+        expect(wrapper.text()).toContain('ParyonUSD (PUSD) — send either to it')
+        expect(wrapper.text()).toContain('auto-swapped into PUSD')
     })
 })
 

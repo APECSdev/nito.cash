@@ -118,6 +118,30 @@
                             label="Open Passkey assistant" />
                     </section>
 
+                    <!-- THE CAULDRON AUTO-SWAP (LEG 2 of the BCH abstraction,
+                         owner-ruled 2026-12-12): incoming BCH auto-swaps into
+                         PUSD by default. The disable is for ADVANCED USERS
+                         ONLY — the flag rides the profile flags (`f.as`:
+                         DEFAULT ON; only `false` disables). -->
+                    <section class="flex-1 px-[20px] py-[28px]">
+                        <article class="flex pt-[12px] pr-[15px] pb-[24px]">
+                            <svgicon icon="flame" width="54" height="54" :fill="false" :original="true"></svgicon>
+
+                            <div class="pl-[28px]">
+                                <h6>AUTO-SWAP INCOMING BCH INTO PUSD</h6>
+                                <p class="text-[12px] leading-[18px] text-fg-muted">
+                                    By default, every incoming BCH payment is automatically
+                                    swapped into ParyonUSD (PUSD) through the Cauldron DEX —
+                                    the wallet holds the stablecoin, not BCH. Disabling this
+                                    is for ADVANCED USERS ONLY.
+                                    (Coming with the Cauldron integration.)
+                                </p>
+                            </div>
+                        </article>
+
+                        <Toggle :on="autoSwapOn" @toggle="toggleAutoSwap" />
+                    </section>
+
                     <section class="flex-1 px-[20px] py-[28px]">
                         <article class="flex pt-[12px] pr-[15px] pb-[24px]">
                             <svgicon icon="carnival" width="54" height="54" :fill="false" :original="true"></svgicon>
@@ -407,6 +431,15 @@ export default {
             return this.getDarkMode
         },
 
+        /* The Cauldron auto-swap flag (LEG 2 of the BCH abstraction):
+           DEFAULT ON — only `f.as === false` disables (the cauldron store's
+           canAutoSwap getter reads the same rule). */
+        autoSwapOn() {
+            const flags = this.getFlags
+
+            return !flags || flags.as !== false
+        },
+
         currencies() {
             /* Initialize currencies. */
             // FIXME: Be sure to set the (default) country id, for currencies with
@@ -652,6 +685,33 @@ export default {
 
             /* Update (local) display state. */
             this.showNotifications = _enabled
+        },
+
+        /**
+         * Toggle Auto-Swap (LEG 2 of the BCH abstraction, owner order
+         * 2026-12-12)
+         *
+         * Persisted in the profile flags (`f.as`). DEFAULT ON — only
+         * `false` disables (the cauldron store's canAutoSwap getter reads
+         * the same rule). The engine itself ships code-disabled until the
+         * Cauldron mainnet acceptance passes; the user's preference
+         * persists regardless and governs the day it flips live.
+         */
+        toggleAutoSwap(_enabled) {
+            /* Retrieve (current) flags. */
+            const flags = this.getFlags || {}
+
+            /* Persist the (new) flags (preserving the other flags). */
+            this.$store.commit('profile/setFlags', {
+                ...flags,
+                as: _enabled,
+            })
+
+            /* Notify the user. */
+            this.displayNotification(
+                _enabled
+                    ? 'Auto-swap ON — incoming BCH converts to PUSD'
+                    : 'Auto-swap OFF — incoming BCH stays BCH (advanced users only)')
         },
 
         /**

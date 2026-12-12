@@ -83,8 +83,24 @@ vi.mock('@/lib/aleo/send.js', async (importOriginal) => {
     }
 })
 
+/* The Cauldron engine lib mocks (LEG 3's send-assist path): the STORE
+   actions run REAL — the wire edges are stubbed at the module boundary
+   (the cauldron-store suite owns the action contracts). */
+const { quoteSwapMock, performSwapMock } = vi.hoisted(() => ({
+    quoteSwapMock: vi.fn(),
+    performSwapMock: vi.fn(),
+}))
+
+vi.mock('@/lib/cauldron/swap.js', () => ({
+    quoteSwap: (...a) => quoteSwapMock(...a),
+    performSwap: (...a) => performSwapMock(...a),
+}))
+
 import { useStore, getStoreFacade, StoreCompatPlugin, ensureStoreFacade } from '@/store'
 import Send from '@/views/Send.vue'
+
+/* The engine's stable target (the PUSD-only whitelist constant). */
+import { CAULDRON_STABLE_CATEGORY } from '@/store/modules/cauldron.js'
 
 /* ── the fixtures ── */
 
@@ -397,6 +413,174 @@ describe('views/Send — the USDCx send flow (validation → the staged pipeline
         expect(wrapper.vm.sendState).toBe('idle')
         expect(wrapper.vm.sendStage).toBeNull()
         expect(facadeOf(wrapper).state.system.em).toContain('mirror outage')
+    })
+
+    /* ═══ LEG 3 — THE CAULDRON SEND ASSIST (the BCH shortfall card) ═══ */
+
+    /* The BCH-flow shortfall scenario: the wallet holds 10 bits, the send
+       needs 50 bits + the fee — a 4,226-sat shortfall. */
+    const seedShortfall = async (wrapper) => {
+        wrapper.vm.walletBalance = { value: 10, unit: 'bits' }
+        wrapper.vm.receiver = 'bitcoincash:qz9x8y7w6v5u4t3s2r1q0p9o8n7m6l5k'
+        wrapper.vm.amount = 50
+        wrapper.vm.unit = 'bits'
+        await flushPromises()
+    }
+
+    it('the assist is HIDDEN while the engine is code-disabled (the shipped default)', async () => {
+        const wrapper = mountSend()
+        await flushPromises()
+        await seedShortfall(wrapper)
+
+        /* The shortfall is REAL — but the card does not exist until the
+           mainnet acceptance flips the engine live. */
+        expect(wrapper.vm.bchShortfallSats).toBe(4226n)
+        expect(wrapper.vm.showSwapAssist).toBe(false)
+        expect(wrapper.text()).not.toContain('swap PUSD for it via Cauldron')
+    })
+
+    it('no card when the wallet covers the send (even with the engine on)', async () => {
+        const wrapper = mountSend()
+        await flushPromises()
+
+        const facade = getStoreFacade()
+        facade.commit('cauldron/setEngineEnabled', true)
+
+        wrapper.vm.walletBalance = { value: 100, unit: 'bits' }
+        wrapper.vm.receiver = 'bitcoincash:qz9x8y7w6v5u4t3s2r1q0p9o8n7m6l5k'
+        wrapper.vm.amount = 50
+        wrapper.vm.unit = 'bits'
+        await flushPromises()
+
+        expect(wrapper.vm.bchShortfallSats).toBe(0n)
+        expect(wrapper.vm.showSwapAssist).toBe(false)
+    })
+
+    it('LEG 3: the shortfall card renders when the engine is enabled + short', async () => {
+        const wrapper = mountSend()
+        await flushPromises()
+
+        const facade = getStoreFacade()
+        facade.commit('cauldron/setEngineEnabled', true)
+
+        await seedShortfall(wrapper)
+
+        expect(wrapper.vm.showSwapAssist).toBe(true)
+        expect(wrapper.text()).toContain('Short by 0.00004226 BCH — swap PUSD for it via Cauldron?')
+        expect(wrapper.text()).toContain('Get the swap quote')
+    })
+
+    it('LEG 3: the quote flow → the quoted line (the REAL store action)', async () => {
+        const wrapper = mountSend()
+        await flushPromises()
+
+        const facade = getStoreFacade()
+        facade.commit('cauldron/setEngineEnabled', true)
+        quoteSwapMock.mockResolvedValue({ input_amount: '7300', output_amount: '4226' })
+
+        await seedShortfall(wrapper)
+
+        /* The button renders; the FLOW is driven directly through the view
+           method (the house pattern — the Button STUB's undeclared-emits
+           fallthrough double-fires @click.native clicks, so count-sensitive
+           pipeline tests call the method). */
+        const quoteButton = wrapper.findAll('button').find((b) => b.text() === 'Get the swap quote')
+        expect(quoteButton).toBeTruthy()
+        await wrapper.vm.onQuoteAssist()
+        await flushPromises()
+
+        /* The quote went through the REAL store action: sell the WHITELISTED
+           stable, buy BCH, the exact shortfall, the buy side. */
+        expect(quoteSwapMock).toHaveBeenCalledWith({
+            sell: CAULDRON_STABLE_CATEGORY,
+            buy: 'bch',
+            amount: 4226n,
+            side: 'buy',
+        })
+
+        /* The quoted line (the 2-decimal stable display). */
+        expect(wrapper.vm.assistStage).toBe('quoted')
+        expect(wrapper.text()).toContain('73.00 PUSD → 0.00004226 BCH')
+        expect(wrapper.text()).toContain('Swap PUSD → BCH')
+    })
+
+    it('LEG 3: the swap flow through the REAL store action → done + the balance refresh', async () => {
+        const wrapper = mountSend()
+        await flushPromises()
+
+        const facade = getStoreFacade()
+        facade.commit('cauldron/setEngineEnabled', true)
+
+        /* The wallet holds PUSD at its address (the one-key selection). */
+        cluster.getUtxosWithTokens.mockResolvedValue([
+            { tx_hash: 'p1', tx_pos: 0, value: 657, token_data: { category: CAULDRON_STABLE_CATEGORY, amount: 100000 } },
+        ])
+
+        quoteSwapMock.mockResolvedValue({ input_amount: '7300', output_amount: '4226' })
+        performSwapMock.mockResolvedValue({
+            txid: 'swapdone',
+            signedTxHex: '00',
+            build: {},
+            minerFeeSats: 1200n,
+            routerFeeSats: 60n,
+            ourBchSats: 4100n,
+            ourTokenAmount: 0n,
+            expectedOutput: 4226n,
+        })
+
+        await seedShortfall(wrapper)
+
+        await wrapper.vm.onQuoteAssist()
+        await flushPromises()
+
+        const swapButton = wrapper.findAll('button').find((b) => b.text() === 'Swap PUSD → BCH')
+        expect(swapButton).toBeTruthy()
+        await wrapper.vm.onSwapAssist()
+        await flushPromises()
+
+        /* The swap went through the REAL store action: the exact shortfall,
+           the whitelisted sell side, our own address as the destination. */
+        expect(performSwapMock).toHaveBeenCalledTimes(1)
+
+        const call = performSwapMock.mock.calls[0][0]
+
+        expect(call.sell).toBe(CAULDRON_STABLE_CATEGORY)
+        expect(call.buy).toBe('bch')
+        expect(call.side).toBe('buy')
+        expect(call.amount).toBe(4226n)
+
+        /* The done rail + the refreshed balance display. */
+        expect(wrapper.vm.assistStage).toBe('done')
+        expect(wrapper.text()).toContain('Swap sent — the BCH arrives shortly, then send normally.')
+        expect(wrapper.vm.walletBalance).toBeTruthy()
+    })
+
+    it('LEG 3: a failed swap → the failed rail + the honest unchanged-funds line + the retry', async () => {
+        const wrapper = mountSend()
+        await flushPromises()
+
+        const facade = getStoreFacade()
+        facade.commit('cauldron/setEngineEnabled', true)
+
+        cluster.getUtxosWithTokens.mockResolvedValue([
+            { tx_hash: 'p1', tx_pos: 0, value: 657, token_data: { category: CAULDRON_STABLE_CATEGORY, amount: 100000 } },
+        ])
+
+        quoteSwapMock.mockResolvedValue({ input_amount: '7300', output_amount: '4226' })
+        performSwapMock.mockRejectedValue(new Error('router down'))
+
+        await seedShortfall(wrapper)
+
+        await wrapper.vm.onQuoteAssist()
+        await flushPromises()
+        await wrapper.vm.onSwapAssist()
+        await flushPromises()
+
+        /* The failed rail — the store surfaced displayError; the view state
+           + the retry affordance are here. */
+        expect(wrapper.vm.assistStage).toBe('failed')
+        expect(wrapper.text()).toContain('Swap failed — your PUSD is unchanged.')
+        expect(wrapper.text()).toContain('Try again')
     })
 })
 
