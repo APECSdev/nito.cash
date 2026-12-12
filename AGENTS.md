@@ -1086,11 +1086,33 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-12-12c, IN FLIGHT) — THE CAULDRON DEX ENGINE: THE BCH ABSTRACTION (the owner's three-leg order); TRANCHE A SHIPPED (be83577); T-B (store + the legs) → T-C (UI + the D-rulings) → T-D (the mainnet acceptance)
+## CURRENT MISSION (2026-12-14, session end) — THE CAULDRON DEX ENGINE: TRANCHES A+B+C ALL SHIPPED CI-GREEN (be83577 → 2826fe0 → fe11204 → 8b0a753); T-D (the mainnet acceptance) DEFERRED BY THE OWNER (no BCH at this time); THE SESSION PIVOTS TO CHIPNET 100% + UI/UX ONLY — GATED ON THE HUSH PQAI PHASE-1 REVIEW ANSWERS
 
-**READ `docs/CAULDRON-ENGINE-HANDOFF-2026-12-12.md` FIRST in every Cauldron session** — the
-full dossier: the owner's rulings, the live-verified protocol facts, the CMM correction,
-the byte-order landmines, the T-A ship, the remaining plan.
+**READ `docs/CAULDRON-ENGINE-HANDOFF-2026-12-12.md` FIRST in every Cauldron session** (§10
+is the current status) — the full dossier: the owner's rulings, the live-verified
+protocol facts, the CMM correction, the byte-order landmines, the tranche records, the
+deferred acceptance.
+
+**THE HUSH-REVIEW GATE (the owner, 2026-12-14: "WE MUST RESOLVE THEM BEFORE WE PROCEED
+WITH ANYTHING ELSE"):** the full PQAI Phase-1 review is delivered in THEIR checkout —
+`../hushyourmoney/docs/PQAI-PHASE1-REVIEW-2026-12-14-NITO.md` — with every finding +
+concern + the six resolution asks. THE OPEN ITEMS: F1 (tierCanWithdraw contradicts the
+documented tiers-1-4 rule — tier 4's 500,000 > PHI 210,000 says withdrawable; the UI
+tier cards need the ruling), F2 (lastFlushHeight reports the GENESIS height when
+flushes === 0 — live on tiers 4/6/7), C1 (the queue-count drift invariants: flushes
+always exactly BATCH? misdirected-deposit handling?), C3 (the per-note withdrawable
+source of truth for Phase 2's deposit records), C4 (the mainnet-entry shape), F3 (their
+4c23929 shipped ZERO specs + turned master RED — the specs-with-every-tranche rule;
+our `ad72fbd` backfilled +19 tests + fixed their F0: queue.js called libauth's
+`sha256(...)` as a FUNCTION — the hash OBJECT is `sha256.hash(...)`, the form every
+working repo caller uses — the queue indicator was DEAD CODE as shipped, throwing at
+first call in the browser too). VERIFIED CLEAN on our side: the hash mirror is
+BYTE-FAITHFUL (both the wallet's hash.js AND the engine's Rust-pinned p12gl.mjs run
+over the engine's own 4-edge + counter-stream set: 54/54 agree, now hardcoded in
+pqai-hash.spec.js); our registry.js mirrors their canonical pool-registry.json 7/7
+tiers byte-identical; the FIXED queue indicator reads the live fleet (tiers 1/2/3/5:
+8 deposits + 1 flush each, queue empty; 4/6/7 fresh). The chipnet UI build (the PQAI
+fleet surface + the full-app audit) starts the moment the review is answered.
 
 **THE RULINGS (binding, 2026-12-12/13):** the engine is THIS workstream's assignment (the
 parallel team's only remaining task is the Quantum Vault — nothing Cauldron touches
@@ -1131,14 +1153,23 @@ pattern → broadcast via our Fulcrum seam) + the live-oracle fixture + 38 tests
 91.76% (above the floor).** Scratch probes (`.cauldron-*.mjs`) untracked ON PURPOSE.
 
 **THE RECEIVE-PAGE D-SERIES (the Aleo handoff §13.24 mission, interleaved):** D1 RULED +
-SIGNED OFF (no 4th BCH tab; BCH hidden from the main UI; the opt-in expanded reveal — the
-exact copy is in the Cauldron handoff §5). D2 RULED: MUSD DEFERRED (the tab keep-vs-drop
-is a T-C decision). D3/D4/D5: take LIVE at T-C.
+SIGNED OFF + SHIPPED (the collapsed line stablecoin-only; the opt-in expanded reveal).
+D2 RULED: MUSD DEFERRED — the tab KEEPS its place with the owner's exact copy: just
+**"MUSD v2 is coming soon"** (the rest dropped, 2026-12-14 — pinned in the spec). D3/D4/D5:
+unruled (D4's lean: keep BCH default on the Send rail — no change needed; D5's lean:
+contextual SHIELD only — already shipped that way).
 
-**NEXT: T-B** (the store module + the three legs, gated by the Settings flag; the
-auto-swap legs code-disabled until the acceptance passes) **→ T-C** (the UI: the reveal,
-the Advanced-Users-ONLY toggle, Send's BCH-swap assist, the D-rulings) **→ T-D** (the
-owner-funded mainnet micro-acceptance — ~$1 swaps, every tx pre-broadcast-gated).
+**SHIPPED:** T-A `be83577` (the lib + the verify-before-sign gate + 38 tests) → T-B
+`2826fe0` (the store + the three legs — openConn's receipt hook, LEG 1/2/3, the
+PUSD-only whitelist, ALL code-disabled behind `CAULDRON_ENGINE_ENABLED = false` until
+T-D; 21 tests) → T-C `fe11204` (the D1 reveal, the Advanced-Users-ONLY Settings toggle,
+Send's gated shortfall assist, +35 tests, + THE VISUAL-HARNESS FIX: the baseline's
+stale 10s facade wait had SILENTLY killed it — cold chrome boots parse the grown entry
+graph past 10s; now 45s, the baseline RE-CAPTURED, 28 PNGs) → `8b0a753` (the MUSD copy +
+the network-less-CI balance-refresh race fix) → `ad72fbd` (the PQAI spec backfill —
+THEIR Phase 1, our review remediation). **T-D (the owner-funded mainnet micro-acceptance
+~$1 swaps) DEFERRED to a future session (the owner, 2026-12-14: no BCH available). The
+engine flip stays code-disabled until it passes.**
 
 ## CURRENT MISSION (2026-12-12b, session end — UPDATED same night: MAINNET LIVE) — THE QUANTUM VAULT IS COMPLETE + PRODUCTION-LIVE: ALL SIX TRANCHES SHIPPED CI-GREEN, THE CHIPNET ACCEPTANCE PASSED, AND — ON THE OWNER'S MAINNET GO — THE FULL LIFECYCLE IS CONFIRMED ON MAINNET IN BLOCK 981,367
 

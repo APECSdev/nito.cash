@@ -246,3 +246,55 @@ moria.money already deep-links Cauldron swaps: `app.cauldron.quest/swap/<categor
 - GIT AT THIS HANDOFF: HEAD `be83577` (T-A), on top of the parallel team's `f0cbda0`
   (their quantum-vault v2 item 2 — their ONLY remaining workstream; never stage their
   files).
+
+## 10. STATUS UPDATE (2026-12-14, mid-mission — supersedes the plan in §7)
+
+**T-B SHIPPED (`2826fe0`)** — the store + the three legs: `store/modules/cauldron.js`
+(the metamask/aleo session class, state in the FUNCTION form — the quantumvault
+precedent), LEG 2 `maybeSwapReceipt` wired into openConn's live `address.subscribe`
+path (the `as` profile flag, DEFAULT ON — only `false` disables; the dust guard
+10,000 sats; the 3% slippage floor), LEG 3 `quoteSendAssist`/`performSendAssist`,
+LEG 1 `ensureGas` (the public seam for the OTHER workstreams — the Quantum Vault's
+deposit is the first mainnet caller; THEIR module wires it). The PUSD-only whitelist
+at the store layer; the v1 one-key rule (the biggest-PUSD single address); the whole
+`cauldron` key in persist.omit; App.vue initCauldron at boot. 21 spec tests. ALL
+code-disabled behind `CAULDRON_ENGINE_ENABLED = false` (pinned by its own spec) until
+T-D.
+
+**T-C SHIPPED (`fe11204`)** — the UI: D1's receive reveal (the collapsed line
+stablecoin-only + the opt-in "Also want to accept BCH? ▾" card with the signed-off
+copy + the cauldron.quest anchor), the Settings → Wallet "AUTO-SWAP INCOMING BCH INTO
+PUSD" toggle (default ON, "ADVANCED USERS ONLY", the honest coming note), Send's
+shortfall assist (gated invisible until the engine flip), +35 tests, AND THE VISUAL-GATE
+HARNESS FIX: the M3-era 10s facade wait in `scripts/visual-baseline.mjs` had gone STALE
+(the entry graph grew — quantum-vault + aleo + cauldron libs — and a COLD first chrome
+boot on the capped VM parses past 10s; the harness silently died at the first wait).
+Fixed to 45s; the baseline RE-CAPTURED (28 PNGs, 14 routes × light/dark — the route set
+grew with the concierge doors); the M3 probe 12/13 + zero pageerrors (the one failing
+probe assertion — ".input-base on Send" — PRE-EXISTES T-C, proven identical on the
+T-B dist).
+
+**THE MUSD COPY (the owner, 2026-12-14: `8b0a753`)** — the MUSD tab's collapsed line
+is now exactly "MUSD v2 is coming soon" (the rest dropped). **T-D DEFERRED (the
+owner, 2026-12-14: no BCH available at this time — a future session).**
+
+**THE CI RACE (found by the red-master investigation, fixed in `8b0a753`)** — the
+T-C send-assist spec raced the view's created()-balance refresh: on NETWORK-LESS CI
+the CoinGecko fetch hangs, the refresh lands AFTER the test seeds walletBalance, and
+the seeded value is OVERWRITTEN. Fix: the fast-resolving fetch stub (the
+metamask-settings pattern) in the spec's bootStore. THE LESSON: never rely on
+created()-async fetches settling before assertions on a network-less runner.
+
+**THE SESSION PIVOT (the owner, 2026-12-14)** — the fund-raise prep: "Chipnet must
+perform 100% perfectly" + **UI/UX ONLY** for the remainder. T-D stays deferred. THE
+HUSH PQAI PHASE-1 REVIEW (docs in THEIR checkout:
+`../hushyourmoney/docs/PQAI-PHASE1-REVIEW-2026-12-14-NITO.md`) is the GATE — the
+owner ordered ALL findings + concerns resolved BEFORE anything else proceeds. The
+open items for Hush: F1 (tierCanWithdraw vs the documented tiers-1-4 rule — tier 4
+500,000 > PHI 210,000 says TRUE), F2 (lastFlushHeight reports the genesis height with
+zero flushes), C1 (the queue-count drift invariants — always-exactly-BATCH flushes,
+misdirected-deposit handling), C3 (the per-note withdrawable source of truth), C4 (the
+mainnet-entry shape), F3 (specs with every tranche — their 4c23929 shipped zero specs
++ turned master red; our `ad72fbd` backfilled +19 tests + fixed their sha256.hash bug
+(F0 — the queue indicator was dead code as shipped). The chipnet UI build (the PQAI
+fleet surface + the full-app chipnet audit) starts the moment the review is answered.
