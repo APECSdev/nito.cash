@@ -298,3 +298,42 @@ mainnet-entry shape), F3 (specs with every tranche — their 4c23929 shipped zer
 + turned master red; our `ad72fbd` backfilled +19 tests + fixed their sha256.hash bug
 (F0 — the queue indicator was dead code as shipped). The chipnet UI build (the PQAI
 fleet surface + the full-app chipnet audit) starts the moment the review is answered.
+
+## 11. THE GATE RESOLVED + THE NEXT-SESSION MISSION (2026-12-14, session end — read this FIRST)
+
+**THE HUSH REVIEW CYCLE IS CLOSED**: our review → their response (their `72dafc9` —
+every ask answered with covenant citations, ALL VERIFIED against the engine source)
+→ our landing `e44a5f2` (F1 prose tiers 1-3 + the tier-4 ~44% fee disclosure; F2 the
+genesis-by-txid exclusion — VERIFIED LIVE, the zero-flush tiers read null; C4 the
+network-keyed `PQAI_POOLS = { chipnet: [...] }` seam LOCKED) → the closing records
+(`../hushyourmoney/docs/PQAI-PHASE1-REVIEW-RESPONSE-2026-12-14.md` theirs +
+PQAI-PHASE1-REVIEW-RESOLVED-2026-12-14-NITO.md ours, both pushed). GATE: 136 files /
+1,356 tests, 89.82% statements, CI + deploy green through `d8d03ea`.
+
+**THE RULINGS THAT BIND THE UI:** tiers 1-3 = deposits only; tier 4 (500k) =
+withdrawable BUT ~44% net cost — the card must disclose the fee; every mainnet tier
+(>= 10M) runs PHI at 2.1%. Flushes are ALWAYS exactly BATCH=8; a misdirected D-locked
+payment is tokenless + unconsumable — the wallet filter (folds in with the UI wiring):
+count only D-history txs whose output at the D locking carries the pool-category NFT
+(category = the pool's genesis txid). Phase 2's note record: `{ nk, r, C,
+queuePosition, depositTxid:vout }` → on the landing flush `{ leafIndex, withdrawable:
+true }` with `leafIndex = flushes_before x BATCH + queuePosition` (position captured at
+deposit; verified by walking the public deposit chain — the walk is the truth on
+disagreement); the notes ride OUR seal.js stack (Hush ships no wallet-side storage).
+
+**THE NEXT-SESSION WORK PLAN (in order):** (1) the full-app chipnet UI/UX audit (every
+view, the visual harness + the M3 probe as the gates — the baseline is fresh, 28
+PNGs); (2) the PQAI fleet surface (the tier cards over the fixed queue indicator — the
+live fleet: tiers 1/2/3/5 flushed, 4/6/7 fresh; C1's NFT filter + C5's Promise.all
+fold into queue.js with the wiring; tier-4 fee disclosure; lastFlushHeight renders
+only when flushes > 0); (3) Phase 2 deposits; (4) the Cauldron T-D acceptance when the
+owner has BCH (the engine flip ships after it passes).
+
+**TEST-CRAFT LANDMINES (this window):** the Button STUB + Vue-3 `@click.native`
+DOUBLE-FIRE (an undeclared-emits stub invokes the handler via BOTH the $emit AND the
+attrs fallthrough — count-sensitive pipeline tests call the VIEW METHOD directly, the
+send-assets house pattern); a created()-hook's async refresh can OVERWRITE a test's
+seeded component state on NETWORK-LESS CI (stub the fetch — the metamask-settings
+pattern, shipped in 8b0a753); the dev-host node_modules is STILL STALE (now also
+missing `@ledgerhq/hw-transport-webhid` — views.spec + store-facade.spec fail locally
+PROVEN pre-existing; namecheap is the authority).

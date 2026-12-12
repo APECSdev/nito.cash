@@ -1058,7 +1058,11 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
     Cash panel (delivery point + balance), each action's progress + result, the pool's chaingraph
     page, and the second wallet receiving the transfer note.
   WARNING: the dev-host
-  `apps/web/node_modules` is STALE (predates the `@sentry/vue` commit b529e76) — the glitchtip spec fails
+  `apps/web/node_modules` is STALE (predates the `@sentry/vue` commit b529e76 AND the
+  Ledger webhid install of 2026-12-11 — measured 2026-12-14: views.spec + store-facade.spec
+  fail LOCALLY on the unresolvable `@ledgerhq/hw-transport-webhid` import + the stale
+  libauth sha256 export shape; PROVEN identical on pristine HEAD — never chase these on
+  the dev host; the namecheap box is the authority) — the glitchtip spec fails
   LOCALLY until a frozen reinstall (needs the IPv4-forcing pnpm-11 workaround below); CI installs fresh and
   is green (6197668, deployed).
   The **local encrypted note store is DONE**
@@ -1086,7 +1090,7 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-12-14, session end) — THE CAULDRON DEX ENGINE: TRANCHES A+B+C ALL SHIPPED CI-GREEN (be83577 → 2826fe0 → fe11204 → 8b0a753); T-D (the mainnet acceptance) DEFERRED BY THE OWNER (no BCH at this time); THE SESSION PIVOTS TO CHIPNET 100% + UI/UX ONLY — GATED ON THE HUSH PQAI PHASE-1 REVIEW ANSWERS
+## CURRENT MISSION (2026-12-14, session end — THE GATE RESOLVED, THE BUILD IS THE MISSION) — CHIPNET 100% + UI/UX ONLY (the owner's fund-raise prep): the full-app chipnet audit, then the PQAI fleet surface; the Cauldron engine is ENGINEERING-COMPLETE (tranches A+B+C, T-D deferred) + the Hush PQAI Phase-1 review cycle is CLOSED
 
 **READ `docs/CAULDRON-ENGINE-HANDOFF-2026-12-12.md` FIRST in every Cauldron session** (§10
 is the current status) — the full dossier: the owner's rulings, the live-verified
@@ -1118,8 +1122,31 @@ called libauth's `sha256(...)` as a FUNCTION — the queue indicator was DEAD CO
 shipped). VERIFIED CLEAN: the hash mirror is BYTE-FAITHFUL (54/54 vs the Rust-pinned
 engine, hardcoded in pqai-hash.spec.js); our registry mirrors their canonical 7/7;
 the fixed indicator reads the live fleet (tiers 1/2/3/5: 8 deposits + 1 flush; 4/6/7
-fresh, lastFlushHeight null). **THE CHIPNET UI BUILD IS UNBLOCKED** (the full-app
-audit + the PQAI fleet surface).
+fresh, lastFlushHeight null). **THE CHIPNET UI BUILD IS UNBLOCKED — THE NEXT
+SESSION'S WORK PLAN, IN ORDER:** (1) THE FULL-APP CHIPNET UI/UX AUDIT — walk
+every view on chipnet (Splash/Setup/Dashboard/Send/Receive/History/Settings/
+Wallet/Concierge), catalog anything broken/ugly/dishonest, fix in batches
+(the visual-baseline harness + the M3 probe are the gates; the baseline was
+RE-CAPTURED 2026-12-13 — 28 PNGs); (2) THE PQAI FLEET SURFACE — the tier
+cards over the queue indicator: the tier-4 card must DISCLOSE THE ~44% FEE
+(the F1 ruling), `lastFlushHeight` renders only when `flushes > 0` (the F2
+patch), the C1 NFT misdirect filter + the C5 Promise.all fold into
+queue.js with the wiring, withdrawable tiers 1-3 = false, the live fleet:
+tiers 1/2/3/5 flushed (8 deposits + 1 flush each), 4/6/7 fresh; (3) PHASE 2
+DEPOSITS (no prover): the deposit = a plain D-covenant spend (~763 B, D + f
+from any UTXO), the note record `{ nk, r, C, queuePosition, depositTxid:
+vout }` per C3 (`leafIndex = flushes_before x BATCH + queuePosition`, verified
+by walking the public deposit chain — the walk is the truth), the notes
+ride OUR seal.js stack (C2 — Hush ships no wallet-side storage),
+randomLanes4 for the secrets; (4) the Cauldron T-D acceptance remains
+DEFERRED until the owner has BCH (the engine flip ships after it passes).
+TEST-CRAFT LANDMINES (this window): the Button STUB + Vue-3 `@click.native`
+DOUBLE-FIRE — an undeclared-emits stub invokes the handler via BOTH the
+$emit and the attrs fallthrough, so count-sensitive pipeline tests call the
+VIEW METHOD directly (the send-assets house pattern); a test seeding
+component state can be OVERWRITTEN by the created()-hook's async refresh on
+NETWORK-LESS CI — stub the fetch (the metamask-settings pattern, shipped in
+8b0a753).
 
 **THE RULINGS (binding, 2026-12-12/13):** the engine is THIS workstream's assignment (the
 parallel team's only remaining task is the Quantum Vault — nothing Cauldron touches

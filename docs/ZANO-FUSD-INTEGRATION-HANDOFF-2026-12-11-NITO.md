@@ -1785,8 +1785,9 @@ the plan). Status at this marker:
   conversion.
 - **D2 — RULED: MUSD DEFERRED.** MUSDv0/v1 are LEGACY and FORBIDDEN (MUSDv1 WAS HACKED);
   MUSDv2 is NOT LIVE (verified against moria.money's own bundle + the Cauldron indexer +
-  their 2026-12-10 X post — a 🛠️ staking teaser, not a launch). The MUSD tab
-  keep-vs-drop is taken at the Cauldron T-C.
+  their 2026-12-10 X post — a 🛠️ staking teaser, not a launch). The tab KEEPS its place
+  (T-C shipped) with the owner's exact collapsed copy: just **"MUSD v2 is coming soon"**
+  (the rest dropped, 2026-12-14).
 - **D3 / D4 / D5 — OPEN**, to be taken LIVE at the Cauldron T-C (the UI tranche).
 
 **The Aleo rail itself stays ENGINEERING-COMPLETE (§13.23) — unchanged by any of this.**
