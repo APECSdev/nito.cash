@@ -877,8 +877,13 @@ export default {
 
                 this.cameraError = true
 
-                /* GlitchTip alert. */
-                throw new Error(err)
+                /* NOTE (audit A6, 2026-12-14): NO re-throw — a missing or
+                   denied camera is an ENVIRONMENT condition, not an app
+                   error; the old `throw new Error(err)` ("GlitchTip alert")
+                   surfaced as an UNCAUGHT pageerror on every camera-less
+                   device while the graceful cameraError fallback above had
+                   ALREADY handled the UX. The console.error stays for the
+                   devtools trail. */
             }
         },
 

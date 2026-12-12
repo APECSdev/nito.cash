@@ -151,10 +151,10 @@ const tabButtons = (wrapper) => wrapper.findAll('nav button')
 /* The shared store boot (the receive-assets pattern). */
 const bootStore = () => {
     /* A mediaDevices shim so the mounted Send view's camera start takes
-       the SUCCESS path — a jsdom without mediaDevices would throw inside
-       startScanner, whose deliberate GlitchTip rethrow (existing app
-       code — the unhandledrejection IS the alert) would surface as an
-       unhandled-rejection error in the run. */
+       the SUCCESS path (a jsdom without mediaDevices would set cameraError
+       — the graceful fallback, no longer a rethrow since audit A6
+       2026-12-14 — but the SUCCESS path keeps this spec on the asset rail,
+       not the camera branch). */
     if (!navigator.mediaDevices) {
         navigator.mediaDevices = { getUserMedia: async () => ({ getTracks: () => [] }) }
     }
