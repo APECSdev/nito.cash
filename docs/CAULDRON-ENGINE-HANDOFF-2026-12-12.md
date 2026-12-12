@@ -337,3 +337,59 @@ seeded component state on NETWORK-LESS CI (stub the fetch — the metamask-setti
 pattern, shipped in 8b0a753); the dev-host node_modules is STILL STALE (now also
 missing `@ledgerhq/hw-transport-webhid` — views.spec + store-facade.spec fail locally
 PROVEN pre-existing; namecheap is the authority).
+
+## 12. THE FULL-APP CHIPNET AUDIT — RUN + CLEAN (2026-12-14, session end)
+
+**The audit's two halves are DONE and the findings are ALL SHIPPED CI-green**
+(a25cc7b → 219f9c9 → 1e4a5e9 → 7d83224 → 9da8a46, all pushed):
+
+**(1) THE SOURCE SWEEP — five findings:** A1+A2 the STALE pool gate copy (the
+multi6 "Awaiting the multi6 browser acceptance" line — that acceptance PASSED
+2026-12-11, so the line only ever rendered on MAINNET where it was wrong; the role2
+"proving-asset release is being finalized" line was the awaiting-assets era — both
+now honest, specs re-pinned); A3 the WizardConnect explorer link hardcoded MAINNET
+chaingraph.cash (now networks.js-aware, +the chipnet spec case); A4 the Settings
+chipnet row TOLD the user to use the faucet with NO link anywhere (now linked to
+https://chipnet.bch.ninja — verified serving a human PoW claim page); A5 **THE
+CROSS-NETWORK RECEIVER HOLE** — libauth's CashAddress parser is CONTEXT-FREE
+(bitcoincash: parses fine on chipnet and vice versa; the P2PKH lock is the same
+bytes), so a cross-network paste built + BROADCAST silently — sendCrypto now pins the
+active prefix + rejects with the honest reason (+2 rejection specs, both asserting
+the rejection lands BEFORE any chain IO).
+
+**(2) THE LIVE WALK — the new `apps/web/scripts/chipnet-audit.mjs`** (the m6
+machinery: chipnet-first restore, domcontentloaded gotos, the graceful-close rule;
+a REAL restored wallet on the REAL network; PNGs + report.json under
+scripts/.chipnet-audit/, gitignored): **28/28 assertions · 0 pageerrors · 0
+unexpected console errors — CLEAN.** THE FINDINGS IT FLUSHED OUT: A6 the Send
+camera re-throw (a PAGEERROR on every camera-less device — the catch set the graceful
+cameraError fallback THEN re-threw "GlitchTip alert"; re-throw removed, +2 specs);
+A7 **THE ALEO RECORD SCANNER WAS CORS-DEAD IN EVERY BROWSER** — edge.provable.com
+serves NO access-control-allow-origin (measured: HTTP 200 with Origin set, zero CORS
+headers), so the in-app USDCx record scan could NEVER have worked (the earlier
+acceptances ran node-side, no CORS; the EXPLORER is CORS-open, only the scanner is
+closed). THE FIX: our own Worker proxy — `/scanner/*` on prover.nito.cash forwards
+to edge.provable.com/api/scanner/* byte-for-byte + answers the preflight + CORS *;
+DEPLOYED (Worker caf9a6ee) + VERIFIED LIVE (the real scanner payload: key_id +
+public_key; the full preflight headers); account.js both networks re-pinned + the
+constants spec. The traffic is OPAQUE ciphertexts to the Worker (the scan protocol
+encrypts to the scanner's ephemeral pubkey — the same bytes Provable already sees).
+
+**CATALOG ITEM A8 (the owner's keep/kill DECISION — NOT auto-removed):** the Wallet
+view's NAKED VAULT section derives a SOLANA account from the BCH seed + fetches
+api.mainnet-beta.solana.com (the rate-limited PUBLIC mainnet RPC — it 403'd during
+the walk; caught + balanced as null; graceful). A legacy surface with no roadmap
+feature behind it — keep it or kill it, the owner's call.
+
+**ALSO SHIPPED WITH THE AUDIT:** the deploy-prover.sh rsync --delete HARDENED (it
+would have WIPED the VM's gitignored artifacts — the visual baseline PNGs, the
+.secrets wallet copies, NOTES/, the .m6-accept/.qv-accept/.chipnet-audit dirs —
+excluded now); the visual baseline RE-CAPTURED after the intentional settings drift
+(0.028%/0.010% settings-only, every other route 0.000%); the M3 probe 12/13 (the
+documented pre-existing input-base nit). **GATE:** 137 files / 1,361 tests, 89.83%
+statements / 91.75% lines on apecsdev-namecheap.
+
+**THE NEXT TRANCHES:** the PQAI fleet surface (§11's plan — the tier cards, the
+F1 fee disclosure, the C1 NFT filter + the C5 Promise.all folded into queue.js
+with the wiring), then Phase 2 deposits, then the A8 ruling, then the deferred
+Cauldron T-D acceptance when the owner has BCH.
