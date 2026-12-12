@@ -213,6 +213,33 @@ describe('inputs/Amount.vue', () => {
 
         expect(wrapper.emitted('unit-update')).toBeTruthy()
     })
+
+    it('created SURVIVES a failed ticker fetch (the CI unhandled-rejection killer: a rate-limited CoinGecko body has no price → getTicker rethrows; the created hook catches, marketValue stays 0)', async () => {
+        /* Capture unhandled rejections node-level (the exact failure shape
+           that killed CI run 48912875063: 1244/1244 tests green, 2 unhandled
+           rejections → the job red, the Pages deploy never ran). */
+        const unhandled = []
+        const onUnhandled = (reason) => unhandled.push(reason)
+        process.on('unhandledRejection', onUnhandled)
+
+        const realFetch = global.fetch
+        global.fetch = vi.fn(async () => ({ json: async () => ({}) }))
+
+        try {
+            const wrapper = mount(Amount)
+
+            /* Let the async created hook settle. */
+            await new Promise((resolve) => setTimeout(resolve, 0))
+
+            /* No unhandled rejection + the graceful zero (the fiat hint
+               degrades, the amount input keeps working). */
+            expect(unhandled).toEqual([])
+            expect(wrapper.vm.marketValue).toBe(0)
+        } finally {
+            global.fetch = realFetch
+            process.off('unhandledRejection', onUnhandled)
+        }
+    })
 })
 
 describe('popups/SeedVault.vue', () => {

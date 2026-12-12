@@ -161,9 +161,19 @@ export default {
         },
     },
     created: async function () {
-        /* Retrieve market value (in the user's selected fiat currency). */
-        this.marketValue = await this.getTicker('BCH', this.getFiatCurrency)
-        console.log('MARKET VALUE', this.marketValue)
+        /* Retrieve market value (in the user's selected fiat currency).
+           NOTE: a FAILED ticker fetch must not reject this created hook —
+           an unhandled rejection here kills CI runs (the CoinGecko
+           rate-limit body parses but has no price → getTicker rethrows)
+           and silently breaks the USD hint in real browsers. The History
+           created pattern: catch + log, marketValue stays 0 (graceful
+           degradation — the amount input works without the fiat hint). */
+        try {
+            this.marketValue = await this.getTicker('BCH', this.getFiatCurrency)
+            console.log('MARKET VALUE', this.marketValue)
+        } catch (err) {
+            console.error('Market value unavailable:', err) // eslint-disable-line no-console
+        }
     },
     beforeUnmount() {
         /* Set flag. */
