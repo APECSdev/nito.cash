@@ -1,10 +1,10 @@
-// apps/web/src/lib/pqvault/vault-tx.js
+// apps/web/src/lib/quantum-vault/vault-tx.js
 //
 // The PQAI vault transaction builders — vault CREATE/FUND, the hybrid
 // WITHDRAW, and the pure-PQ Q-DAY ESCAPE — authored clean-room from the
 // pqcash paper (bitcoincashresearch.org/t/2745 rev 3.1, "Universal Hybrid"
 // sections + the plug-in contract) with every signing convention pinned
-// byte-exact against the live mainnet oracle (tests/fixtures/pqvault/:
+// byte-exact against the live mainnet oracle (tests/fixtures/quantum-vault/:
 // fund efe37f6a…, hybrid spend aebd17ed…, escape 265b690d…).
 //
 // THE SIGNING MODEL (all three facts verified against the live spends):

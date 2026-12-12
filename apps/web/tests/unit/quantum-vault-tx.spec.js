@@ -1,4 +1,4 @@
-// apps/web/tests/unit/pqvault-tx.spec.js
+// apps/web/tests/unit/quantum-vault-tx.spec.js
 //
 // The PQAI vault tx-builder pins — the LIVE signing model (0x61 sighash, mid =
 // SHA256(preimage), the compound_sig/pk field map, the live Schnorr verify)
@@ -19,7 +19,7 @@ import {
   instantiateSha256,
   sha256,
 } from '@bitauth/libauth'
-import { slhKeygenSeeded, slhVerify } from '@/lib/pqvault/slhdsa128s.js'
+import { slhKeygenSeeded, slhVerify } from '@/lib/quantum-vault/slhdsa128s.js'
 import {
   buildVaultFundTx,
   buildVaultSighash,
@@ -31,9 +31,9 @@ import {
   PQ_TX_VERSION,
   vaultTxId,
   verifyVaultSpend,
-} from '@/lib/pqvault/vault-tx.js'
+} from '@/lib/quantum-vault/vault-tx.js'
 
-const FIXTURES = join(process.cwd(), 'tests/fixtures/pqvault')
+const FIXTURES = join(process.cwd(), 'tests/fixtures/quantum-vault')
 const ORACLE = join(FIXTURES, 'oracle')
 
 const bin = (hex) => Uint8Array.from(hex.trim().match(/../g).map((b) => parseInt(b, 16)))
@@ -57,7 +57,7 @@ const hybridSources = [{
   valueSatoshis: fundingTx.outputs[0].valueSatoshis,
 }]
 
-describe('pqvault tx — the LIVE signing model (the mainnet oracle)', () => {
+describe('quantum vault tx — the LIVE signing model (the mainnet oracle)', () => {
   let secp
 
   beforeAll(async () => {
@@ -109,7 +109,7 @@ describe('pqvault tx — the LIVE signing model (the mainnet oracle)', () => {
 const p2pkhLock = (publicKey) =>
   Uint8Array.from([0x76, 0xa9, 0x14, ...hash160(publicKey), 0x88, 0xac])
 
-describe('pqvault tx — the gold lifecycle (fresh keys, VM-gated)', () => {
+describe('quantum vault tx — the gold lifecycle (fresh keys, VM-gated)', () => {
   let secp
   let secpPriv, secpPub, altPriv, altPub
   let slhMain, slhEsc
@@ -306,7 +306,7 @@ describe('pqvault tx — the gold lifecycle (fresh keys, VM-gated)', () => {
   })
 })
 
-describe('pqvault tx — parameter validation', () => {
+describe('quantum vault tx — parameter validation', () => {
   it('deriveVaultParams rejects malformed keys', () => {
     const pub33 = new Uint8Array(33)
     const pub32 = new Uint8Array(32)

@@ -1,10 +1,11 @@
-# The PQVault mainnet byte-oracle (public chain data)
+# The upstream reference deployment's mainnet byte-oracle (public chain data)
 
-**What this is.** The canonical PQVault mainnet transactions — plus every on-chain component
+**What this is.** The canonical mainnet transactions of the upstream reference deployment
+(github.com/mainnet-pat/pq-vault, "PQVault") — plus every on-chain component
 extracted from them — captured as the byte-level ground-truth oracle for our CLEAN-ROOM
 in-app PQ vault implementation (`Schnorr + SLH-DSA-128s hybrid with Q-Day Escape`, scheme
 `100'`, per the owner's order 2026-12-11: implement from FIPS 205 + CHIP-2026-06 + the
-published PQVault docs/thread + the on-chain txs — NOT from vendoring pq-vault code, which
+published upstream docs/thread + the on-chain txs — NOT from vendoring pq-vault code, which
 ships without a LICENSE).
 
 **All of this data is public blockchain state**, pulled 2026-12-11 via the blockchair.com
@@ -36,7 +37,7 @@ lineage is real on-chain state: the same vault UTXO carries both paths.
 - **Escape:** out0 = 26,939 sats withdrawn, out1 = 0-sat 135 B OP_RETURN. Vault emptied.
   Fee **11,519 sats @ 1.147 sat/B**.
 
-## Verified byte-pins (on-chain extraction vs the published PQVault constants)
+## Verified byte-pins (on-chain extraction vs the published upstream constants)
 
 Every pin below was checked against the actual mainnet bytes at capture time (2026-12-11):
 

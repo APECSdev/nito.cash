@@ -1061,7 +1061,7 @@ esplora REST paths do NOT serve raw txs from this network; blockchair
 spend `aebd17ed…` → escape `265b690d…` ALL confirmed in block 980,918 (the escape
 provably spends the hybrid's own out1 — the two-branch lineage is live chain state), pure
 CashTokens spend `6302dd40…` @980,263. Every vin[0] scriptSig push + every output lock
-extracted to tests/fixtures/pqvault/oracle/ + the full provenance table. EVERY published
+extracted to tests/fixtures/quantum-vault/oracle/ + the full provenance table. EVERY published
 pin verified ON-CHAIN: the 317-B router HASH256 `c1a354f0…` (identical in both the spend
 and the escape), the 613-B slhdsa_cds_body SHA256 `8ecc835c…`, the 118-B escape_builder
 `6c7e005a…`, the 800-B filler all-zero, the compound sig 7,922 B =
@@ -1073,10 +1073,10 @@ out, vault emptied, fee 11,519) ≈ 1.15 sat/B.
 
 **TRANCHE 1 SHIPPED — 51b9ade, CI-green (CI, the real runner, is the authoritative gate;
 the shared VM flakes under the parallel team's load are advisory).**
-`apps/web/src/lib/pqvault/slhdsa128s.js` — the clean-room SLH-DSA-SHA2-128s
+`apps/web/src/lib/quantum-vault/slhdsa128s.js` — the clean-room SLH-DSA-SHA2-128s
 keygen/sign/verify authored from the FIPS 205 standard text itself (public domain; fetched
 + pdftotext'd — Algorithms 1-24, Section 11.2.1, Tables 1/2/3). THREE independent oracles,
-all green (`tests/unit/pqvault-slhdsa.spec.js`, 9/9):
+all green (`tests/unit/quantum-vault-slhdsa.spec.js`, 9/9):
 - the NIST ACVP `SLH-DSA-keyGen-FIPS205` tcId=1 KAT — keygen pk/sk BYTE-EXACT + the
   deterministic hedged SigGen signature BYTE-EXACT (sha256 `e65c96de…`);
 - **the live mainnet signatures** (from the byte-oracle fixtures): the real hybrid-spend
@@ -1119,16 +1119,51 @@ building the WC2 lane).
   pinned to 60s (was the 20s default — the renders-each-wallet-surface precedent; it
   passes 11/11 in isolation).
 
-**THE NEXT TRANCHE (2 — the script builders):** the 613-B `slhdsa_cds_body`, the 118-B
-`'HYB-MIG\x02'` escape_builder, the 56-B hybrid_prefix, and the 317-B router with OUR
-P2SH20 preamble — authored from FIPS 205 + CHIP-2026-06 + the on-chain bytes, pinned
-BYTE-EXACT against the oracle fixtures (the WOTS+/FORS-in-script semantics from the spec
-+ the published SHA256 pins as the parity gate). Then 3: the tx builder
-(create/deposit/withdraw/escape, two-pass placeholder signing — Schnorr is fixed-length so
-the fee is byte-identical across passes, pre-broadcast `createVirtualMachineBch2026` gate
-in both modes, our Fulcrum cluster); 4: the m/20561' derivation + the RAM-only store
-module (persist public metadata ONLY — the ledger-session pattern); 5: the Door 01 UI
-(option A); 6: the chipnet acceptance → then the mainnet GO ask.
+**TRANCHE 2 SHIPPED — 554551f, CI-green (22/22).** `apps/web/src/lib/quantum-vault/script.js`
+— the 317-B router (BOTH preamble variants), both unlocking wires (9,765/9,785 B), the
+vault locks, the 4 canonical modules with registry pins + integrity check; `hyb-mig.js` —
+the 'HYB-MIG\x02' digest (byte-exact vs the live esc_msg_hash). ALL builders BYTE-EXACT vs
+the oracle; THE VM GATE: the live hybrid spend re-verified from OUR assembled bytes in BOTH
+standard modes + the escape, + negative controls (the tampered-sig isolation: the digest
+recomputed over the mutated tx so ONLY the in-script SLH-DSA verify can catch it — it
+does; the strict-selector splice; non-zero filler; wrong-branch key).
+
+**TRANCHE 3 SHIPPED — 70ae9e0, CI-green (10/10).** `vault-tx.js` — deriveVaultParams
+(keys→router/lock/compoundPk in one call), the hybrid WITHDRAW + pure-PQ ESCAPE two-pass
+builders (byte-size-exact: every signature fixed-length → the placeholder-pass fee IS the
+final fee), buildVaultFundTx, verifyVaultSpend (the pre-broadcast gate), vaultTxId. THE
+SIGNING MODEL oracle-pinned before authoring: sighash 0x61 = ALL|FORKID|UTXOS (the
+compound_sig's trailing byte), mid = SHA256(preimage @ scriptCode = router) BYTE-EXACT vs
+the live push, ONE 64-B Schnorr satisfies BOTH opcodes (SHA256(mid) ≡ hash256(preimage))
+with the SLH leg signing that same digest; the escape signs the builder digest directly
+(it folds prevout SOURCE outputs only — provably no circularity across the two passes).
+THE GOLD LIFECYCLE VM-GATED: fresh keys → fund → withdraw (re-vaulting the change, the
+live spend's own pattern) → escape of the re-vaulted output — all verify TRUE both modes:
+**the on-chain verifier bytecode ACCEPTS our clean-room FIPS 205 signatures** (the tranche-1
+signer cross-validated beyond the ACVP vectors). Timing honesty: ~15 s/SLH-sign on CI-class
+HW (88 s on the loaded dev host, every phase timed); sign-bearing tests budgeted 240 s.
+
+**THE NAMING ORDER (the owner, 2026-12-12): the product is "QUANTUM VAULT" — NONE of the
+upstream's identifiers anywhere, INTERNAL PATHS INCLUDED.** Executed: `src/lib/pqvault/`
+→ `src/lib/quantum-vault/`, `tests/fixtures/pqvault/` → `tests/fixtures/quantum-vault/`,
+the three specs → `quantum-vault-*.spec.js`, every self-referential identifier reworded
+("the upstream reference deployment"). What REMAINS is provenance only — repo-path
+citations (github.com/mainnet-pat/pq-vault; "the pqcash/pq-vault repos ship without a
+license") + the single attribution line in PROVENANCE.md, which the clean-room record
+requires. The UI (Door 01) reads "Quantum Vault" with the honest descriptor subtitle
+(Schnorr + SLH-DSA hybrid · Q-Day Escape · scheme 100').
+
+**THE NEXT TRANCHE (4 — derivation + store):** `src/lib/quantum-vault/derivation.js` — the
+m/20561'/coin'/account'/100'/0'/index'/leg' hardened-only chain from the wallet's master
+entropy (coin 145'/1', legs 0' secp / 1' SLH-normal / 2' hidden escape; PQ seed48 =
+privateKey‖chainCode[0..16] → slhKeygenSeeded), reusing the app's scure-bip32 HDKey path
+(hdNodeFromEntropy + derivePath); + `src/store/modules/quantumvault.js` — the SESSION-ONLY
+store (omit 'quantumvault': keys re-derive from the seed, NOTHING key-shaped persists;
+lazy init on panel mount — 2 SLH keygens, the busy/loading state; actions: init /
+scanVaultUtxos (scripthash listunspent) / createVault (fund from the wallet's plain UTXOs,
+the sendCrypto input-selection seam) / withdraw / escape — each gated by verifyVaultSpend
+BEFORE the Fulcrum broadcast). Then 5: the Door 01 "Quantum Vault" UI; 6: the chipnet
+acceptance → the mainnet GO ask.
 
 ## CURRENT MISSION (2026-12-11c, session end) — LEDGER v1 + v1.1 SHIPPED (device test DELAYED); NEXT SESSION: THE 1ST PQAI VAULT — DECIDED: in-app `Schnorr + SLH-DSA (with Q-Day Escape)` vaults against the PQVault spec
 

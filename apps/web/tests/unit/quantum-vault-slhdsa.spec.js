@@ -1,14 +1,15 @@
 /**
- * apps/web/tests/unit/pqvault-slhdsa.spec.js
+ * apps/web/tests/unit/quantum-vault-slhdsa.spec.js
  *
  * The pin spec for the CLEAN-ROOM SLH-DSA-SHA2-128s signer
- * (src/lib/pqvault/slhdsa128s.js — authored from NIST FIPS 205, NOT vendored
+ * (src/lib/quantum-vault/slhdsa128s.js — authored from NIST FIPS 205, NOT vendored
  * from the unlicensed pq-vault repository).
  *
  * Three independent oracles:
  *   1. the OFFICIAL NIST ACVP `SLH-DSA-keyGen-FIPS205` tcId=1 known-answer
  *      vector (keygen byte-exact + the deterministic hedged SigGen pin);
- *   2. the LIVE PQVault mainnet signatures (tests/fixtures/pqvault/) — real
+ *   2. the LIVE mainnet signatures of the upstream reference deployment
+ *      (tests/fixtures/quantum-vault/) — real
  *      on-chain signatures under keys we do NOT hold: a correct independent
  *      implementation must verify them (hybrid branch: msg = SHA256(mid);
  *      escape branch: msg = the 'HYB-MIG' digest directly);
@@ -43,7 +44,7 @@ import {
   slhKeygenSeeded,
   slhSign,
   slhVerify,
-} from '@/lib/pqvault/slhdsa128s'
+} from '@/lib/quantum-vault/slhdsa128s'
 
 const hex = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)))
 const toHex = (b) => Array.from(b).map((x) => x.toString(16).padStart(2, '0')).join('')
@@ -51,7 +52,7 @@ const sha256Of = (b) => new Uint8Array(createHash('sha256').update(b).digest())
 const sha256Hex = (b) => createHash('sha256').update(b).digest('hex')
 
 const oracle = (name) =>
-  readFileSync(join(process.cwd(), `tests/fixtures/pqvault/oracle/${name}`), 'utf8').trim()
+  readFileSync(join(process.cwd(), `tests/fixtures/quantum-vault/oracle/${name}`), 'utf8').trim()
 
 /* Official NIST ACVP-Server `SLH-DSA-keyGen-FIPS205` tcId=1
  * (SLH-DSA-SHA2-128s, FIPS 205 Section 11.2 22-byte ADRS_c). */
@@ -65,11 +66,11 @@ const ACVP_MSG32 = hex('0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c
 const ACVP_ADDRND = hex('aabbccddeeff00112233445566778899')
 /* SHA256 of the official deterministic hedged signature over ACVP_MSG32 with
  * ACVP_ADDRND (cross-verified live byte-for-byte against @noble/post-quantum
- * by the PQVault suite; pinned here as the SigGen known answer). */
+ * by the upstream reference suite; pinned here as the SigGen known answer). */
 const ACVP_SIG_SHA256 = 'e65c96de7b0be6b1a5ba5023c3673cc2dca5101e7e2c212bc37747564fd11b92'
 
-/* The live PQVault mainnet oracle components (see
- * tests/fixtures/pqvault/PROVENANCE.md — public chain data, blockchair pull
+/* The live upstream mainnet oracle components (see
+ * tests/fixtures/quantum-vault/PROVENANCE.md — public chain data, blockchair pull
  * 2026-12-11, every pin verified on-chain). */
 const hybridCompoundSig = hex(oracle('hybrid-push0-7922B.hex')) // 0x40 || schnorr64 || slhdsa7856 || 0x61
 const hybridMid = hex(oracle('hybrid-push1-32B.hex'))
@@ -158,7 +159,7 @@ describe('slhdsa128s — the NIST ACVP tcId=1 known answers', () => {
   )
 })
 
-describe('slhdsa128s — the live PQVault mainnet oracle (real on-chain signatures)', () => {
+describe('slhdsa128s — the live upstream mainnet oracle (real on-chain signatures)', () => {
   it(
     'verifies the real mainnet HYBRID spend signature (msg = SHA256(mid))',
     () => {

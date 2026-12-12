@@ -1,4 +1,4 @@
-// apps/web/src/lib/pqvault/hyb-mig.js
+// apps/web/src/lib/quantum-vault/hyb-mig.js
 //
 // The 'HYB-MIG\x02' full-transaction commitment digest — the message the
 // Q-Day escape's pure-PQ leg signs (and what the on-chain 118-B 'ESC-BLD'
@@ -6,7 +6,7 @@
 // <3> OP_PICK OP_EQUALVERIFY). Authored from the pqcash paper's rolling-hash
 // definition (bitcoincashresearch.org/t/2745 rev 3.1, "Full-Transaction
 // Migration Escape Builder") and pinned byte-exact against the live mainnet
-// escape tx's esc_msg_hash fixture (tests/fixtures/pqvault/oracle/
+// escape tx's esc_msg_hash fixture (tests/fixtures/quantum-vault/oracle/
 // escape-push1-32B.hex).
 //
 // The digest (a 131-B preimage under SHA-256 — O(1) in input/output count for

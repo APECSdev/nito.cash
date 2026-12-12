@@ -1,9 +1,9 @@
-// apps/web/src/lib/pqvault/script.js
+// apps/web/src/lib/quantum-vault/script.js
 //
 // The PQAI vault script builders — the rev3.1 "Universal Hybrid + Q-Day Escape"
 // P2SH wrapper (scheme 100'), authored CLEAN-ROOM from the published pqcash
 // paper (bitcoincashresearch.org/t/2745, rev 3.1) + FIPS 205, pinned BYTE-EXACT
-// against the committed mainnet byte-oracle (apps/web/tests/fixtures/pqvault/).
+// against the committed mainnet byte-oracle (apps/web/tests/fixtures/quantum-vault/).
 // The four canonical modules below are PUBLIC ON-CHAIN artifacts — universal
 // constants with the same SHA-256 across every UTXO and contract per the
 // paper's Canonical Module Registry — extracted from the oracle fixtures, NOT
@@ -126,7 +126,7 @@ export const checkModuleIntegrity = () => {
   for (const [name, bytes] of checks) {
     const digest = sha256Hex(bytes)
     if (digest !== MODULE_SHA256[name]) {
-      throw new Error(`pqvault module integrity failure: ${{ name }} sha256 ${digest}`)
+      throw new Error(`quantum-vault module integrity failure: ${{ name }} sha256 ${digest}`)
     }
   }
   return true

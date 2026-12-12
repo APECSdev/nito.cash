@@ -1,8 +1,8 @@
-// apps/web/tests/unit/pqvault-script.spec.js
+// apps/web/tests/unit/quantum-vault-script.spec.js
 //
 // The PQAI vault script-builder pins — every canonical module against the
 // paper's registry, every builder BYTE-EXACT against the committed mainnet
-// byte-oracle (tests/fixtures/pqvault/), the 'HYB-MIG\x02' digest against the
+// byte-oracle (tests/fixtures/quantum-vault/), the 'HYB-MIG\x02' digest against the
 // live escape's esc_msg_hash, and THE VM GATE: the real on-chain spends
 // re-verified on the BCH_2026_05 virtual machine from OUR assembled bytes,
 // both standard modes, plus negative controls.
@@ -29,11 +29,11 @@ import {
   SLHDSA_CDS_BODY,
   SLHDSA_CDS_CORE,
   SLHDSA_INIT,
-} from '@/lib/pqvault/script.js'
-import { buildHybMigDigest } from '@/lib/pqvault/hyb-mig.js'
+} from '@/lib/quantum-vault/script.js'
+import { buildHybMigDigest } from '@/lib/quantum-vault/hyb-mig.js'
 
-const ORACLE = join(process.cwd(), 'tests/fixtures/pqvault/oracle')
-const FIXTURES = join(process.cwd(), 'tests/fixtures/pqvault')
+const ORACLE = join(process.cwd(), 'tests/fixtures/quantum-vault/oracle')
+const FIXTURES = join(process.cwd(), 'tests/fixtures/quantum-vault')
 
 const bin = (hex) => Uint8Array.from(hex.match(/../g).map((b) => parseInt(b, 16)))
 const readBin = (...parts) => bin(readFileSync(join(...parts), 'utf8').trim())
@@ -50,7 +50,7 @@ const hybridTx = txOf('tx-aebd17ed98e54d0175371052c1798bf49a47f300d8d4ae5be00a69
 const escapeTx = txOf('tx-265b690d764ea3ce0a16fd1600335a160d45468b3359b1f982993cdf03e44535.hex')
 const fundingTx = txOf('tx-efe37f6a1cd9b6d415e7c06c1671c41aae0b11a997d30406febc9f1f240649df.hex')
 
-describe('pqvault script — the canonical module registry (public on-chain constants)', () => {
+describe('quantum vault script — the canonical module registry (public on-chain constants)', () => {
   it('every embedded module matches its registry SHA-256 and size', () => {
     expect(HYBRID_PREFIX.length).toBe(56)
     expect(sha(HYBRID_PREFIX)).toBe(MODULE_SHA256.hybrid_prefix)
@@ -79,7 +79,7 @@ describe('pqvault script — the canonical module registry (public on-chain cons
   })
 })
 
-describe('pqvault script — prevout_0 (the 317-B router)', () => {
+describe('quantum vault script — prevout_0 (the 317-B router)', () => {
   it('rebuilds the live mainnet vault router BYTE-EXACT (aebd17ed / 265b690d share it)', () => {
     const router = buildPrevout0(ORACLE_VAULT)
     expect(router.length).toBe(317)
@@ -134,7 +134,7 @@ describe('pqvault script — prevout_0 (the 317-B router)', () => {
   })
 })
 
-describe('pqvault script — the unlocking wire (the byte-breakdown table)', () => {
+describe('quantum vault script — the unlocking wire (the byte-breakdown table)', () => {
   it('rebuilds the hybrid (<1>) scriptSig BYTE-EXACT (9,765 B)', () => {
     const unlock = buildHybridUnlockScript({
       compoundSig: readBin(ORACLE, 'hybrid-push0-7922B.hex'),
@@ -183,7 +183,7 @@ describe('pqvault script — the unlocking wire (the byte-breakdown table)', () 
   })
 })
 
-describe('pqvault script — the HYB-MIG\\x02 digest (the escape message)', () => {
+describe('quantum vault script — the HYB-MIG\\x02 digest (the escape message)', () => {
   it('recomputes the live escape esc_msg_hash BYTE-EXACT', () => {
     const sources = [{
       lockingBytecode: hybridTx.outputs[1].lockingBytecode,
@@ -261,7 +261,7 @@ const withUnlock = (tx, unlock) => ({
   inputs: tx.inputs.map((input, i) => (i === 0 ? { ...input, unlockingBytecode: unlock } : input)),
 })
 
-describe('pqvault script — the BCH_2026_05 VM gate', () => {
+describe('quantum vault script — the BCH_2026_05 VM gate', () => {
   it(
     'the LIVE hybrid spend verifies on-chain-equivalent from OUR assembled scriptSig (both modes)',
     () => {

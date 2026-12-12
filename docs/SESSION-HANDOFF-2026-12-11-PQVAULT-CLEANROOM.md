@@ -3,6 +3,12 @@
 Read this FIRST next PQ-vault session. The mission record lives in AGENTS.md ("CURRENT
 MISSION (2026-12-11d)"). This doc carries the deep recipes + the verification record.
 
+> **RENAME 2026-12-12 (the owner's order): the product is "QUANTUM VAULT" — none of the
+> upstream's identifiers, internal paths included.** The paths below predate the rename:
+> read `src/lib/pqvault/` as `src/lib/quantum-vault/` and `tests/fixtures/pqvault/` as
+> `tests/fixtures/quantum-vault/` (the specs are now quantum-vault-*.spec.js). This is a
+> DATED historical record — kept verbatim; AGENTS.md carries the live paths.
+
 ## 1. The binding decisions (the owner, this session)
 
 1. **CLEAN-ROOM** — implement from FIPS 205 + CHIP-2026-06 + their published docs/thread +

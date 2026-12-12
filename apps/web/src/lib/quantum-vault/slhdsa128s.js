@@ -1,5 +1,5 @@
 /**
- * apps/web/src/lib/pqvault/slhdsa128s.js
+ * apps/web/src/lib/quantum-vault/slhdsa128s.js
  *
  * SLH-DSA-SHA2-128s (NIST FIPS 205) — key generation, signing, verification.
  *
@@ -9,10 +9,11 @@
  * Table 2 (parameter sets). NOT vendored from the pq-vault repository, which ships
  * without a LICENSE.
  *
- * Pinning (the proof of correctness, in tests/unit/pqvault-slhdsa.spec.js):
+ * Pinning (the proof of correctness, in tests/unit/quantum-vault-slhdsa.spec.js):
  *   - the official NIST ACVP `SLH-DSA-keyGen-FIPS205` tcId=1 known-answer vector
  *     (seed48 → pk/sk byte-exact, deterministic hedged SigGen sig-hash pin);
- *   - the LIVE PQVault mainnet signatures (tests/fixtures/pqvault/) — a correct
+ *   - the LIVE mainnet signatures of the upstream reference deployment
+ *     (tests/fixtures/quantum-vault/) — a correct
  *     independent implementation must verify real on-chain signatures.
  *
  * Parameters (FIPS 205 Table 2, SLH-DSA-SHA2-128s):
