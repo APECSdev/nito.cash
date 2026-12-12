@@ -25,6 +25,11 @@ import {
     tierCanWithdraw,
 } from '@/lib/pool/pqai/registry.js'
 
+/* The C4 ruling (the Hush response, 2026-12-14): the registry is
+   NETWORK-KEYED — a mainnet tier is a different POOL, never a conditional
+   denomination; the chipnet list is the only live one today. */
+const CHIPNET = PQAI_POOLS.chipnet
+
 describe('lib/pool/pqai/registry.js — the seven-tier fleet', () => {
     it('pins the self-funding parameters', () => {
         expect(PQAI_PARAMS.batch).toBe(8) // the k=3 flush chunk
@@ -35,14 +40,21 @@ describe('lib/pool/pqai/registry.js — the seven-tier fleet', () => {
         expect(PQAI_PARAMS.network).toBe('chipnet') // the rehearsal network
     })
 
-    it('ships SEVEN tiers, 1..7, in order', () => {
-        expect(PQAI_POOLS.length).toBe(7)
-        expect(PQAI_POOLS.map((p) => p.tier)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    it('is NETWORK-KEYED (the C4 ruling): chipnet is the only live list, mainnet empty until staged', () => {
+        expect(Object.keys(PQAI_POOLS)).toEqual(['chipnet'])
+        expect(getPqaiPools('chipnet')).toBe(CHIPNET)
+        expect(getPqaiPools('mainnet')).toEqual([])
+        expect(getPqaiPools('unknown-net')).toEqual([])
+    })
+
+    it('ships SEVEN chipnet tiers, 1..7, in order', () => {
+        expect(CHIPNET.length).toBe(7)
+        expect(CHIPNET.map((p) => p.tier)).toEqual([1, 2, 3, 4, 5, 6, 7])
     })
 
     it('carries the ASCENDING D ladder on both networks', () => {
-        const chipnet = PQAI_POOLS.map((p) => BigInt(p.chipnetD))
-        const mainnet = PQAI_POOLS.map((p) => BigInt(p.mainnetD))
+        const chipnet = CHIPNET.map((p) => BigInt(p.chipnetD))
+        const mainnet = CHIPNET.map((p) => BigInt(p.mainnetD))
 
         /* Strictly ascending, every tier. */
         for (let i = 1; i < chipnet.length; i++) {
@@ -59,7 +71,7 @@ describe('lib/pool/pqai/registry.js — the seven-tier fleet', () => {
         const seenLockings = new Set()
         const seenGenesis = new Set()
 
-        for (const pool of PQAI_POOLS) {
+        for (const pool of CHIPNET) {
             /* The P2SH32 shape: aa20 <32 bytes> 87 (68 hex chars). */
             expect(pool.dLocking).toMatch(/^aa20[0-9a-f]{64}87$/)
             expect(pool.wLocking).toMatch(/^aa20[0-9a-f]{64}87$/)
@@ -76,31 +88,29 @@ describe('lib/pool/pqai/registry.js — the seven-tier fleet', () => {
         expect(seenGenesis.size).toBe(7)
     })
 
-    it('resolves one tier + the whole list', () => {
-        expect(getPqaiPool(3).tier).toBe(3)
-        expect(getPqaiPool(99)).toBeUndefined()
-        expect(getPqaiPools()).toBe(PQAI_POOLS)
+    it('resolves one tier + the whole list (the network-keyed seam)', () => {
+        expect(getPqaiPool('chipnet', 3).tier).toBe(3)
+        expect(getPqaiPool('chipnet', 99)).toBeUndefined()
+        expect(getPqaiPool('mainnet', 1)).toBeUndefined()
     })
 
-    it('gates withdrawals on the self-funding rule (the boundary pinned)', () => {
-        /* The tiers BELOW PHI (210,000) cannot self-fund a withdrawal. */
-        expect(tierCanWithdraw(getPqaiPool(1))).toBe(false) // 10,000
-        expect(tierCanWithdraw(getPqaiPool(2))).toBe(false) // 50,000
-        expect(tierCanWithdraw(getPqaiPool(3))).toBe(false) // 100,000
-
-        /* THE REVIEW FINDING: tier 4 (500,000) is ABOVE PHI, so the
-           function says TRUE — contradicting the header/README's
-           "tiers 1-4 do not offer withdrawals". Pinned as-shipped; the
-           Hush team resolves the intent (PHI vs the documented rule). */
-        expect(tierCanWithdraw(getPqaiPool(4))).toBe(true)
-
-        expect(tierCanWithdraw(getPqaiPool(5))).toBe(true)
-        expect(tierCanWithdraw(getPqaiPool(6))).toBe(true)
-        expect(tierCanWithdraw(getPqaiPool(7))).toBe(true)
+    it('gates withdrawals on the self-funding rule (the F1 ruling: tiers 1-3)', () => {
+        /* The F1 RULING (the Hush response, 2026-12-14): the CODE stands —
+           the old "tiers 1-4" prose was their arithmetic slip, corrected to
+           tiers 1-3 everywhere. Tier 4 (500k > PHI 210k) IS withdrawable —
+           fee-heavy (~44% net cost, the chipnet-only awkward band) — and the
+           UI must disclose the fee on its card. */
+        expect(tierCanWithdraw(getPqaiPool('chipnet', 1))).toBe(false) // 10,000
+        expect(tierCanWithdraw(getPqaiPool('chipnet', 2))).toBe(false) // 50,000
+        expect(tierCanWithdraw(getPqaiPool('chipnet', 3))).toBe(false) // 100,000
+        expect(tierCanWithdraw(getPqaiPool('chipnet', 4))).toBe(true) // 500,000 — the fee-heavy band
+        expect(tierCanWithdraw(getPqaiPool('chipnet', 5))).toBe(true)
+        expect(tierCanWithdraw(getPqaiPool('chipnet', 6))).toBe(true)
+        expect(tierCanWithdraw(getPqaiPool('chipnet', 7))).toBe(true)
     })
 
     it('computes the all-in deposit cost (D + f)', () => {
-        expect(depositCost(getPqaiPool(1))).toBe(10000n + 10000n)
-        expect(depositCost(getPqaiPool(7))).toBe(10_000_000n + 10_000n)
+        expect(depositCost(getPqaiPool('chipnet', 1))).toBe(10000n + 10000n)
+        expect(depositCost(getPqaiPool('chipnet', 7))).toBe(10_000_000n + 10_000n)
     })
 })

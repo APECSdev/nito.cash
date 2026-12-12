@@ -14,7 +14,9 @@
 //   the ~73k flush fee + the keeper surplus),
 //   PHI = 210,000 sats per note (the prepaid withdrawal fee: the payout is
 //   D - PHI; a tier cannot self-fund a withdrawal when D <= PHI — the
-//   chipnet tiers 1-4 are below it and DO NOT offer withdrawals),
+//   chipnet tiers 1-3 are below it and DO NOT offer withdrawals; tier 4
+//   (500k) passes but is fee-heavy, ~44% net cost — the chipnet-only
+//   awkward band; every mainnet tier (>= 10M) runs PHI at 2.1%),
 //   the W float anchor = 100,000 sats (the covenant enforces no genesis
 //   floor; the first flush funds the first withdrawal 8x over).
 //
@@ -38,7 +40,15 @@ export const PQAI_PARAMS = {
   network: 'chipnet' // the rehearsal network; mainnet entries arrive at launch
 }
 
-export const PQAI_POOLS = [
+// C4 (the Hush ruling, 2026-12-14): the registry is NETWORK-KEYED — a
+// mainnet tier is a different POOL (its own category/lockings/genesis),
+// never a network-conditional denomination on the chipnet entries. The
+// `mainnetD` fields inside the chipnet entries remain LADDER DOCUMENTATION
+// (the staged ladder, not selectable pools); the mainnet list lands here
+// with its own entries at launch. Consumers take the networkId they already
+// carry (the queue scan plumbs it).
+export const PQAI_POOLS = {
+    chipnet: [
   {
     tier: 1,
     chipnetD: 10000,
@@ -95,16 +105,22 @@ export const PQAI_POOLS = [
     wLocking: 'aa20eebbada117245e363ebed0887d207e26ebbeb13173974653f9738cf2442787f087',
     genesis: '8ca7a6443fa1e331d4321d49fdad00571df92632c0e0aca2b6a742a1158302d0'
   }
-]
+    ],
+}
 
-export function getPqaiPools () { return PQAI_POOLS }
+export function getPqaiPools (networkId) { return PQAI_POOLS[networkId] || [] }
 
-export function getPqaiPool (tier) { return PQAI_POOLS.find((p) => p.tier === tier) }
+export function getPqaiPool (networkId, tier) {
+    return (getPqaiPools(networkId) || []).find((p) => p.tier === tier)
+}
 
-// The withdrawal self-funding check: a tier can only offer withdrawals when
-// its D exceeds PHI (the payout D - PHI must be positive). The chipnet
-// tiers 1-4 fail this (their scaled D is below the real ~400k chain cost of
-// the proof); every mainnet tier (>= 10M) passes with room to spare.
+// The withdrawal self-funding check (the F1 ruling, 2026-12-14 — the code
+// stands, the old "tiers 1-4" prose was the Hush team's arithmetic slip,
+// corrected to tiers 1-3): a tier can only offer withdrawals when its D
+// exceeds PHI (the payout D - PHI must be positive). The chipnet tiers 1-3
+// fail this (D <= 210k) and offer deposits only; tier 4 (500k) passes but
+// is fee-heavy (~44% net cost — the chipnet-only awkward band); every
+// mainnet tier (>= 10M) passes with room to spare.
 export function tierCanWithdraw (pool) { return BigInt(pool.chipnetD) > BigInt(PQAI_PARAMS.phi) }
 
 // The per-deposit all-in cost: D + f.

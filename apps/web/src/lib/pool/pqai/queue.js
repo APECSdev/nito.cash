@@ -41,9 +41,14 @@ export async function scanPqaiQueue (cluster, pool) {
   const deposits = dHist.filter((t) => !wIds.has(t.tx_hash)).length // genesis + flushes touched BOTH
   const dIds = new Set(dHist.map((h) => h.tx_hash))
   const both = wHist.filter((h) => dIds.has(h.tx_hash))             // the genesis + the flushes
-  const flushes = both.length ? both.length - 1 : 0
+  /* F2 (the Hush ruling, 2026-12-14): exclude the genesis BY TXID — the
+     flush list is exact (the registry carries each pool's genesis txid),
+     so the flush count and the height can never disagree again;
+     lastFlushHeight is null until a REAL flush has happened. */
+  const flushList = both.filter((f) => f.tx_hash !== pool.genesis)
+  const flushes = flushList.length
   const queued = deposits - flushes * PQAI_PARAMS.batch
-  const lastFlushHeight = both.length ? Math.max(...both.map((f) => f.height)) : null
+  const lastFlushHeight = flushList.length ? Math.max(...flushList.map((f) => f.height)) : null
   return {
     tier: pool.tier,
     d: pool.chipnetD,
@@ -62,6 +67,6 @@ export async function scanPqaiQueue (cluster, pool) {
 export async function scanPqaiFleet (networkId) {
   const cluster = await getCluster(networkId)
   const out = []
-  for (const pool of getPqaiPools()) out.push(await scanPqaiQueue(cluster, pool))
+  for (const pool of getPqaiPools(networkId)) out.push(await scanPqaiQueue(cluster, pool))
   return out
 }
