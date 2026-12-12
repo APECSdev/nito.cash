@@ -30,7 +30,7 @@
                     Send ParyonUSD (PUSD) to this address — there is no separate PUSD address.
                 </template>
                 <template v-else>
-                    Moria USD (MUSD) v2 is coming soon — the v1 run has ended.
+                    MUSD v2 is coming soon
                 </template>
             </div>
 

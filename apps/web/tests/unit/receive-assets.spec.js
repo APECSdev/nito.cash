@@ -124,7 +124,7 @@ const tabButtons = (wrapper) => wrapper.findAll('nav button')
    the BCH facts live in the opt-in "Also want to accept BCH?" reveal. */
 const collapsedNote = (wrapper) => wrapper.findAll('div')
     .map((d) => d.text())
-    .find((t) => t.includes('no separate PUSD address') || t.includes('MUSD) v2 is coming soon'))
+    .find((t) => t.includes('no separate PUSD address') || t.includes('MUSD v2 is coming soon'))
 const acceptBchButton = (wrapper) => wrapper.findAll('button')
     .find((b) => b.text().includes('Also want to accept BCH'))
 
@@ -231,10 +231,11 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
             .find((t) => t.startsWith('bitcoincash:'))
         expect(musdAddress).toBe(pusdAddress)
 
-        /* The D2 ruling: v2 is not live — the coming-soon line, never a
-           "send MUSD now" instruction (v1 ended + was hacked). */
-        expect(collapsedNote(wrapper)).toContain('Moria USD (MUSD) v2 is coming soon')
+        /* The D2 ruling: v2 is not live — the owner's exact copy, nothing
+           else (no "send MUSD now" instruction; v1 ended + was hacked). */
+        expect(collapsedNote(wrapper)).toContain('MUSD v2 is coming soon')
         expect(wrapper.text()).not.toContain('send either to it')
+        expect(wrapper.text()).not.toContain('v1 run has ended')
 
         /* The MUSD reveal carries the honest v2-rides-it line. */
         await acceptBchButton(wrapper).trigger('click')

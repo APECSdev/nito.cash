@@ -175,6 +175,17 @@ const bootStore = () => {
     getClusterMock.mockReset()
     getClusterMock.mockResolvedValue(cluster)
 
+    /* The deterministic ticker (the metamask-settings pattern): the view's
+       created() refreshes walletBalance through getBalance -> the CoinGecko
+       ticker FETCH. On a networked runner the fetch fails fast and the
+       refresh settles during the mount flush — but on NETWORK-LESS CI the
+       fetch hangs until the stack gives up, the refresh lands AFTER the
+       assist tests seed walletBalance, and the seeded balance is OVERWRITTEN
+       (the live CI failure on 4c23929: the shortfall read 2000 sats — the
+       two-address cluster sum — instead of the seeded 1000). A fast-resolving
+       fetch stub pins the ordering everywhere. */
+    vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ 'bitcoin-cash': { usd: 500 } }) })))
+
     return store
 }
 
