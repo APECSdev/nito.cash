@@ -40,6 +40,6 @@ indicator makes the state honest at all times.
 The seven-tier mainnet fleet's genesis capital is ~2.5M sats (~$0.56) total — the
 W-anchor audit found the old design would have permanently locked ~333 BCH (~$83k)
 and the float-anchor ruling (live on chipnet) removed it entirely. A mainnet launch
-fund-raise covers the deposit/liquidity capital pushed through the pools —
-recoverable via withdrawals, net cost = the fees — and the operational runway, NOT
-pool anchors.
+fund-raise is ANOTHER TEAM'S LANE (not built, not ours); our deliverable to them
+is the cost picture only — the recoverable deposit/liquidity capital (net cost =
+the fees) and the operational runway, NOT pool anchors.
