@@ -1570,3 +1570,23 @@ contextual), ⭐ the DEX-watch (ALEO carriers on ChangeNOW/SimpleSwap/
 SideShift + Aleo-native swap programs), and the eventual first REAL
 mainnet send/shield (the funded-mainnet milestone — needs mainnet ALEO
 credits + the USDCx bridge).
+
+
+### 13.22 THE DEX-WATCH RESULT (2026-12-12, the §13.18 item 6 sweep)
+
+**NO ALEO CARRIER ON ANY OF THE THREE INSTANT-SWAP SERVICES** (live
+probes, 2026-12-12):
+· **ChangeNOW**: the v1 currency list (1,337 entries) carries ZERO aleo
+  tickers; the pair route (from_currency=aleo) 404s. NOT listed.
+· **SideShift**: the /api/v2/coins list (197 coins) — ZERO aleo entries.
+  NOT listed.
+· **SimpleSwap**: no public currency-list API (all candidate routes 404);
+  the coins page carries no aleo text; the market pair route 404s. No
+  positive evidence of listing — treat as NOT listed.
+
+CONSEQUENCE: the wallet's gas-acquisition copy stays correct — ALEO
+credits come from the EXCHANGES (Gate.io, MEXC — the recorded acquire
+flow) or the testnet faucet; there is still NO instant-swap rail. The
+watch stays OPEN as a standing re-check (re-probe the three carriers +
+the Aleo-native swap-program ecosystem — the deeper on-chain leg
+remains unexplored) at the next natural session boundary.
