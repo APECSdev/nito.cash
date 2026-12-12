@@ -67,6 +67,23 @@ one extra input (the token deposit being shielded), and an UNSHIELD keeps one ex
 output (the public payout). See
 [CHIPNET.md — the on-chain build record](https://github.com/APECSdev/pusd-shielded-pool/blob/master/CHIPNET.md).
 
+### The second privacy rail — USDCx on Aleo
+
+Nito.cash also carries the **first private stablecoin on Aleo**: **USDCx**, issued by
+**Circle** via xReserve and backed 1:1 by USDC. The wallet derives an Aleo account locally
+from your own seed (the spend key never leaves the device), receives shielded USDCx from
+any USDCx wallet, bridges in via xReserve, and **shields the public bridge balance into
+the private rail in one button** — all proving happens in-browser via SnarkVM.
+
+The full lifecycle passed a **funded end-to-end acceptance on-chain** (2026-12-11):
+bridge deposit → public balance → `transfer_public_to_private` (private Token record
+minted) → a **masked cross-account transfer** (sender, receiver, and amount all hidden)
+→ the recipient's wallet decrypted its record. Fees are flat and tiny (~4,600
+microALEO ≈ $0.00008 per transfer). The heavy proving keys (272 MB + 76 MB) are
+pre-synthesized once and mirrored at `prover.nito.cash/assets/`
+([aleo-keys-testnet-v1 + aleo-keys-mainnet-v1](https://github.com/APECSdev/nito.cash/releases))
+— a one-time download replaces a ~20-minute in-browser synthesis.
+
 ## Getting started
 
 Requires **Node 24** and **pnpm** (`corepack enable && corepack prepare pnpm@latest --activate`).
@@ -156,7 +173,9 @@ _and the list goes on and on..._
 
 Nito.cash integrates emerging technology that improves the privacy long sought after by
 the crypto community — including a Halo 2 / Orchard zero-knowledge proving service
-(`@nito.cash/prover`, live at `prover.nito.cash`) for shielded transitions.
+(`@nito.cash/prover`, live at `prover.nito.cash`) for shielded transitions, and the
+Circle **USDCx** private-stablecoin rail on Aleo (in-browser SnarkVM proving with
+pre-synthesized mirrored keys — see above).
 
 _Please visit __[r/NitoCash](https://reddit.com/r/NitoCash/)__ for the latest information regarding ongoing development._
 

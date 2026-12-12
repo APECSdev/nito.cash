@@ -28,7 +28,8 @@ backend server — the app runs entirely in the browser and talks to the BCH net
 | Errors         | `@sentry/vue@11`                            | GlitchTip (Sentry-protocol) — `src/plugins/glitchtip.js`; tracing at 1%, `attachProps: false` (wallet privacy), BrowserSession integration filtered out. |
 | Node polyfill  | `vite-plugin-node-polyfills` + `buffer`     | webpack 4 auto-polyfilled `Buffer`/`process`; Vite needs this for Ledger (+ any Node builtins in blockchain deps). |
 | Ledger (HW)    | `@ledgerhq/hw-app-btc@11.6.0`, `@ledgerhq/hw-transport-webusb@6.35.0` | See "Ledger Integration" below. |
-| Testing        | **Vitest** `@5.0.4` + `@vue/test-utils@2.5.1` + jsdom | 49 suites / 465 tests; coverage ratchet **89% lines/statements** hard floor (`vitest.config.js:78-81`), 90% TARGET in `codecov.yml` (measured 92.9% after the pool-builder work). Jest + `@vue/cli-plugin-unit-jest` REMOVED (Phase C). |
+| Aleo (USDCx)   | `@provablehq/sdk` + `@provablehq/wasm` (LITERAL per-network specifiers — rolldown rejects the alias forms) | The 2nd privacy-stablecoin rail — see "The Aleo USDCx Rail" below. The 21.8 MB SnarkVM wasm is fetched LAZILY (first USDCx surface open), never in the initial bundle. |
+| Testing        | **Vitest** `@5.0.4` + `@vue/test-utils@2.5.1` + jsdom | 127 suites / 1,243 tests; coverage ratchet **89% lines/statements** hard floor (`vitest.config.js:78-81`), 90% TARGET in `codecov.yml` (measured 89.83% statements / 91.86% lines after the USDCx rail). Jest + `@vue/cli-plugin-unit-jest` REMOVED (Phase C). |
 
 Full dependency list lives in `package.json`; the authoritative lockfile is `pnpm-lock.yaml`.
 
@@ -478,8 +479,10 @@ Items on the **immediate roadmap** (informed by a feature-parity review of the S
   (USDC on Ethereum), never for holding/using USDCx. **ALL original integration milestones are
   SHIPPED (2026-12-11) — the funded end-to-end acceptance PASSED on-chain: bridge → public
   balance → private conversion → masked cross-account transfer → recipient-side record decrypt
-  (§13.17 of docs/ZANO-FUSD-INTEGRATION-HANDOFF-2026-12-11-NITO.md). See the dedicated section
-  below for the current state.** MetaMask integration v1 SHIPPED (commits 9e4a859 + f246fea):
+  (§13.17 of docs/ZANO-FUSD-INTEGRATION-HANDOFF-2026-12-11-NITO.md) — AND the product surfaces
+  are LIVE in the app (the Send masked-transfer panel §13.19 + the Receive SHIELD card §13.20)
+  with BOTH networks' proving keys mirrored (§13.21). See the dedicated section below for the
+  current state.** MetaMask integration v1 SHIPPED (commits 9e4a859 + f246fea):
   EIP-1193 connect + live session + Settings UI + the 'Connect your wallet' modal row — the EVM
   side door for bridged assets.
 - **WalletConnect v2 — NOTED FOR A FUTURE INTEGRATION** (user's order, 2026-12-04, explicitly

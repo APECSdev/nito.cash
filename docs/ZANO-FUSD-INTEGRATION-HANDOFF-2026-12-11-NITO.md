@@ -1596,3 +1596,65 @@ flow) or the testnet faucet; there is still NO instant-swap rail. The
 watch stays OPEN as a standing re-check (re-probe the three carriers +
 the Aleo-native swap-program ecosystem — the deeper on-chain leg
 remains unexplored) at the next natural session boundary.
+
+
+### 13.23 THE FINAL SESSION STATE (2026-12-12, sixth session end — READ FIRST next session)
+
+**THE §13.18 MISSION QUEUE IS FULLY EXECUTED.** The commit chain of the
+window (all CI-green, all deployed — the Aleo tests rode every run):
+
+· `026fd01` — the SEND UI + the SHIELD surface in ONE commit (§13.19 +
+  §13.20: `lib/aleo/convert.js`, the store `convertUsdcx` +
+  `fetchUsdcxPublic` + `sendUsdcx`/`parseUsdcx` from the same session,
+  Send.vue's asset rail, Receive.vue's SHIELD card; 127 files / 1,242
+  tests green).
+· `4b3565f` — the Amount.vue created-hook CI-killer fix (the unhandled
+  getTicker rejection; the run-48912875063 postmortem + the
+  zero-unhandled-rejections regression pin).
+· `1df4df5` — the MAINNET KEY MIRROR complete (§13.21: both pairs
+  synthesized offline on namecheap, released `aleo-keys-mainnet-v1`,
+  Worker `e7cf5d30` serving all four byte-exact; the mainnet-freezelist-
+  EMPTY discovery).
+· `a1f94e5` — the DEX-watch result (§13.22: no ALEO carrier on any of
+  the three instant-swap services).
+· `51367a4` — the first docs sync (the AGENTS Aleo-section restructure +
+  the namecheap gate-box lesson + the USDCX-ALEO.md status + the §13.18
+  marker).
+
+**THE REMAINING QUEUE (the honest list):** (1) the receive-page redesign
+(the owner's model: stablecoins default; BCH behind the Cauldron swap;
+credits contextual — a design-decision-heavy item, take it fresh with the
+owner); (2) the first REAL mainnet send/shield (needs mainnet ALEO
+credits + a real USDCx bridge deposit — the golden path is fully wired:
+the mainnet mirror rows are LIVE, the freezelist proofs work from the
+empty root TODAY); (3) the standing DEX-watch re-check (the Aleo-native
+swap-program leg remains unexplored).
+
+**THE STANDING DISCIPLINES (unchanged + the new ones):** the §13.18
+discipline list REMAINS in force (the literal SDK specifiers, the
+positional fetchRemoteKeys, the per-weight priority rule, the
+state-changes-as-oracle confirmation rule, the scanner-lag UX note, the
+pull-index scanner). NEW this window: the wasm's record parser REJECTS
+small non-zero group literals (999987group fails; 0group + the big-nonce
+form parse); the program source route is `?source=true` returning a
+JSON-QUOTED body (LEO headers + AVM bodies — Program.fromString accepts
+it); the app libs' '@/' ALIAS imports do NOT resolve in plain node
+(inline the logic in scratch probes — the script must live INSIDE
+apps/web so the bare @provablehq specifiers resolve); a vi.fn() defaulting
+to undefined POISONS a store commit path (default the mocks); an
+unhandled rejection fails the WHOLE vitest run regardless of the test
+count (the Amount.vue lesson — never leave a floating promise in a
+created hook).
+
+**THE BOX FACTS (the operational state):** the apecsdev VM was
+UNTRUSTABLE this window (the parallel PQAI Rust prover at 174% CPU → 6
+spurious timing failures on a 47-min run) — `apecsdev-namecheap`
+(153.79.252.163, root, 8 CPU/11 GB, pnpm 9.15.4 + node v22.23.5) is the
+CLEAN GATE: tree rsync to /root/nito.cash → frozen install 13s (warm
+store) → the full suite + coverage in ~83s. ALWAYS `uptime`-check the VM
+before trusting a run there. The namecheap box also carried the mainnet
+key synthesis (333s + 115s single-threaded) + the GitHub release upload
+(the dev-host gh token passed one-shot via scp + deleted immediately).
+The synth scratch lives at /root/nito.cash/apps/web/.synth-mainnet-keys.mjs
++ /root/synth/{aleo-src,out} on namecheap (OUTSIDE the repo; the artifacts
+are IN the release, nothing else needed).
