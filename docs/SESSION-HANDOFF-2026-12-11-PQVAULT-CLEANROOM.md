@@ -150,7 +150,9 @@ escape time; normal spends never expose it (address-reuse safe). Escape spends c
 
 ## 8. Reference locations
 
-- Their repo (REFERENCE ONLY — no license, do not vendor): `/Workspace/apecsdev/pq-vault`
+- Their repo (REFERENCE + the 2026-12-12 public MIT grant on record — see §9; still do
+  not vendor while the LICENSE file is pending, and no need regardless — our port is
+  clean-room): `/Workspace/apecsdev/pq-vault`
   (dev host) + `~/apps/pq-vault` (VM, the 61/61 clone with the 2 timeout patches).
 - FIPS 205: re-fetch per §4. CHIP-2026-06 + the upstream pqcash spec
   (github.com/A60AB5450353F40E/pqcash) + the bitcoincashresearch thread (topic 2745) are
@@ -342,3 +344,38 @@ client.close is not a function; the stale vitest coverage-dir lock dies to
 **Suite: 133 files / 1,336 tests green; coverage 89.73% statements / 91.70% lines.**
 The v2 queue is COMPLETE: the midstate speedup, CashToken holdings, multi-account
 indexes, the re-key rotation.
+
+
+---
+
+# 9. THE LICENSING UPDATE + THE FINAL SOURCE REVIEW (2026-12-12, the closing session)
+
+**THE GRANT (verified live via the X syndication API):** @mainnet_pat, Dec 12 11:04 UTC —
+"@0xShomari assume it is mit, will add later" (status 2131706668153278464, the parent of
+the owner's reply 2131814950792528049). The repo itself STILL carries no LICENSE file
+(origin/master = the single "Init" commit, fetched the same day) — the grant is the
+public, dated, attributable statement; the artifact is pending. Our posture is unchanged
+and does not depend on the grant: clean-room authored, zero vendored code, PROVENANCE.md
+attribution.
+
+**THE FINAL SOURCE REVIEW (the design-review obligation, discharged under the grant):**
+- **The escape branch is sound** — gated by NOTHING weaker than SLH-DSA. The filler is a
+  VM-budget check; the SHA-256/HASH-256 pins bind script-OWNED bytecode (the ESC-BLD
+  builder, the ESC-CDS body, the hidden esc-pk hash); the OP_PICK(3) EQUALVERIFY binds
+  the builder digest to the signed value; the only secret-dependent check is the FIPS 205
+  verification. No locktime hatch, no secp-only path on branch <0>.
+- **The sighash framing confirmed** — the pure profile's inline BIP-143 0x61 serializes
+  FULL CashTokens (the TOKPREFIX function per input and output); the hybrid carries the
+  sighash byte in the witness (our compound-sig tail 0x61).
+- **The strict framing** — their core enforces 0x40 || 64-B BCH Schnorr; our compound
+  signature is the identical construction. The one-digest insight
+  (SHA256(mid) == hash256(preimage)) we derived independently is their audit's Theorem 1.
+- **The byte-identity cross-check** — our oracle-derived modules hash EQUAL to their
+  source constants: the escape builder 6c7e005a… (118 B), the hybrid prefix 17ebc58c…
+  (56 B), the CDS body 8ecc835c… (613 B). The clean-room port and the upstream are
+  provably the same contract their audits describe.
+- **The one delta** — the token-blind escape (§ the v2 addendum) remains the gap their
+  docs do not cover; a courtesy note to the author is owed when the owner wants it sent.
+
+**THE STANDING ORDER (the owner, 2026-12-12): NO MODEL ATTRIBUTION in our docs — the
+build tool is never documented.**

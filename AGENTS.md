@@ -1308,6 +1308,37 @@ store re-derived its keys + re-scanned the correct balance at every fresh boot.
   dies to `rm -rf coverage`; the vault-lock scripthash is DIGEST-reversed (not
   input-reversed). THE v2 QUEUE IS COMPLETE (speedup + holdings + multi-account +
   re-key).
+- **THE LICENSING POSTURE UPDATE (2026-12-12, the session's closing review — verified
+  live):** the upstream author GRANTED MIT IN PUBLIC — @mainnet_pat, Dec 12 11:04 UTC,
+  "@0xShomari assume it is mit, will add later" (x.com/mainnet_pat/status/
+  2131706668153278464 — the parent of the owner's FANTASTIC reply 2131814950792528049).
+  VERIFIED THE SAME DAY: the repo STILL carries no LICENSE file (origin/master = the
+  single Init commit, fetched fresh) — the grant is the public, dated, attributable
+  statement; the formal artifact is pending. OUR POSTURE IS UNCHANGED AND DOES NOT
+  DEPEND ON THE GRANT: clean-room authored, zero vendored code, PROVENANCE.md
+  attribution — what the grant adds is the explicit blessing of the docs+bytecode
+  reference use + de-risked future interop. THE FINAL SOURCE REVIEW (the obligation
+  from the 2026-12-11 design review, DISCHARGED under the grant — their actual sources
+  read in full): (1) **THE ESCAPE BRANCH IS SOUND** — gated by NOTHING weaker than
+  SLH-DSA: the 800-B filler is a VM-budget check, the SHA-256/HASH-256 pins bind
+  script-OWNED bytecode (the ESC-BLD builder, the ESC-CDS body, the hidden esc-pk
+  hash), the OP_PICK(3) EQUALVERIFY binds the builder digest to the signed value, and
+  the ONLY secret-dependent check is the FIPS 205 verification. No locktime hatch, no
+  secp-only path on branch <0> (secp exists only on branch <1>, ANDed). (2) **THE
+  SIGHASH FRAMING CONFIRMED** — their pure profile carries the inline BIP-143 0x61 with
+  FULL CashTokens serialization (the TOKPREFIX function per input/output); the hybrid
+  carries the sighash byte in the witness (our compound-sig tail 0x61). (3) **THE
+  STRICT FRAMING** — their core enforces 0x40‖64-B Schnorr (OP_SIZE 65 SPLIT →
+  OP_SIZE 64 NUMEQUALVERIFY + the 0x40 EQUALVERIFY): our compound signature is the
+  identical construction; the one-digest insight (SHA256(mid) ≡ hash256(preimage)) we
+  derived independently is their Theorem 1. (4) **THE BYTE-IDENTITY CROSS-CHECK** — our
+  oracle-derived modules hash EQUAL to their source constants: escape builder
+  6c7e005a… (118 B), hybrid prefix 17ebc58c… (56 B), CDS body 8ecc835c… (613 B) — the
+  clean-room port and the upstream are provably the same contract their audits
+  describe. THE ONE DELTA THEIR DOCS DO NOT COVER stays ours to report (the token-blind
+  escape, recorded with v2 item 2): a courtesy note to the author is owed whenever the
+  owner wants it sent. **THE STANDING ORDER (the owner, 2026-12-12): NO MODEL
+  ATTRIBUTION in our docs — the build tool is never documented.**
 - **THE DOCS:** `docs/SESSION-HANDOFF-2026-12-11-PQVAULT-CLEANROOM.md` (the deep recipes +
   the binding decisions; the completion addendum appended 2026-12-12). The tranche-by-tranche
   build record + the acceptance ledger live in the 2026-12-11c section below.

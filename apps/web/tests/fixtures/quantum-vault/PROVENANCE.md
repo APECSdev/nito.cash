@@ -8,6 +8,13 @@ in-app PQ vault implementation (`Schnorr + SLH-DSA-128s hybrid with Q-Day Escape
 published upstream docs/thread + the on-chain txs — NOT from vendoring pq-vault code, which
 ships without a LICENSE).
 
+UPDATE 2026-12-12: the upstream author granted MIT in public — "@0xShomari assume it is
+mit, will add later" (@mainnet_pat, Dec 12 11:04 UTC, x.com/mainnet_pat/status/
+2131706668153278464); the LICENSE file is still pending in the repo as of that day. Our
+posture is unchanged: this implementation is clean-room authored (never vendored), and
+the attribution lines above stand — the grant explicitly blesses the docs + on-chain
+bytecode reference use this port was built from.
+
 **All of this data is public blockchain state**, pulled 2026-12-11 via the blockchair.com
 public API (raw transaction endpoint) from the apecsdev VM. Every txid below was verified
 against the raw bytes at capture time (DSHA256 of the serialized tx, display-order reversed,
