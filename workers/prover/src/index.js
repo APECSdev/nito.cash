@@ -265,6 +265,23 @@ const RELEASE_ASSETS = {
     "https://github.com/APECSdev/nito.cash/releases/download/aleo-keys-testnet-v1/usdcx-transfer_public_to_private-testnet.prover",
   "usdcx-transfer_public_to_private-testnet.verifier":
     "https://github.com/APECSdev/nito.cash/releases/download/aleo-keys-testnet-v1/usdcx-transfer_public_to_private-testnet.verifier",
+  /* THE MAINNET PAIRS (2026-12-11, the aleo-keys-mainnet-v1 release):
+     synthesized OFFLINE (executeFunctionOffline + OfflineQuery — no network
+     witness; the live explorer-served program source) on the apecsdev-
+     namecheap box from the MAINNET wasm build. transfer_private proving key
+     271,594,300 B (sha256 3333240f…) — 333s single-threaded there;
+     transfer_public_to_private 76,368,364 B (sha256 5d31ccea…). Both
+     verifiers 673 B (de12f565… / 6eecf9c1…). These complete the mirror
+     tables' mainnet rows (lib/aleo/send.js + convert.js already point at
+     these URLs — they go LIVE with this pin + deploy). */
+  "usdcx-transfer_private.prover":
+    "https://github.com/APECSdev/nito.cash/releases/download/aleo-keys-mainnet-v1/usdcx-transfer_private.prover",
+  "usdcx-transfer_private.verifier":
+    "https://github.com/APECSdev/nito.cash/releases/download/aleo-keys-mainnet-v1/usdcx-transfer_private.verifier",
+  "usdcx-transfer_public_to_private.prover":
+    "https://github.com/APECSdev/nito.cash/releases/download/aleo-keys-mainnet-v1/usdcx-transfer_public_to_private.prover",
+  "usdcx-transfer_public_to_private.verifier":
+    "https://github.com/APECSdev/nito.cash/releases/download/aleo-keys-mainnet-v1/usdcx-transfer_public_to_private.verifier",
 };
 
 async function handleAsset(url) {

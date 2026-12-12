@@ -1494,3 +1494,79 @@ frozen-list acquisition (the non-empty root), the receive-page redesign
 (the owner's model: stablecoins default; BCH behind the Cauldron swap;
 credits contextual), ⭐ the DEX-watch (ALEO carriers on
 ChangeNOW/SimpleSwap/SideShift + Aleo-native swap programs).
+
+
+### 13.21 THE MAINNET KEY MIRROR — COMPLETE (2026-12-11, sixth session, third tranche)
+
+**§13.18 item 3 is DONE: both mainnet key pairs are synthesized,
+released, mirrored, and LIVE byte-exact** — the mirror tables' mainnet
+rows (lib/aleo/send.js + convert.js, written ahead in §13.19/§13.20) went
+live with the Worker pin + deploy, NO app-code change.
+
+· **THE SYNTHESIS (the recorded §13.16 recipe, mainnet build):**
+  `ProgramManager.executeFunctionOffline(pk, program, fn, inputs,
+  false, true, imports, null, null, url, QueryOption.offlineQuery(new
+  OfflineQuery(height, stateRoot)), edition, null)` — OFFLINE (no
+  network witness), on the apecsdev-namecheap box (root, node v22.23.5,
+  the repo tree copy at /root/nito.cash — the script ran from apps/web so
+  the bare @provablehq specifiers resolved; the '@/' ALIAS imports of the
+  app's own libs do NOT resolve in plain node — the freezelist proof
+  builder was INLINED).
+  · The program source: `GET {api}/program/usdcx_stablecoin.aleo
+    ?source=true` — a JSON-QUOTED body, LEO headers (imports/records/
+    structs) + AVM-instruction function bodies (the wasm's
+    Program.fromString accepts it — the conversion synthesis proves the
+    whole path). The 3 imports likewise (merkle_tree.aleo,
+    usdcx_multisig_core.aleo, usdcx_freezelist.aleo).
+  · The OfflineQuery pins (fetched live at run time): height
+    /latest/height + stateRoot /stateRoot/latest (the bech32m sr1… form —
+    the recorded landmine).
+  · The throwaway signer: PrivateKey.from_seed_unchecked(bytes 1..32) —
+    the function keys are circuit-deterministic; the signer is
+    irrelevant.
+· **THE NEW LANDMINE (probe-isolated): the wasm's record parser REJECTS
+  small non-zero group literals** — `999987group.public` → 'Failed to
+  parse input #2 (Token.record)' while `0group.public` and the
+  big-nonce form parse. The synthesis record uses the
+  acceptance-proven nonce shape.
+· **THE ARTIFACTS (both pairs synthesized in ONE script run):**
+  · transfer_private: .prover **271,594,300 B sha256
+    3333240fbc673dfac306306a0bba166f220c61ccb461142880f543bf3f378526**
+    (333s single-threaded on namecheap vs 1,171.5s for the testnet
+    analog on the VM — the box is ~3.5x faster) + .verifier 673 B
+    sha256 de12f565d673d347ae7396793515e0875a99eaa93a9223ae9218f4d05a006128.
+  · transfer_public_to_private: .prover **76,368,364 B sha256
+    5d31cceae3d5f142dbd828a80aa0eca74c2ba61a739d13011fa1bed26d9a73b9**
+    (115s) + .verifier 673 B sha256
+    6eecf9c191247399c565aaad75200dcfb39bb0532d4599fcf3d273af844b8f78.
+  Both size-match their testnet analogs (271,585,052 / 76,377,660).
+· **THE RELEASE:** `aleo-keys-mainnet-v1` (id 479074176) — the 4 assets
+  uploaded from namecheap via the GitHub API (datacenter-to-datacenter;
+  the dev host's gh token passed one-shot, deleted immediately after).
+  Both .verifier downloads verified byte-exact.
+· **THE MIRROR:** workers/prover/src/index.js + the 4 mainnet pins →
+  deployed from the apecsdev VM (wrangler, Worker version
+  **e7cf5d30**) → LIVE-VERIFIED byte-exact at
+  https://prover.nito.cash/assets/ (both verifiers + the FULL 272 MB
+  prover hashed through the mirror).
+
+**§13.18 ITEM 4 EFFECTIVELY CLOSED FOR THE CURRENT STATE — the MAINNET
+freezelist is EMPTY, proven from the root alone:** the live mainnet
+`freeze_list_root[1u8]` reads
+`3642222252059314292809609689035560016959342421640560347114299934615987159853field`
+— EXACTLY the SDK empty-tree fold (== the testnet root, §13.11) — and
+the synthesis run re-verified it live (the empty-fold gate passed +
+`getLeafIndices` returned the [1,1] bracket). The wallet's
+buildUsdcxFreezelistProofs([], …) path works on mainnet TODAY with no
+tree data. THE CAVEAT: when Circle ADDS the first frozen address the
+root CHANGES — the offline-from-empty proof breaks and the wallet needs
+the tree acquisition path (the §13.10 work item re-opens; the
+finalize's block_height_window + [2u8] rotation slot is the chain-side
+mitigation window).
+
+**REMAINING (the §13.18 queue):** the receive-page redesign (the owner's
+model: stablecoins default; BCH behind the Cauldron swap; credits
+contextual), ⭐ the DEX-watch (ALEO carriers on ChangeNOW/SimpleSwap/
+SideShift + Aleo-native swap programs), and the eventual first REAL
+mainnet send/shield (the funded-mainnet milestone — needs mainnet ALEO
+credits + the USDCx bridge).

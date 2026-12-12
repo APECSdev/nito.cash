@@ -390,22 +390,27 @@ FIRST in any Aleo session.**
   `QueryOption.offlineQuery(new OfflineQuery(h, sr1…))`, prove=false + cache=true → `getKeys()`);
   the SDK docstring's `fetchKeys` does not exist (the real API is `fetchRemoteKeys(proverUrl,
   verifierUrl, cacheKey)`, POSITIONAL); the record plaintext REQUIRES `_nonce`.
-- **Remaining**: the mainnet key pair mirror (executeFunctionOffline synthesis → release
-  aleo-keys-mainnet-v1 → Worker pins — both mirror tables' mainnet rows go live), the mainnet
-  frozen-list acquisition (the non-empty root cannot be inverted), the receive-page redesign per
-  the owner's model (stablecoins default; BCH hidden behind the Cauldron swap; credits surfaced
-  contextually), and ⭐ the DEX-watch (re-check ALEO carriers on ChangeNOW/SimpleSwap/SideShift +
-  Aleo-native swap programs). **THE SEND-PATH UI SHIPPED (2026-12-11, §13.19): Send.vue's
-  BCH|USDCx asset rail + the USDCx masked-transfer panel (the staged progress, the contextual
-  gas banners, the per-weight priority default) + the store action `aleo/sendUsdcx` (fresh scan
-  → largest covering record → gas fail-closed pre-flight → mirror-key build → broadcast).
-  THE RECEIVE-SIDE CONVERSION SURFACE SHIPPED SAME SESSION (§13.20): `lib/aleo/convert.js`
-  (the explorer balances-mapping read + transfer_public_to_private — the interface decoded from
-  the live bytecode, the self-shield receiver default, the fail-closed public-balance pre-flight)
-  + the store actions `fetchUsdcxPublic` (the aux pattern) + `convertUsdcx` (the full-balance
-  default; the gas gate on the PUBLIC credits account specifically) + Receive.vue's SHIELD
-  card (the bridge explainer, the staged rail that SURVIVES the zeroed balance, the retry
-  affordance).**
+- **Remaining**: the receive-page redesign per the owner's model (stablecoins default; BCH hidden
+  behind the Cauldron swap; credits surfaced contextually), ⭐ the DEX-watch (re-check ALEO carriers
+  on ChangeNOW/SimpleSwap/SideShift + Aleo-native swap programs), and the first REAL mainnet
+  send/shield (needs mainnet ALEO credits + the USDCx bridge). **THE SEND-PATH UI SHIPPED
+  (2026-12-11, §13.19): Send.vue's BCH|USDCx asset rail + the USDCx masked-transfer panel (the
+  staged progress, the contextual gas banners, the per-weight priority default) + the store
+  action `aleo/sendUsdcx` (fresh scan → largest covering record → gas fail-closed pre-flight →
+  mirror-key build → broadcast). THE RECEIVE-SIDE CONVERSION SURFACE SHIPPED SAME SESSION (§13.20):
+  `lib/aleo/convert.js` (the explorer balances-mapping read + transfer_public_to_private — the
+  interface decoded from the live bytecode, the self-shield receiver default, the fail-closed
+  public-balance pre-flight) + the store actions `fetchUsdcxPublic` (the aux pattern) +
+  `convertUsdcx` (the full-balance default; the gas gate on the PUBLIC credits account specifically)
+  + Receive.vue's SHIELD card (the bridge explainer, the staged rail that SURVIVES the zeroed
+  balance, the retry affordance). THE MAINNET KEY MIRROR COMPLETED THE SAME SESSION (§13.21):
+  both mainnet pairs synthesized OFFLINE on the apecsdev-namecheap box (transfer_private
+  271,594,300 B, 333s; conversion 76,368,364 B, 115s — the record-nonce landmine recorded),
+  released as `aleo-keys-mainnet-v1`, Worker `e7cf5d30` serves all four byte-exact at
+  prover.nito.cash/assets/. THE MAINNET FREEZELIST IS EMPTY, PROVEN FROM THE ROOT ALONE (the
+  live mainnet root == the SDK empty-tree fold == the testnet root — buildUsdcxFreezelistProofs
+  works on mainnet TODAY; the acquisition work item re-opens only when Circle freezes the first
+  address).**
 
 ## In-Flight: Responsive UI (Tablet + Desktop)
 
