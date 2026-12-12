@@ -81,7 +81,17 @@ export const ALEO_NETWORKS = {
         sdk: '@provablehq/sdk/mainnet.js',
         api: 'https://api.explorer.provable.com/v1/mainnet',
         apiBase: 'https://api.explorer.provable.com/v1',
-        scanner: 'https://edge.provable.com/api/scanner',
+        /* THE SCANNER PROXY (audit A7, 2026-12-14): Provable's hosted record
+           scanner (edge.provable.com/api/scanner) serves NO
+           access-control-allow-origin (measured: HTTP 200 with the Origin
+           header set, zero CORS headers) — every BROWSER call to it failed,
+           in production exactly like in dev, so the USDCx surfaces could
+           never scan records in-app. The scanner URL is now OUR CORS-open
+           proxy on prover.nito.cash (the proving-asset mirror's Worker,
+           /scanner/* → edge.provable.com/api/scanner/*); the traffic is
+           opaque ciphertexts (the scan protocol encrypts to the service's
+           ephemeral pubkey — the same bytes Provable already sees). */
+        scanner: 'https://prover.nito.cash/scanner',
         program: 'usdcx_stablecoin.aleo',
         freezelist: 'usdcx_freezelist.aleo',
     },
@@ -91,7 +101,7 @@ export const ALEO_NETWORKS = {
         sdk: '@provablehq/sdk/testnet.js',
         api: 'https://api.explorer.provable.com/v1/testnet',
         apiBase: 'https://api.explorer.provable.com/v1',
-        scanner: 'https://edge.provable.com/api/scanner',
+        scanner: 'https://prover.nito.cash/scanner',
         program: 'test_usdcx_stablecoin.aleo',
         freezelist: 'test_usdcx_freezelist.aleo',
     },

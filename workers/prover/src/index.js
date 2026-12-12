@@ -597,6 +597,67 @@ export default {
       }
     }
 
+    // ── THE ALEO RECORD-SCANNER PROXY (audit A7, 2026-12-14) ─────────────
+    // Provable's hosted record scanner (edge.provable.com/api/scanner)
+    // serves NO access-control-allow-origin (measured 2026-12-14: HTTP 200
+    // with the Origin header set, zero CORS headers), so every BROWSER call
+    // to it failed — in production exactly like in dev. The nito.cash
+    // USDCx surfaces (the Send panel's fresh-record scan, the Receive
+    // balance check) therefore could never reach the scanner from the app.
+    // The EXPLORER (api.explorer.provable.com) is CORS-open; only the record
+    // scanner is closed.
+    //
+    // This route forwards `/scanner/*` to
+    // `https://edge.provable.com/api/scanner/*` with method + body + query
+    // intact, answering the CORS preflight itself (the scanner's JSON POSTs
+    // trigger one). The traffic is OPAQUE to this Worker: the scan protocol
+    // encrypts the view-key registration to the scanner service's ephemeral
+    // public key (fetched from /pubkey) — the same ciphertexts Provable
+    // already sees; the proxy reads none of them and persists nothing.
+    if (url.pathname.startsWith("/scanner/")) {
+      if (request.method === "OPTIONS") {
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "access-control-allow-origin": "*",
+            "access-control-allow-methods": "GET, HEAD, POST, OPTIONS",
+            "access-control-allow-headers": "content-type",
+            "access-control-max-age": "86400",
+          },
+        });
+      }
+      try {
+        const upstream = new URL(
+          "https://edge.provable.com/api/scanner/" +
+            url.pathname.slice("/scanner/".length)
+        );
+        upstream.search = url.search;
+        const upstreamRequest = new Request(upstream, {
+          method: request.method,
+          headers: {
+            "content-type":
+              request.headers.get("content-type") || "application/json",
+          },
+          body: ["GET", "HEAD"].includes(request.method)
+            ? undefined
+            : await request.arrayBuffer(),
+        });
+        const upstreamResponse = await fetch(upstreamRequest);
+        const headers = new Headers(upstreamResponse.headers);
+        headers.set("access-control-allow-origin", "*");
+        headers.set("cache-control", "no-store");
+        return new Response(upstreamResponse.body, {
+          status: upstreamResponse.status,
+          headers,
+        });
+      } catch (e) {
+        return json(
+          { error: `scanner proxy error: ${e?.message ?? String(e)}` },
+          502
+        );
+      }
+    }
+
     if (url.pathname === "/health") {
       // Deliberately does NOT build the proving key: a health check must be
       // cheap, and keygen takes tens of seconds.

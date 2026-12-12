@@ -129,9 +129,14 @@ describe('lib/aleo/account — the pure edges + the verified-live constants', ()
     it('carries the verified-live Aleo/USDCx constants', () => {
         /* All three verified live 2026-12-11 (the explorer answered 200;
            the scanner /pubkey answered 200; the program is deployed with
-           token_info.decimals = 6). */
+           token_info.decimals = 6). THE SCANNER URL (audit A7, 2026-12-14):
+           the UPSTREAM (edge.provable.com/api/scanner) serves NO
+           access-control-allow-origin — measured with the Origin set — so
+           every BROWSER call failed (production included); the app now
+           points at OUR CORS-open proxy on prover.nito.cash (the Worker's
+           /scanner/* route forwards to the upstream byte-for-byte). */
         expect(ALEO_API_URL).toBe('https://api.explorer.provable.com/v1/mainnet')
-        expect(ALEO_SCANNER_URL).toBe('https://edge.provable.com/api/scanner')
+        expect(ALEO_SCANNER_URL).toBe('https://prover.nito.cash/scanner')
         expect(USDCX_PROGRAM).toBe('usdcx_stablecoin.aleo')
         expect(USDCX_DECIMALS).toBe(6)
     })

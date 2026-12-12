@@ -20,11 +20,22 @@ REMOTE="apecsdev"
 REMOTE_DIR="apps/nito.cash"          # under /home/apecs on the VM
 
 echo "==> [1/3] syncing workspace to ${REMOTE}:~/${REMOTE_DIR}"
+# NOTE (audit 2026-12-14): this rsync uses --delete, which REMOVES everything
+# on the VM that is not in the source tree. The VM carries gitignored
+# artifacts that must NEVER be wiped by a deploy: the .secrets/ copies
+# (the acceptance wallets), NOTES/, the visual BASELINE PNGs
+# (apps/web/scripts/.baseline — captured on the VM only, never synced),
+# and the acceptance/audit artifact dirs (.m6-accept, .qv-accept,
+# .chipnet-audit) + the scratch probes (.m3-probe.mjs, .*-*.mjs). Excluded
+# below; without these a prover deploy silently destroys them.
 rsync -az --delete \
   --exclude '.git' \
   --exclude 'node_modules' --exclude '**/node_modules' \
   --exclude 'apps/web/dist' --exclude 'apps/web/coverage' \
   --exclude 'workers/prover/target' \
+  --exclude '.secrets' \
+  --exclude 'NOTES' \
+  --exclude 'apps/web/scripts/.*' \
   ./ "${REMOTE}:${REMOTE_DIR}/"
 
 echo "==> [2/3] installing prover deps on ${REMOTE} (frozen lockfile, filtered)"
