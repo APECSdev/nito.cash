@@ -942,11 +942,13 @@ describe('views/Wallet', () => {
         const wrapper = mountView(Wallet)
         await new Promise((r) => setTimeout(r, 60))
 
-        /* The gate message: the stageLabel VERBATIM + the honest "opening
-           shortly" state + the live Chipnet pilot pointer. */
+        /* The gate message (audit 2026-12-14 honest copy): the stageLabel
+           VERBATIM + the released-assets state + the outstanding-funding
+           truth (the assets ARE mirrored; the web-platform acceptance is
+           the gate). */
         expect(wrapper.text()).toContain('Preview v0')
-        expect(wrapper.text()).toContain('proving-asset release is being finalized')
-        expect(wrapper.text()).toContain('Chipnet pilot is live now')
+        expect(wrapper.text()).toContain('proving assets are released')
+        expect(wrapper.text()).toContain('funding ask is outstanding')
     })
 
     it('G5 — renders the blank BUY button on a vended pool and dispatches the store buy', async () => {

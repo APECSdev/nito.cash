@@ -220,6 +220,21 @@ describe('WizardConnect payment', () => {
 
         wrapper.vm.txid = 'abc123'
 
+        /* Store-less default = mainnet (the audit 2026-12-14 network pin). */
         expect(wrapper.vm.explorerUrl).toBe('https://chaingraph.cash/tx/abc123')
+    })
+
+    it('routes the explorer link to the CHIPNET explorer when the wallet runs chipnet', () => {
+        const wrapper = shallowMount(WizardConnect, {
+            props: { active: true },
+            global: {
+                stubs: { teleport: true, Animation: true },
+                mocks: { $store: { getters: { 'profile/getNetwork': 'chipnet' } } },
+            },
+        })
+
+        wrapper.vm.txid = 'abc123'
+
+        expect(wrapper.vm.explorerUrl).toBe('https://chipnet.chaingraph.cash/tx/abc123')
     })
 })

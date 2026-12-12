@@ -200,12 +200,14 @@ describe('the multi6 wallet panel', () => {
         expect(wrapper.vm.multi6Error).toContain("recipient's 64-hex-character delivery point")
     })
 
-    it('hides the submit behind the registry gate (awaiting the browser acceptance)', async () => {
+    it('hides the submit behind the registry gate (the honest read-only copy, audit 2026-12-14)', async () => {
         const wrapper = mountWallet()
         await waitFor(() => wrapper.vm.multi6Pool)
 
         expect(wrapper.vm.multi6Pool.walletProverCompatible).toBe(false)
-        expect(wrapper.text()).toContain('Awaiting the multi6 browser acceptance')
+        expect(wrapper.text()).toContain('Read-only in this client')
+        expect(wrapper.text()).toContain('LIVE on Chipnet')
+        expect(wrapper.text()).toContain('owner-gated acceptance')
 
         /* the gate holds even with valid input. */
         wrapper.vm.multi6Amount = '500'

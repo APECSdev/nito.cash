@@ -140,9 +140,10 @@
                         @click.native="buyBlanksFromMachine"
                     />
                     <p v-if="!role2Pool.walletProverCompatible" class="mt-[8px] text-[12px] font-semibold text-warning-text leading-[18px]">
-                        {{role2Pool.stageLabel || 'This pool'}} — the proving-asset release is being
-                        finalized. Shielding opens here shortly; the Chipnet pilot is live now
-                        (Settings → Network → Chipnet).
+                        {{role2Pool.stageLabel || 'This pool'}} — the proving assets are released +
+                        mirrored (prover.nito.cash); the flows open after the web-platform
+                        acceptance (SHIELD → TRANSFER → UNSHIELD) runs against the live pool —
+                        the funding ask is outstanding.
                     </p>
                 </div>
 
@@ -283,7 +284,7 @@
                 <div class="mt-[12px]">
                     <Button v-if="multi6Pool.walletProverCompatible" :label="multi6SubmitLabel" :disabled="multi6Busy" @click.native="submitMulti6" />
                     <p v-else class="text-[12px] font-semibold text-warning-text leading-[18px]">
-                        Awaiting the multi6 browser acceptance (DS → T → E → U → DE against the live chipnet pool) — the registry flag flips only after that run.
+                        Read-only in this client — the multi6 lifecycle (DS → T → E → U → DE) is LIVE on Chipnet (the full acceptance passed 2026-12-11). This network's flows open when its per-pool program constants land + an owner-gated acceptance passes.
                     </p>
                 </div>
 

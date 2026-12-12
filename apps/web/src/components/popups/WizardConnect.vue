@@ -193,6 +193,7 @@ import { transactionToHex } from '@wizardconnect/core/hdwalletv1-serialize'
 
 import Animation from '@/components/Animation'
 import { getCluster } from '@/lib/bch/provider'
+import { getNetwork } from '@/lib/bch/networks'
 import {
     buildPaymentTransaction,
     deriveChainAddress,
@@ -652,8 +653,13 @@ export default {
         }
     },
     computed: {
+        /* Network-aware (audit 2026-12-14): chaingraph.cash serves BOTH
+           networks — the chipnet explorer lives at chipnet.chaingraph.cash
+           (the table in networks.js; the Transaction popup's pattern).
+           NULL-SAFE store-less (the unit mounts). */
         explorerUrl() {
-            return `https://chaingraph.cash/tx/${this.txid}`
+            const net = this.$store?.getters?.['profile/getNetwork'] || 'mainnet'
+            return `${getNetwork(net).explorerTx}${this.txid}`
         },
 
         /* The shared MetaMask session (store/modules/metamask.js).

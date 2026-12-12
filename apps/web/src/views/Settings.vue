@@ -74,7 +74,7 @@
                         </span>
                     </label>
 
-                    <p class="text-[13px] leading-[18px] text-fg-muted">Experimental test network for development — claim free coins from the Chipnet faucet. Your wallet reloads when you switch.</p>
+                    <p class="text-[13px] leading-[18px] text-fg-muted">Experimental test network for development — claim free coins from the <a href="https://chipnet.bch.ninja" target="_blank" rel="noopener noreferrer" class="underline text-primary">Chipnet faucet</a>. Your wallet reloads when you switch.</p>
 
                     <hr class="block w-[calc(100%+40px)] h-px mt-[20px] mb-[20px] -ml-[20px] bg-hr" />
                 </section>
