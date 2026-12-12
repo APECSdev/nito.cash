@@ -1765,3 +1765,28 @@ polish runs): golden `aleo1ja4vpq9q4wjws3tkwdwxcd0hvudyaake978lr5lg99lfzv3d5g8qw
 `aleo1psuefm2s98s2s4wjfg4p5ax5n6xpu2t0672ru9sfygzaeq8mfupsczf2sq` = 3 USDCx
 private. Acceptance txs: conversion `at17chvgn…r8dy`, private send
 `at192nxe…pfp3x` (CONFIRMED).
+
+---
+
+### 13.25 §13.24 STATUS (2026-12-12/13, the Cauldron session — cross-reference)
+
+**THE RECEIVE-PAGE MISSION IS IN FLIGHT, interleaved with the Cauldron DEX engine
+build** — the owner reassigned the engine to the same workstream and ruled the D-series
+as the UI tranche of that build. The authoritative record is now
+**`docs/CAULDRON-ENGINE-HANDOFF-2026-12-12.md`** (the rulings, the signed-off copy,
+the plan). Status at this marker:
+
+- **D1 — RULED + SIGNED OFF.** No 4th "BCH (via swap)" tab; BCH is hidden from the MAIN
+  UI; an opt-in "expanded" reveal carries the same-address fact + the auto-swap default
+  (honestly labeled "coming with the Cauldron integration") + the direction-neutral
+  cauldron.quest line. The exact copy is in the Cauldron handoff §5. The owner also
+  CORRECTED this handoff's D1 example sentence ("Paying in BCH? Cauldron swaps it to PUSD
+  before it lands") as directionally wrong — no copy may assert the un-built in-flight
+  conversion.
+- **D2 — RULED: MUSD DEFERRED.** MUSDv0/v1 are LEGACY and FORBIDDEN (MUSDv1 WAS HACKED);
+  MUSDv2 is NOT LIVE (verified against moria.money's own bundle + the Cauldron indexer +
+  their 2026-12-10 X post — a 🛠️ staking teaser, not a launch). The MUSD tab
+  keep-vs-drop is taken at the Cauldron T-C.
+- **D3 / D4 / D5 — OPEN**, to be taken LIVE at the Cauldron T-C (the UI tranche).
+
+**The Aleo rail itself stays ENGINEERING-COMPLETE (§13.23) — unchanged by any of this.**

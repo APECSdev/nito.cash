@@ -1,0 +1,248 @@
+# THE CAULDRON DEX ENGINE — SESSION HANDOFF 2026-12-12/13 (NITO, IN FLIGHT)
+
+**The living dossier of the Cauldron engine build — the owner's three-leg order that
+abstracts BCH out of the wallet UX. READ THIS FIRST in every Cauldron session.**
+Every external fact below was fetched/probed live (host curl/node, IPv4) on 2026-12-12;
+every repo fact cites file:line or commit. The Aleo rail's receive-page D-decisions
+(D1–D5, handoff `ZANO-FUSD-INTEGRATION-HANDOFF-2026-12-11-NITO.md` §13.24) are
+INTERLEAVED with this build — their status is §5 below.
+
+## 0. THE OWNER'S SESSION ORDERS (verbatim effect)
+
+1. **THE ENGINE IS THIS WORKSTREAM'S ASSIGNMENT.** "NO! THIS IS NOW YOUR ASSIGNMENT — THE
+   OTHER TEAM HAS NEARLY COMPLETED THEIR WORK AND THEY WILL NOT BE HANDLING ANYTHING TO DO
+   WITH CAULDRON. THEIR FINAL TASK IS ONLY THE QUANTUM VAULT." This supersedes every
+   "awaiting the parallel team's design" line in older docs.
+2. **THE NORTH STAR** (owner: "100% CORRECT!"): *"the user never holds BCH unless they
+   choose to — BCH is fully abstracted behind Cauldron on receive, gas, and send."*
+3. **THE THREE LEGS** (all owner-ruled):
+   - **Leg 1 — gas** (recorded 2026-12-11, AGENTS roadmap): stablecoin → BCH via
+     Cauldron.Quest whenever the wallet needs BCH for fees/fuel.
+   - **Leg 2 — receipt** (ruled this session): ALL non-stablecoin receipts auto-swap into
+     stablecoins, UPON RECEIPT, **DEFAULT ON**; a Settings option disables it, explicitly
+     labeled **"Advanced Users ONLY"**.
+   - **Leg 3 — send** (ruled this session): a user who wants to SEND BCH without holding
+     it swaps stable → BCH at the Cauldron DEX at send time.
+4. **THE STABLE-TARGET WHITELIST IS PUSD-ONLY.** "WE ARE NOT GOING TO INTEGRATE MUSDv0 OR
+   MUSDv1 — THEY ARE BOTH LEGACY. MUSDv1 WAS HACKED!! IF MUSDv2 IS NOT AVAILABLE, THEN WE
+   WILL DEFER THE INTEGRATION FOR A FUTURE SESSION." (v2 is NOT live — §6; MUSD is
+   DEFERRED.)
+5. **MAINNET, owner-funded, extra care:** "I CAN FUND IT WITH REAL BCH AND MUSD AS I DO NOT
+   BELIEVE THERE IS ANY TESTNET STABLECOINS FOR US TO WORK WITH. JUST BE EXTRA CAREFUL WITH
+   THE MAINNET ASSETS." (Correct: NO testnet/chipnet Cauldron pools exist — verified
+   across the Riften docs + the live indexer.)
+6. **The receive-page D1 ruling** (the §13.24 mission's first decision): no 4th BCH tab; BCH
+   hidden from the MAIN UI; an opt-in "expanded" reveal for users who specifically want to
+   accept BCH. The collapsed copy + the affordance + the reveal copy are SIGNED OFF (§5).
+7. **A standing correction the owner caught:** the handoff §13.24's suggested copy
+   "Paying in BCH? Cauldron swaps it to PUSD before it lands" was DIRECTIONALLY WRONG
+   (paying in BCH = the payment lands as BCH; the on-record Cauldron direction was the
+   stable→BCH leg). No copy may assert the un-built in-flight conversion. The signed-off
+   reveal copy (§5) asserts only verified facts.
+
+## 1. THE THREE-LEG MODEL
+
+| Leg | Trigger | Direction | Status |
+|---|---|---|---|
+| 1 — gas | wallet needs BCH for fees/fuel | stable → BCH | ordered (2026-12-11); engine = T-A shipped; wiring = T-B |
+| 2 — receipt | non-stablecoin lands at the address | BCH → stable, AUTO, default ON; Settings disable = "Advanced Users ONLY" | ordered (this session); wiring = T-B |
+| 3 — send | user sends BCH without holding it | stable → BCH at send time | ordered (this session); wiring = T-B |
+
+## 2. THE VERIFIED PROTOCOL FACTS (live-probed 2026-12-12)
+
+**The protocol** (docs.riftenlabs.com — Cauldron is Riften Labs' BCH DEX):
+- Pools are ON-CHAIN UTXOs: P2SH32 locks (`aa20<32B>87`, 35 B) holding `{sats, tokens}`.
+- The redeem: a 68-B two-branch covenant — `OP_DEPTH OP_IF OP_DUP OP_HASH160 <owner-pkh>
+  OP_EQUALVERIFY OP_CHECKSIG OP_ROT <introspection CMM body>` — spent by traders
+  **SIGNATURE-FREE** with a bare 69-B redeem push (`0x44` + the 68-B redeem).
+- 0.3% LP fee inside the pool math (see §3 — the docs' formula is misleading; the chain's
+  truth is pinned).
+- The live routed trade `668ae5efc9a8db4001284ee79d20a849e8df0026112206ee2e4e2c76da9925ac`
+  (43 in / 43 out): 41 pool inputs across 31 distinct PUSD pools + 2 trader funding inputs
+  (100-B Schnorr P2PKH unlocks); trader outputs = the bought tokens on a 657-sat dust
+  output + a BCH change output; NO fee output in that client's build.
+
+**The Router** — `wss://router.riften.net/v1/route` (official, BETA; Electrum-style
+JSON-RPC over one socket; no REST):
+- `route.quote` **LIVE-VERIFIED**: `{sell:"bch", buy:<PUSD>, amount:"100000", side:"buy"}`
+  → a REAL 48-pool route (input_amount 547,449,763 sats; pre/post prices 5396.23 → 5520.74).
+- `tx.build` → `{unsigned_tx_hex, source_outputs (index-aligned prevouts — the
+  WizardConnect whole-tx signing aids), inputs_to_sign (OUR funding indices only; the
+  covenant scriptSigs arrive PREFILLED — keep them, never reorder), fee_sats,
+  affiliate_fee_sats, miner_fee_sats, use_fee_sats, expected_output, route}`. Params:
+  funding `{txid, vout, value, script_hex, token?{category,amount}, unlocking_script_size?}`
+  (P2PKH defaults price our exact 100-B Schnorr unlock), `receive_addr`, `change_addr`,
+  `min_output` (sell-side slippage floor), `max_fee_bps` (token↔token guard, default 300).
+- `tx.broadcast` (same socket) or `POST https://broadcast.cauldron.quest/broadcast
+  {"tx": hex}` — or OUR OWN Fulcrum (the lib's injected seam).
+- Fees: router fee = a SEPARATE output ("read the actual fee from the build — do not
+  hard-code"); affiliate optional ≤3% (disclosure REQUIRED by their docs; we never request
+  it — verify.js rejects an unrequested one); delegation use fees (`use_fee_sats`); miner
+  fee separate. Their own mandate: "verify and sign it in the wallet."
+- Limits: 1024 conns / 32 per IP / 5-min idle / 1 MiB frames. Amounts = integer strings;
+  categories = DISPLAY-order hex.
+
+**The Indexer** — `https://indexer.cauldron.quest` (no auth, GET-only JSON):
+- 24 `/cauldron/` endpoints + `/tokenbch` + `/tokentoken` + `/oracle` + `/bcmr` + `/moria/v11`.
+- Live: `contract/count` = 3,779 active / 21,261 ended / 4,372,109 interactions.
+- **PUSD** (the REAL mainnet category `2469acc5afa4b10cb5b5c04afb89c3a3ffd61c5da9c01e26d00951cae2a02544`,
+  registry.js:115): **53 active pools, ~476.5 BCH TVL, 8.83M base units, $0.99944 AT PEG,
+  decimals 2** (on-chain BCMR "ParyonUSD", paryonusd.com) — the auto-swap target has live
+  liquidity TODAY. `/cauldron/pool/active?token=<cat>` returns the pool UTXOs
+  `{sats, tokens, txid, tx_pos, owner_pkh}`.
+- Token metadata carries `price_now_usd` per token (PUSD $0.99944; implied BCH ≈ $185).
+
+**CashLab** (`@cashlab/cauldron` + `@cashlab/common`, ISC, browser+node, third-party —
+hosseinzoda) exists as a client-side trade-construction alternative. NOT used in v1 (the
+Router builds; we verify + sign) — noted as the fallback path if the beta Router ever
+degrades.
+
+## 3. THE CMM CORRECTION + THE BYTE-ORDER LANDMINES
+
+**The docs' formula does NOT reproduce the chain.** docs.riftenlabs.com/cauldron/swap/
+says `kOutput = tokens × (satoshis − fee)`, `fee = |Δsats| × 0.03`, `kOutput ≥ kInput` —
+the live trade fails that test 0/41 (and with `× 0.003` still 23/41). The EMPIRICAL truth,
+machine-verified against the routed trade + its prevout `5a8f91d9…` (both decoded from
+blockchair):
+
+- **THE RAW CONSTANT PRODUCT NEVER DECREASES: `outTokens × outSats ≥ inTokens × inSats`**
+  — per pool-UTXO pair **41/41** AND per-pool aggregate **31/31**. The 0.3% LP fee
+  accrues TO the pool (its product grows with every trade); a bought-token output is
+  `floor(inT − 0.997 × inT×ΔS/outS)` (hand-verified on three live hops).
+- verify.js implements the raw-product invariant (never the docs' prose form).
+
+**Byte-order landmines (both settled EMPIRICALLY, 2026-12-12):**
+- `hash256(raw_tx_bytes)` = the internal order; the DISPLAY txid = its byte-reversal
+  (pinned: hash256 of the blockchair raw for `668ae5ef…` = `ac2599da…`, reversed = the
+  display id).
+- **libauth's decoded `outpointTransactionHash` is DISPLAY order** (the recorded AGENTS
+  landmine confirmed against chain: `hexToBin(displayTxid)` feeds libauth outpoints with
+  NO reversal).
+- **The Cauldron indexer's `txid` fields MIX conventions PER ENDPOINT**: pool/active
+  returns display order; tx/latest returns the INTERNAL (hash256-as-is) form (its trade
+  "b52f792b…" is the internal form of display txid `5a8f91d9…`). NEVER join indexer txids
+  against explorer/Fulcrum ids without normalizing. The engine avoids the problem: the
+  Router's `source_outputs` are index-aligned, and txid-critical paths go through our own
+  Fulcrum.
+
+## 4. TRANCHE A — SHIPPED (`be83577`, CI-gated, 9 files / 1,652 insertions)
+
+All NEW files — zero existing code touched:
+
+- `apps/web/src/lib/cauldron/router.js` — the wss JSON-RPC client (the nostr relay.js
+  pattern: per-id pending map, notifications aside, documented error shapes, timeouts,
+  transport-injectable for specs). `ROUTER_URL` pinned.
+- `apps/web/src/lib/cauldron/indexer.js` — the REST display client (active pools, BCMR
+  metadata + USD prices, current price) — fail-closed everywhere; the mixed-txid
+  landmine documented at the top of the file.
+- `apps/web/src/lib/cauldron/verify.js` — **THE VERIFY-BEFORE-SIGN GATE**: same-index
+  recreation + category match; the raw-product CMM; `inputs_to_sign` ⊆ OUR funding
+  (outpoint-exact: value, lock, token); prefilled covenant scriptSigs required; the
+  OUTPUT WHITELIST (pool recreations + our receive + our change + exactly the reported
+  fee output — nothing else; unrequested affiliates rejected); the bought-asset promise
+  (buy ≥ amount net of fees / sell ≥ min_output); miner fee actual==reported + the
+  size-bounded ceiling; the router-fee bps ceiling; token conservation (no minting).
+  Also exports `toLibauthSourceOutputs` (the wire→libauth prevout conversion, NFT data
+  included).
+- `apps/web/src/lib/cauldron/swap.js` — the orchestrator: `tx.build → verify → sign →
+  broadcast`. The funding-input signer: sighash **0x61 = SIGHASH_ALL|FORKID|SIGHASH_UTXOS**
+  (the vault-tx pattern; the Router's docs: a SIGHASH_UTXOS signature commits to every
+  prevout — pass the complete ordered sourceOutputs, token/NFT data included) producing
+  the canonical 100-B P2PKH Schnorr unlock (the exact shape the Router prices by default).
+  Broadcast via the injected seam (our Fulcrum in the store wiring). `quoteSwap` helper.
+  MAINNET-only note + the PUSD-only whitelist documented at the top.
+- `apps/web/tests/unit/cauldron-fixture.js` — the live-oracle fixture: a 1-pool swap
+  whose EVERY number is the routed trade `668ae5ef…`'s own (the real pool pair
+  182,791,763/33,945 → 182,980,998/33,910; the real covenant lock `aa20a64a6530…` + the
+  real 69-B redeem-push shape; the trader's 657-sat dust output).
+- `apps/web/tests/unit/cauldron-{router,verify,swap,indexer}.spec.js` — **38 tests**: the
+  LIVE quote/build/broadcast wire shapes pinned; **12 rejection paths** (one per broken
+  invariant); a REAL end-to-end swap (real golden-key signing; the covenant scriptSig
+  byte-identical post-sign; the broadcast hex decodes with the 100-B 0x61 unlock); the
+  fail-closed paths.
+
+**THE GATE: 131 files / 1,299 tests ALL PASSED on apecsdev-namecheap (144 s, load 0.01) —
+statements 89.74% / lines 91.76%, above the 89% floor.** The scratch probes
+(`apps/web/.cauldron-*.mjs`) are untracked ON PURPOSE — do not commit them.
+
+## 5. THE RECEIVE-PAGE D-SERIES RULINGS (the §13.24 mission, interleaved)
+
+- **D1 — RULED + SIGNED OFF.** No 4th BCH tab; BCH hidden from the main UI; an opt-in
+  "expanded" reveal. The exact signed-off copy:
+  - Collapsed (default): *"Send {{ParyonUSD (PUSD) / Moria USD (MUSD)}} to this address —
+    there is no separate {{PUSD/MUSD}} address."*
+  - Affordance: *"Also want to accept BCH? ▾"*
+  - Reveal: *"This ONE address receives BOTH Bitcoin Cash (BCH) and {{PUSD/MUSD}} — send
+    either to it. By default, incoming BCH is auto-swapped into {{PUSD}} (coming with the
+    Cauldron integration — disable in Settings; for advanced users only). Swapping between
+    BCH and {{PUSD}}? cauldron.quest"* (anchor).
+  - With MUSD deferred (§6), the MUSD TAB itself is a T-C decision (keep with a
+    "Coming soon (v2)" chip vs drop until v2 is live) — take it with the owner at T-C.
+- **D2 — RULED: MUSD DEFERRED** (v2 not live; v0/v1 forbidden). The tab question above is
+  the only residue.
+- **D3 (the testnet additional-assets list), D4 (the Send rail order), D5 (the SHIELD
+  prominence) — NOT YET RULED.** Take them LIVE at T-C. (My recorded leans: D4 keep BCH
+  default — Send answers "what do I have to spend"; D5 elevate the shield CONTEXTUALLY
+  only, never standing chrome.)
+
+## 6. THE MUSD DEFERRAL RECORD (all sources verified 2026-12-12)
+
+| Token | Category | Status (its own on-chain BCMR) | Cauldron liquidity |
+|---|---|---|---|
+| MUSDv0 | `4046913cba6b70b2214a048a3df92252849f481ffa1455ed7faf17243c36bf67` | "experimental run… ending May 30th 2025" | 3.09 BCH TVL |
+| MUSDv1 | `b38a33f750f84c5c169a6f23cb873e6e79605021585d4f3408789689ed87f366` | "MUSD v1. **Ended April 26, 2026.**" — **HACKED per the owner** | 48 pools, 84.2 BCH TVL, $1.0074 |
+| MUSDv2 | — | **NOT FOUND** — zero hits: the indexer (musd/moria/v2 searches), the Riften docs, moria.money's own 197-KB bundle (zero "v2" strings; the only category referenced is v1's; links to v1.moria.money, no v2 subdomain) | — |
+
+The X post (2026-12-10, @MoriaMoney, via the syndication API): *"🛠️ Staking in V2:
+@moriamoney ($MUSD) can be staked permissionless for Staked MUSD (sMUSD) that
+continuously earns yield from loan interest paid into the Moria Protocol."* — a
+construction-emoji FEATURE TEASER (the account rebranded "Moria Ⓜ️ V2"), NOT a launch.
+**The owner's rule applied: v2 not live → MUSD integration DEFERRED.** Re-open when a v2
+category exists on-chain (and pool it on Cauldron — note Riften = the Moria team, and
+moria.money already deep-links Cauldron swaps: `app.cauldron.quest/swap/<category>`).
+
+## 7. THE PLAN — T-B → T-C → T-D
+
+- **T-B — the store + the three legs** (`src/store/modules/cauldron.js`, the metamask/aleo
+  session-store pattern; the flag in `profile.f.*`): init (lazy, mainnet-only), the
+  receipt trigger (off the EXISTING `blockchain.address.subscribe` notifications —
+  openConn.js), the send-shortfall flow, the gas-guard swap, the FUNDING SELECTION (the
+  sendCrypto input-selection seam: tokenless UTXOs for buys; sold-token UTXOs + plain
+  sats for sells), the dust threshold (do not auto-swap amounts the fee eats), the
+  broadcast seam (our Fulcrum `provider.js`), ALL gated by the Settings flag. The
+  auto-swap legs stay code-disabled until the T-D acceptance passes.
+- **T-C — the UI**: D1's signed-off reveal (Receive.vue's PUSD/MUSD template), the
+  Settings toggle (default ON; the disable labeled "Advanced Users ONLY"; the honest
+  engine-status note), Send's BCH-swap assist (the shortfall affordance + the slippage
+  line), the swap progress rail (the Send USDCx staged-rail pattern), + the D3/D4/D5
+  rulings taken LIVE. Tailwind/M3 only; the receive-assets.spec family extended.
+- **T-D — the mainnet acceptance** (§8).
+
+## 8. THE MAINNET-SAFETY PROTOCOL (the owner's "EXTRA CAREFUL" order)
+
+- Every swap tx passes **verify.js BEFORE signing** — and the acceptance adds the
+  **pre-broadcast BCH-2026 VM gate** (the pool pattern) as a second opinion.
+- A **fresh dedicated acceptance wallet** (CSPRNG; the record outside the repo at
+  `/Workspace/apecsdev/.secrets/`); the owner funds it with ~$2–3 of BCH; the first live
+  swaps are ~$1.
+- Keys never leave the device; the Router receives only outpoints + scripts + addresses;
+  broadcast via our own Fulcrum.
+- The auto-swap legs ship DISABLED until the manual acceptance passes; the flag default
+  flips ON only in the release that ships the engine.
+- Every acceptance txid decoded from chain + recorded (the byte-oracle pattern; the first
+  real `tx.build` becomes a golden fixture — `tests/unit/cauldron-fixture.js` gains the
+  live pair).
+- Explicit-path staging only (the shared tree); one task = one commit + push.
+
+## 9. THE STANDING DISCIPLINES + BOX STATE
+
+- The clean gate = `apecsdev-namecheap` (uptime-check first; 131 files / 1,299 tests /
+  144 s this session). The VM stays the build host + visual-baseline host.
+- The frozen lockfile (NO new deps in T-A — zero manifest changes); CI (Node 24 + pnpm 10)
+  is the deploy gate; unhandled rejections kill the whole vitest run.
+- The wallet discipline: credits contextual; persistent banners never toasts; the QR plate
+  native black-on-white; direct-path imports for header/popup children; the coverage
+  ratchet 89%.
+- GIT AT THIS HANDOFF: HEAD `be83577` (T-A), on top of the parallel team's `f0cbda0`
+  (their quantum-vault v2 item 2 — their ONLY remaining workstream; never stage their
+  files).

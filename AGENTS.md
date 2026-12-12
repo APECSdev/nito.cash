@@ -467,16 +467,21 @@ Items on the **immediate roadmap** (informed by a feature-parity review of the S
   connection / signing requests). Closely related: **Cauldron in-wallet token swaps** and
   **multi-fiat pricing** (144 currencies).
 - **THE BCH REQUIREMENT GETS ABSTRACTED — auto-swap via the Cauldron.Quest DEX** (owner's
-  direction, 2026-12-11, co-designed with the parallel integration team): the wallet will
-  swap stablecoin → BCH via https://Cauldron.Quest whenever additional BCH is needed for
-  fees/fuel — for BOTH the NITO shielded side and the transparent stablecoin side. The
-  honest in-pool BCH guard ("the U carve (61000 sats) exceeds the wallet's in-pool BCH note —
-  top up first (T)") becomes an automatic swap + T instead of a manual faucet/top-up; the
-  user never needs to hold BCH to use the stablecoins.
-- **"Coming Soon" stablecoin** — exactly ONE additional stablecoin is signalled as Coming Soon.
-  **MUSD** (Moria Protocol, a BCH CashTokens stablecoin) is the recommended pick for technical
-  coherence (same chain / same CashTokens standard as PUSD); fUSD (Zano) is the "exploring"
-  cross-chain alternative. **Decision pending.**
+  direction 2026-12-11; REASSIGNED + EXTENDED 2026-12-12 — see the Cauldron CURRENT
+  MISSION section + `docs/CAULDRON-ENGINE-HANDOFF-2026-12-12.md`): the wallet swaps
+  stablecoin → BCH via https://Cauldron.Quest for fees/fuel AND at send time, and
+  auto-swaps ALL non-stablecoin receipts into stables (default ON; the disable is for
+  advanced users only) — the user never holds BCH unless they choose to. THE ENGINE CORE
+  IS BUILT + CI-GREEN (tranche A, `be83577`): the Router client, the verify-before-sign
+  gate, the swap orchestrator. Target whitelist: PUSD-only (MUSD deferred — v1 was
+  hacked, v2 not live).
+- **"Coming Soon" stablecoin — MUSD, DEFERRED (ruled 2026-12-12):** MUSDv0/v1 are LEGACY
+  and FORBIDDEN as integration targets (**MUSDv1 WAS HACKED**; both protocol runs ended
+  per their own on-chain BCMRs). MUSDv2 is NOT LIVE (verified: moria.money's bundle
+  references only v1's category; the Cauldron indexer has no v2 token/pool; the
+  2026-12-10 X post is a 🛠️ staking teaser). Per the owner's rule, the integration DEFERS
+  to a future session — re-open when a v2 category exists on-chain. (fUSD/Zano: dropped
+  entirely — the ZANO handoff §12.4.)
 - **USDCx (Aleo) ADOPTED as the 2nd privacy stablecoin rail** (user's order, 2026-12-04):
   COMPLEMENTARY to the BCH-native pool — USDCx for mainstream private-USD, the BCH pool for
   BCH-native privacy (the framing in docs/USDCX-ALEO.md). It is an Aleo-NATIVE ZK asset
@@ -1081,6 +1086,60 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
+## CURRENT MISSION (2026-12-12c, IN FLIGHT) — THE CAULDRON DEX ENGINE: THE BCH ABSTRACTION (the owner's three-leg order); TRANCHE A SHIPPED (be83577); T-B (store + the legs) → T-C (UI + the D-rulings) → T-D (the mainnet acceptance)
+
+**READ `docs/CAULDRON-ENGINE-HANDOFF-2026-12-12.md` FIRST in every Cauldron session** — the
+full dossier: the owner's rulings, the live-verified protocol facts, the CMM correction,
+the byte-order landmines, the T-A ship, the remaining plan.
+
+**THE RULINGS (binding, 2026-12-12/13):** the engine is THIS workstream's assignment (the
+parallel team's only remaining task is the Quantum Vault — nothing Cauldron touches
+them; this SUPERSEDES the older "awaiting the parallel team's design" lines). The north
+star: "the user never holds BCH unless they choose to — BCH is fully abstracted behind
+Cauldron on receive, gas, and send." The three legs: (1) GAS — stable→BCH for fees/fuel;
+(2) RECEIPT — ALL non-stablecoin receipts auto-swap into stables, DEFAULT ON, the
+Settings disable labeled "Advanced Users ONLY"; (3) SEND — swap stable→BCH when the user
+sends BCH without holding it. **THE STABLE-TARGET WHITELIST IS PUSD-ONLY**: MUSDv0/v1 are
+LEGACY and FORBIDDEN (MUSDv1 WAS HACKED; both runs ended per their own on-chain BCMRs);
+MUSDv2 IS NOT LIVE (verified against moria.money's bundle, the indexer, and their X
+post) → MUSD is DEFERRED to a future session. MAINNET-ONLY v1 (no testnet pools exist) —
+the acceptance is owner-funded micro-swaps under the extra-careful protocol (handoff §8).
+
+**THE VERIFIED PROTOCOL (live-probed 2026-12-12):** pools = P2SH32 covenants (`aa20…87`,
+a 68-B two-branch redeem) spent SIGNATURE-FREE (a bare 69-B redeem push); the Router
+`wss://router.riften.net/v1/route` (beta): route.quote LIVE (a real 48-pool PUSD route),
+tx.build returns the unsigned tx + index-aligned source_outputs (WizardConnect whole-tx
+signing) + inputs_to_sign (ours only; the pool covenant scriptSigs arrive PREFILLED —
+never touched, never reordered); the Indexer `indexer.cauldron.quest`: PUSD = 53 pools /
+~476.5 BCH TVL / $0.99944 at peg / decimals 2. **THE CMM CORRECTION**: the docs'
+fee-subtracted formula does NOT reproduce the chain — the TRUE invariant (41/41 + 31/31
+machine-verified against the live routed trade `668ae5ef…` + its prevout `5a8f91d9…`)
+is the RAW CONSTANT PRODUCT NEVER DECREASES (`outT×outS ≥ inT×inS`; the 0.3% LP fee
+accrues TO the pool). **BYTE-ORDER LANDMINES:** libauth's decoded outpoints are DISPLAY
+order; the Cauldron indexer's txid fields MIX conventions per endpoint (pool/active =
+display; tx/latest = internal) — never join them without normalizing.
+
+**T-A SHIPPED (`be83577`, CI-gated, 9 files / 1,652 insertions):**
+`src/lib/cauldron/{router,indexer,verify,swap}.js` — the wss JSON-RPC client, the REST
+display client, **THE VERIFY-BEFORE-SIGN GATE** (same-index recreation, the raw-product
+CMM, inputs_to_sign ⊆ our funding outpoint-exact, the OUTPUT WHITELIST — pool recreations
++ our receive + our change + exactly the reported fee, nothing else — the bought-asset
+promise, miner-fee actual==reported + ceiling, router-fee bps ceiling, token
+conservation), the orchestrator (build → verify → sign 0x61 SIGHASH_UTXOS — the vault-tx
+pattern → broadcast via our Fulcrum seam) + the live-oracle fixture + 38 tests. **GATE:
+131 files / 1,299 tests ALL PASSED on apecsdev-namecheap — statements 89.74% / lines
+91.76% (above the floor).** Scratch probes (`.cauldron-*.mjs`) untracked ON PURPOSE.
+
+**THE RECEIVE-PAGE D-SERIES (the Aleo handoff §13.24 mission, interleaved):** D1 RULED +
+SIGNED OFF (no 4th BCH tab; BCH hidden from the main UI; the opt-in expanded reveal — the
+exact copy is in the Cauldron handoff §5). D2 RULED: MUSD DEFERRED (the tab keep-vs-drop
+is a T-C decision). D3/D4/D5: take LIVE at T-C.
+
+**NEXT: T-B** (the store module + the three legs, gated by the Settings flag; the
+auto-swap legs code-disabled until the acceptance passes) **→ T-C** (the UI: the reveal,
+the Advanced-Users-ONLY toggle, Send's BCH-swap assist, the D-rulings) **→ T-D** (the
+owner-funded mainnet micro-acceptance — ~$1 swaps, every tx pre-broadcast-gated).
+
 ## CURRENT MISSION (2026-12-12b, session end — UPDATED same night: MAINNET LIVE) — THE QUANTUM VAULT IS COMPLETE + PRODUCTION-LIVE: ALL SIX TRANCHES SHIPPED CI-GREEN, THE CHIPNET ACCEPTANCE PASSED, AND — ON THE OWNER'S MAINNET GO — THE FULL LIFECYCLE IS CONFIRMED ON MAINNET IN BLOCK 981,367
 
 **The state:** the first post-quantum vault — our clean-room scheme-100' `Schnorr + SLH-DSA
@@ -1569,10 +1628,12 @@ the WC2 anchor-message format (only if we ever want their app as a second surfac
 > authorization = verified from source + chain (nothing weaker than the SLH-DSA check gates
 > it); browser-readiness = proven by OUR OWN clean-room signer; WC2 = moot (no WC2 lane).
 
-**The rest of the queue (unchanged):** the Cauldron.Quest auto-swap (awaiting the parallel
-team's design), the 2026-12-04 chipnet multi-wallet test mission (the WizardConnect NULLFAIL
-re-verify first — `docs/SESSION-HANDOFF-2026-12-04-CHIPNET-WALLET-TESTING.md`), the responsive
-UI pass, mainnet multi6 (Hush F1 + owner GO), and the BN254 labeling pass (still owed, small).
+**The rest of the queue (unchanged):** the 2026-12-04 chipnet multi-wallet test mission
+(the WizardConnect NULLFAIL re-verify first —
+`docs/SESSION-HANDOFF-2026-12-04-CHIPNET-WALLET-TESTING.md`), the responsive UI pass,
+mainnet multi6 (Hush F1 + owner GO), and the BN254 labeling pass (still owed, small).
+(The Cauldron auto-swap is NO LONGER queued — it is the ACTIVE CURRENT MISSION, tranche A
+shipped `be83577`.)
 
 **THE DELIVERABLE.** The user-ordered full video demonstration of the multi6 pool
 (Shielding → Transferring → Unshielding, CHIPNET ONLY — mainnet untouched) ran
