@@ -1161,6 +1161,54 @@ store re-derived its keys + re-scanned the correct balance at every fresh boot.
   the first probe's "2.67x" was measuring the bench bug, not the optimization); A/B the REAL
   sign path, interleaved, same process, same load; the VM under fusion-daemon load (7+) is
   untrustable for timing — the namecheap box is the clean-gate box for exactly this.
+- **v2 ITEM 2 SHIPPED — CASHTOKEN VAULT HOLDINGS, THE FULL LIFECYCLE PROVEN ON CHIPNET:**
+  the vault now HOLDS and MOVES tokens. (1) **THE SCAN SPLITS TWO CLASSES** — the
+  scripthash listunspent now carries `include_tokens`, and token-bearing vault UTXOs are
+  tracked as HOLDINGS (per-category rows + a per-UTXO list), never counted as spendable
+  BCH. **THE LATENT-BURN FIX (measured live):** the SCRIPTHASH listunspent returns
+  token-bearing UTXOs even WITHOUT include_tokens — STRIPPED of their token_data — so the
+  v1 scan counted them as plain spendable BCH and a v1 withdrawal would have spent them
+  without re-emitting the category: a UI-reachable TOKEN BURN. v2 never mixes the
+  classes. (2) **THE TOKEN DEPOSIT** — the deposit form's optional category field moves
+  ALL the wallet's fungible units of that category into the vault (the deposit output
+  carries the aggregated token; >= 1,000-sat carrier; NFT-carrying UTXOs are census-counted
+  + REFUSED with an explicit error — never silently skipped, never burned; other
+  categories are never spent). (3) **THE TOKEN EXIT = THE HYBRID WITHDRAWAL** — the
+  sweep-target picker selects a holding and the two-lock spend spends THAT UTXO with the
+  full payload RE-VAULTED on the remainder (the payout stays plain BCH). VM-PROVEN both
+  standard modes: the BIP143 sighash covers the token prefix and the hybrid branch has no
+  full-tx digest recomputation — it is token-agnostic. (4) **THE ESCAPE IS TOKEN-BLIND
+  (measured, upstream, honest refusal):** the escape's pinned on-chain 'HYB-MIG'
+  commitment builder (the ESC-BLD function the router defines + invokes to recompute the
+  digest the PQ signature covers) ABORTS on token-bearing sources — traced with the VM's
+  stateDebug at the digest-pin EQUALVERIFY (the recomputed value was a dead artifact, the
+  function never completed) — so NO escape can ever authorize a token spend. The store
+  REFUSES a holdings-target escape with the pointer to the hybrid withdrawal; the escape
+  stays BCH-only. THE LANDMINES: the token sighash rule (sourceOutputs MUST carry the
+  token prefix or the input NULLFAILs — the pool's rule, now in buildVaultFundTx);
+  **the min-relay fee rejection (the m6 landmine live again)** — a token-carrying output
+  adds ~62 B MEASURED (a 42-B fee margin was REJECTED "min relay fee not met" code 66 on
+  chipnet; the store's TOKEN_PREFIX_FEE_BYTES is 80 with margin); the category byte order
+  (Fulcrum's token_data.category is DISPLAY order — libauth takes display order, NO
+  reversal — the pool's rule; tokenFromFulcrum normalizes: hex -> Uint8Array, string ->
+  bigint, nft commitment hex -> bytes, fungible-only = NO nft key).
+- **THE v2 ACCEPTANCE (chipnet, all confirmed):** funding `d90a4ba7…` @ 371674 (the
+  proven send-tpusd.mjs: 1,000 tPUSD + 80k sats to the v1 acceptance wallet
+  `bchtest:qppnsmftwm34yz3ddf3ntfltz3x0e22vsy4c2dcrqv`, which held 76,939 sats).
+  **DEPOSIT `7099e105c87ba4212e9083435a17be19164cfb24aba0c9413c5bca1855b3976a` @ 371691**
+  (254 B, fee 256 after the measure-then-rebuild fixpoint): out0 = 40,000 sats to the
+  vault lock `a914fc7cb083…0df6f87` + 1,000 tPUSD (decoded from the on-chain tx); out1 =
+  39,744 change. The include_tokens scan read the holding (1,000 tPUSD + 40,000 sats).
+  **WITHDRAW `8852f98bd8b00d05d744360b48b5d1d843bbc84fbe73c83f3b5f867937772d2c` @ 371692**
+  (9,921 B — the two-lock spend over the token-bearing source, gate PASS): out0 = 20,000
+  sats plain; out1 = 8,458 sats [VAULT] + 1,000 tPUSD RE-VAULTED — conservation exact to
+  the sat (40,000 − 20,000 − 11,542). The harness facts: the '@/' alias is dead in plain
+  node (the acceptance ran through vitest for the alias); the app's chipnet path is
+  44'/145' (coin type 145 on BOTH networks — 44'/1' is the LEDGER convention, not ours);
+  electrum broadcast = request('blockchain.transaction.broadcast', hex).
+  **Suite: 128 files / 1,267 tests green (23 new); coverage 89.94% statements / 91.94%
+  lines — above the ratchet.** THE REMAINING v2 QUEUE: multi-account indexes, vault
+  re-keying.
 - **THE DOCS:** `docs/SESSION-HANDOFF-2026-12-11-PQVAULT-CLEANROOM.md` (the deep recipes +
   the binding decisions; the completion addendum appended 2026-12-12). The tranche-by-tranche
   build record + the acceptance ledger live in the 2026-12-11c section below.

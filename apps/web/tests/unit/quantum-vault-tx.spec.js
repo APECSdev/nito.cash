@@ -31,6 +31,7 @@ import {
   PQ_TX_VERSION,
   vaultTxId,
   verifyVaultSpend,
+  tokenFromFulcrum,
 } from '@/lib/quantum-vault/vault-tx.js'
 
 const FIXTURES = join(process.cwd(), 'tests/fixtures/quantum-vault')
@@ -340,3 +341,140 @@ describe('quantum vault tx — parameter validation', () => {
 // hash256 is imported for the (unused-directly) shape parity with the
 // tranche-2 spec — keep the import list honest.
 void hash256
+
+/* ── v2: the CashToken holdings — the Fulcrum->libauth normalization + the
+ *      token-bearing builders through the REAL VM gate ───────────────────── */
+
+describe('quantum vault tx — tokenFromFulcrum (the Fulcrum -> libauth normalization)', () => {
+  /* The LIVE-verified chipnet shapes (the tPUSD mint-key probe, 2026-12-12):
+   * a minting-NFT UTXO and a fungible UTXO of the multi6 tPUSD category. */
+  const LIVE_NFT = {
+    amount: '0',
+    category: '479aeebabc682ddb90a3671bffd2a0bd918737de13f19a92231ed36a8580cc11',
+    nft: { capability: 'minting', commitment: '' },
+  }
+  const LIVE_FUNGIBLE = {
+    amount: '130000',
+    category: '050b5934bea9a7713e842371d8fb233b14f5596b7339fcbf8c1c7dac58c504a9',
+  }
+
+  it('maps the live Fulcrum shapes to the libauth token form (display order, bigint amount)', () => {
+    const nft = tokenFromFulcrum(LIVE_NFT)
+    expect(nft.category).toHaveLength(32)
+    expect(toHex(nft.category)).toBe(LIVE_NFT.category)
+    expect(nft.amount).toBe(0n)
+    expect(nft.nft.capability).toBe('minting')
+    expect(nft.nft.commitment).toHaveLength(0)
+
+    const fungible = tokenFromFulcrum(LIVE_FUNGIBLE)
+    expect(toHex(fungible.category)).toBe(LIVE_FUNGIBLE.category)
+    expect(fungible.amount).toBe(130000n)
+    expect(fungible.nft).toBeUndefined()
+
+    /* An NFT with a real commitment: the hex -> bytes edge. */
+    const mutated = tokenFromFulcrum({ amount: '1', category: LIVE_FUNGIBLE.category, nft: { capability: 'mutable', commitment: 'aabbcc' } })
+    expect(toHex(mutated.nft.commitment)).toBe('aabbcc')
+  })
+
+  it('rejects malformed token_data and unknown capabilities (fail closed)', () => {
+    expect(() => tokenFromFulcrum(null)).toThrow(/malformed/)
+    expect(() => tokenFromFulcrum({})).toThrow(/malformed/)
+    expect(() => tokenFromFulcrum({ amount: '1', category: 'zz' })).toThrow(/malformed/)
+    expect(() => tokenFromFulcrum({ amount: '1', category: 'ab'.repeat(32), nft: { capability: 'forged', commitment: '' } })).toThrow(/capability/)
+  })
+})
+
+describe('quantum vault tx — token-bearing spends (the v2 holdings, VM-gated)', () => {
+  it(
+    'WITHDRAW: the token exit path — a token-bearing vault UTXO spends through the hybrid two-lock, the payload re-vaulted (VM-gated both modes)',
+    async () => {
+      const sha256Wasm = await instantiateSha256()
+      const secp = await instantiateSecp256k1()
+      const secpPriv = Uint8Array.from({ length: 32 }, (_, i) => i + 3)
+      const secpPub = secp.derivePublicKeyCompressed(secpPriv)
+      const slhMain = slhKeygenSeeded(Uint8Array.from({ length: 48 }, (_, i) => 0x20 + i))
+      const slhEsc = slhKeygenSeeded(Uint8Array.from({ length: 48 }, (_, i) => 0x50 + i))
+      const params = deriveVaultParams({
+        secpPublicKey: secpPub,
+        slhPublicKey: slhMain.publicKey,
+        escSlhPublicKey: slhEsc.publicKey,
+      })
+      const token = tokenFromFulcrum({
+        amount: '4321',
+        category: '050b5934bea9a7713e842371d8fb233b14f5596b7339fcbf8c1c7dac58c504a9',
+      })
+      const holding = {
+        txid: 'ef'.repeat(32),
+        vout: 0,
+        satoshis: 40000,
+        lockingBytecode: params.vaultLock,
+        token,
+      }
+      const result = await buildVaultWithdrawTx({
+        vaultUtxo: holding,
+        router: params.router,
+        secpPrivateKey: secpPriv,
+        secpPublicKey: secpPub,
+        slhSecretKey: slhMain.secretKey,
+        slhPublicKey: slhMain.publicKey,
+        outputs: [
+          { satoshis: 20000, lockingBytecode: p2pkhLock(secpPub) },
+          { satoshis: 40000 - 20000 - 11542, lockingBytecode: params.vaultLock, token },
+        ],
+      })
+      /* The source carried the token (the BIP143 sighash covers the prefix
+       * — the NULLFAIL landmine) and the re-vault re-emits it — never
+       * burned. The escape CANNOT do this: its pinned on-chain 'HYB-MIG'
+       * commitment builder is token-blind (measured — the digest pin fails
+       * on token sources), which is exactly why the hybrid withdrawal is
+       * THE token exit path. */
+      expect(result.sourceOutputs[0].token).toEqual(token)
+      expect(result.transaction.outputs[1].token.amount).toBe(4321n)
+      /* THE GATE: the real BCH_2026 VM validates the two-lock unlock AND
+       * the token conservation (dropping the re-vault token would FAIL). */
+      expect(verifyVaultSpend(result.transaction, result.sourceOutputs, 0, true)).toBe(true)
+      expect(verifyVaultSpend(result.transaction, result.sourceOutputs, 0, false)).toBe(true)
+      void sha256Wasm
+    },
+    240000
+  )
+
+  it(
+    'FUND: a token-bearing P2PKH input pays a token-carrying vault output — both inputs VM-gated',
+    async () => {
+      const secp = await instantiateSecp256k1()
+      const secpPriv = Uint8Array.from({ length: 32 }, (_, i) => i + 7)
+      const secpPub = secp.derivePublicKeyCompressed(secpPriv)
+      const fundLock = p2pkhLock(secpPub)
+      const slhMain = slhKeygenSeeded(Uint8Array.from({ length: 48 }, (_, i) => 0x30 + i))
+      const slhEsc = slhKeygenSeeded(Uint8Array.from({ length: 48 }, (_, i) => 0x60 + i))
+      const params = deriveVaultParams({
+        secpPublicKey: secpPub,
+        slhPublicKey: slhMain.publicKey,
+        escSlhPublicKey: slhEsc.publicKey,
+      })
+      const token = tokenFromFulcrum({
+        amount: '700',
+        category: '050b5934bea9a7713e842371d8fb233b14f5596b7339fcbf8c1c7dac58c504a9',
+      })
+      const fundingUtxos = [
+        { txid: 'ab'.repeat(32), vout: 0, satoshis: 30000, lockingBytecode: fundLock, privateKey: secpPriv, publicKey: secpPub },
+        { txid: 'cd'.repeat(32), vout: 1, satoshis: 5000, lockingBytecode: fundLock, privateKey: secpPriv, publicKey: secpPub, token },
+      ]
+      const result = await buildVaultFundTx({
+        fundingUtxos,
+        outputs: [
+          { satoshis: 10000, lockingBytecode: params.vaultLock, token },
+          { satoshis: 24978, lockingBytecode: fundLock }, // fee 22 for the shape
+        ],
+      })
+      /* The token input's SOURCE carries the prefix (the sighash needs it or
+       * the input NULLFAILs — the pool's measured landmine). */
+      expect(result.sourceOutputs[1].token).toEqual(token)
+      expect(result.transaction.outputs[0].token.amount).toBe(700n)
+      expect(verifyVaultSpend(result.transaction, result.sourceOutputs, 0, true)).toBe(true)
+      expect(verifyVaultSpend(result.transaction, result.sourceOutputs, 1, true)).toBe(true)
+    },
+    120000
+  )
+})

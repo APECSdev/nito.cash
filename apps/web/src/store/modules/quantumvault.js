@@ -15,12 +15,31 @@
 // the Fulcrum broadcast — the standing acceptance discipline):
 //   init            — derive the keyset + script params for the active
 //                     network (re-derives on network/seed change)
-//   scanVaultUtxos  — the vault lock's scripthash UTXO scan + balance
+//   scanVaultUtxos  — the vault lock's scripthash UTXO scan + balance (v2:
+//                     include_tokens — token-bearing vault UTXOs are tracked
+//                     as HOLDINGS, never counted as spendable BCH)
 //   createVault      — fund a vault output from the wallet's plain (tokenless)
-//                     UTXOs, the sendCrypto input-selection seam
+//                     UTXOs, the sendCrypto input-selection seam; v2: the
+//                     optional tokenCategoryHex moves ALL the wallet's
+//                     fungible units of that category INTO the vault (the
+//                     deposit output carries the token; NFT-carrying UTXOs
+//                     are census-counted + refused — never burned)
 //   withdraw         — the hybrid spend (secp AND SLH legs; the remainder
-//                     re-vaults — the on-chain spend's own pattern)
-//   escape           — the pure-PQ Q-Day sweep (SLH only, 0 SigChecks)
+//                     re-vaults — the on-chain spend's own pattern). v2: the
+//                     TOKEN EXIT PATH — a holdings-target withdrawal spends
+//                     the named token-bearing vault UTXO through the same
+//                     two-lock spend, re-emitting its full token payload on
+//                     the re-vaulted remainder (VM-PROVEN: the BIP143
+//                     sighash covers the token prefix; no full-tx digest
+//                     recomputation — the hybrid branch is token-agnostic).
+//                     The plain BCH withdrawal stays TOKENLESS-ONLY.
+//   escape           — the pure-PQ Q-Day sweep (SLH only, 0 SigChecks) —
+//                     BCH ONLY, honestly: the escape's pinned on-chain
+//                     'HYB-MIG' commitment builder recomputes a digest over
+//                     the whole tx and is TOKEN-BLIND (measured: the builder
+//                     aborts on token-bearing sources, the digest pin fails)
+//                     — a holdings target is REFUSED with the honest
+//                     pointer to the hybrid withdrawal. NEVER a silent burn.
 //
 // The vault fees are the LIVE-measured mainnet constants (the byte-oracle:
 // the 9,765-B hybrid unlock in its 10,036-B 1-in/3-out shape costs 11,542
@@ -42,6 +61,7 @@ import {
     buildVaultFundTx,
     buildVaultWithdrawTx,
     verifyVaultSpend,
+    tokenFromFulcrum,
 } from '@/lib/quantum-vault/vault-tx.js'
 
 /* The live-measured vault spend fees (see the module header). */
@@ -50,6 +70,18 @@ export const QV_ESCAPE_FEE = 11519
 
 /* The standard BCH dust threshold (a vault output below this is unspendable). */
 const DUST = 546
+
+/* A token-carrying output's carrier minimum (the m6 landmine: 546 is below
+   the token dust threshold — token outputs need >= 1,000 sats). */
+const TOKEN_DUST = 1000
+
+/* The byte overhead of a FUNGIBLE token prefix on an output — MEASURED on
+   chipnet (the v2 acceptance): a token-carrying 1-in/2-out funding tx runs
+   ~62 B larger than the tokenless estimateByteCount shape, and a 42-B
+   margin was REJECTED by min-relay ("min relay fee not met", code 66 — the
+   m6 lesson live again: the fee must cover the SIGNED size). 80 covers the
+   measured overhead with margin. */
+const TOKEN_PREFIX_FEE_BYTES = 80
 
 /* Electrum scripthash: SINGLE sha256 of the locking bytecode, byte-reversed
    (the blank-vending precedent — the pool's machine-locking scans). */
@@ -67,9 +99,11 @@ const state = () => ({
     /* The network + seed fingerprint the keys were derived for. */
     network: null,
     seedFingerprint: null,
-    /* The vault's chain state (the scripthash scan). */
+    /* The vault's chain state (the scripthash scan). utxos = the TOKENLESS
+       spendable BCH; holdings = the token-bearing vault UTXOs (v2). */
     utxos: [],
     totalSats: 0,
+    holdings: [],
     /* In-flight + result bookkeeping for the UI. */
     busy: false,
     lastTxid: null,
@@ -94,6 +128,12 @@ const mutations = {
         state.utxos = utxos
         state.totalSats = utxos.reduce((total, utxo) => total + utxo.satoshis, 0)
     },
+    SET_HOLDINGS(state, holdings) {
+        /* Token-bearing vault UTXOs: [{ txid, vout, satoshis, height,
+           categoryHex (display order), amount (bigint), token (the libauth
+           shape — ready for the builders), nft (the Fulcrum nft or null) }]. */
+        state.holdings = holdings
+    },
     SET_BUSY(state, busy) {
         state.busy = busy
     },
@@ -107,6 +147,7 @@ const mutations = {
         state.seedFingerprint = null
         state.utxos = []
         state.totalSats = 0
+        state.holdings = []
         state.busy = false
         state.lastTxid = null
     },
@@ -148,9 +189,19 @@ const actions = {
 
     /**
      * Scan the vault lock's UTXOs (the scripthash listunspent — the vault
-     * lock is raw bytecode, not a CashAddress). Token-bearing vault UTXOs are
-     * NOT vault balance (the v1 vault holds BCH only; token-aware vault
-     * spends are future work).
+     * lock is raw bytecode, not a CashAddress). v2: the query carries
+     * include_tokens and the response SPLITS two ways —
+     *
+     * THE LATENT-BURN FIX (measured live): the SCRIPHASH listunspent returns
+     * token-bearing UTXOs EVEN WITHOUT include_tokens (unlike the address
+     * form, which hides them) — but STRIPPED of their token_data field. The
+     * v1 scan therefore counted them as plain spendable BCH, and a v1
+     * withdraw/escape selection would have spent them WITHOUT re-emitting
+     * the category — a consensus-legal TOKEN BURN through the UI. v2 never
+     * mixes the classes: tokenless UTXOs are the BCH balance (the only
+     * withdrawal selection pool); token-bearing UTXOs are HOLDINGS, spent
+     * only by the escape sweep (which re-emits the full payload) or a future
+     * token-aware withdrawal.
      */
     async scanVaultUtxos({ state, commit, dispatch, rootGetters }) {
         if (!state.params) {
@@ -159,11 +210,12 @@ const actions = {
         const cluster = await getCluster(rootGetters['profile/getNetwork'])
         const scripthash = await vaultScripthash(state.params.vaultLock)
 
-        /* Electrum's scripthash listunspent — normalize the raw Fulcrum
-           field names (tx_hash/tx_pos/value — the multi6 landmine) and
-           filter to the tokenless UTXOs. */
-        const raw = await cluster.request('blockchain.scripthash.listunspent', scripthash)
-        const utxos = (Array.isArray(raw) ? raw : [])
+        /* Electrum's scripthash listunspent WITH include_tokens — normalize
+           the raw Fulcrum field names (tx_hash/tx_pos/value — the multi6
+           landmine) and split by the token_data presence. */
+        const raw = await cluster.request('blockchain.scripthash.listunspent', scripthash, 'include_tokens')
+        const all = Array.isArray(raw) ? raw : []
+        const utxos = all
             .filter((utxo) => !utxo.token_data)
             .map((utxo) => ({
                 txid: utxo.tx_hash,
@@ -171,7 +223,22 @@ const actions = {
                 satoshis: utxo.value,
                 height: utxo.height,
             }))
+        const holdings = all
+            .filter((utxo) => utxo.token_data)
+            .map((utxo) => ({
+                txid: utxo.tx_hash,
+                vout: utxo.tx_pos,
+                satoshis: utxo.value,
+                height: utxo.height,
+                categoryHex: utxo.token_data.category,
+                amount: BigInt(utxo.token_data.amount ?? 0),
+                /* The libauth shape — ready for the builders (display-order
+                   category, bigint amount, the nft commitment as bytes). */
+                token: tokenFromFulcrum(utxo.token_data),
+                nft: utxo.token_data.nft ?? null,
+            }))
         commit('SET_UTXOS', utxos)
+        commit('SET_HOLDINGS', holdings)
         return utxos
     },
 
@@ -180,13 +247,35 @@ const actions = {
      * (tokenless) UTXOs, the sendCrypto input-selection seam (largest
      * coverage loop, 1 sat/B via estimateByteCount, change back to the
      * wallet's change address).
+     *
+     * v2 TOKEN DEPOSIT (the holdings acquisition path): when tokenCategoryHex
+     * is provided, the deposit moves ALL the wallet's FUNGIBLE units of that
+     * category into the vault — the funding inputs include the wallet's
+     * token UTXOs (P2PKH spends, the sourceOutputs carry the token prefix)
+     * and the vault output carries the aggregated token. NFT-carrying UTXOs
+     * of the category are census-counted + REFUSED (they are indivisible
+     * entities needing one output each — spending without re-emitting would
+     * BURN them; the Ledger burn-guard discipline). A token-carrying output
+     * needs >= 1,000 sats (TOKEN_DUST) and the fee estimate carries the
+     * token-prefix bytes (min-relay).
      */
-    async createVault({ state, commit, dispatch, rootGetters }, { satoshis }) {
+    async createVault({ state, commit, dispatch, rootGetters }, { satoshis, tokenCategoryHex } = {}) {
         if (!state.params) {
             await dispatch('init')
         }
         if (!Number.isInteger(satoshis) || satoshis < DUST) {
             const error = new Error(`Vault deposits must be at least ${DUST} satoshis.`)
+            dispatch('displayError', error, { root: true })
+            throw error
+        }
+        /* The category parameter is the full 32-byte display-order hex. */
+        if (tokenCategoryHex !== undefined && !/^[0-9a-fA-F]{64}$/.test(tokenCategoryHex)) {
+            const error = new Error('Token category must be a 32-byte hex string (64 characters).')
+            dispatch('displayError', error, { root: true })
+            throw error
+        }
+        if (tokenCategoryHex !== undefined && satoshis < TOKEN_DUST) {
+            const error = new Error(`Token-carrying vault deposits must carry at least 1,000 satoshis (a token output's carrier minimum).`)
             dispatch('displayError', error, { root: true })
             throw error
         }
@@ -199,34 +288,76 @@ const actions = {
             const derivationPath = rootGetters['wallets/getDerivationPath']('BCH')
             const accountBase = derivationPath.split('/').slice(0, 4).join('/')
 
-            /* Gather the wallet's tokenless UTXOs (the sendCrypto loop):
-               one listunspent per address, plain sats only. */
+            /* Gather the wallet's UTXOs (the sendCrypto loop): one
+               include_tokens listunspent per address. Tokenless UTXOs feed the
+               sats pool; when a token deposit was requested, the matching
+               category's FUNGIBLE UTXOs join the inputs (their sats count
+               toward coverage) and NFT-carrying UTXOs are census-counted for
+               the refusal. Other categories are NEVER spent (they stay in
+               the wallet untouched). */
             const availableInputs = []
+            const tokenInputs = []
+            let tokenAmountTotal = 0n
+            let nftCensus = 0
             for (const account of accounts) {
-                const utxos = await cluster.getUtxos(account.address)
+                const utxos = await cluster.getUtxosWithTokens(account.address)
                 for (const utxo of utxos || []) {
-                    if (utxo.token_data) continue
                     const path = account.branch === 1
                         ? `${accountBase}/1/${account.index}`
                         : `${derivationPath}/${account.index}`
                     const node = derivePath(hdNode, path)
-                    availableInputs.push({
+                    if (!utxo.token_data) {
+                        availableInputs.push({
+                            txid: utxo.tx_hash,
+                            vout: utxo.tx_pos,
+                            satoshis: utxo.value,
+                            lockingBytecode: addressToLockingBytecode(account.address),
+                            privateKey: node.privateKey,
+                            publicKey: node.publicKey,
+                        })
+                        continue
+                    }
+                    if (tokenCategoryHex === undefined
+                        || utxo.token_data.category.toLowerCase() !== tokenCategoryHex.toLowerCase()) {
+                        continue
+                    }
+                    /* The category matches. NFT-carrying UTXOs are counted +
+                       refused (a burn guard — never spent, never silently
+                       skipped). */
+                    if (utxo.token_data.nft) {
+                        nftCensus += 1
+                        continue
+                    }
+                    tokenInputs.push({
                         txid: utxo.tx_hash,
                         vout: utxo.tx_pos,
                         satoshis: utxo.value,
                         lockingBytecode: addressToLockingBytecode(account.address),
                         privateKey: node.privateKey,
                         publicKey: node.publicKey,
+                        token: tokenFromFulcrum(utxo.token_data),
                     })
+                    tokenAmountTotal += BigInt(utxo.token_data.amount ?? 0)
+                }
+            }
+            if (tokenCategoryHex !== undefined) {
+                if (nftCensus > 0) {
+                    throw new Error(`Vault token deposits take fungible units only — this wallet holds ${nftCensus} NFT-carrying UTXO(s) of that category (spending without re-emitting each NFT would BURN them). Deposit the fungible units first or move the NFTs out of the funding addresses.`)
+                }
+                if (tokenInputs.length === 0) {
+                    throw new Error('This wallet holds no fungible units of that token category.')
                 }
             }
 
             /* Select until the deposit + fee is covered (1 sat/B, assuming
-               the change output — the sendCrypto re-validation loop). */
+               the change output — the sendCrypto re-validation loop). The
+               token inputs ALWAYS ride along (their sats count toward
+               coverage) and the token-carrying output adds its prefix bytes
+               to the fee estimate (min-relay — the m6 signed-size lesson). */
             const vaultLock = state.params.vaultLock
-            let fee = estimateByteCount(1, 2)
-            let inputsTotal = 0
-            const added = []
+            let fee = estimateByteCount(1, 2) + (tokenCategoryHex !== undefined ? TOKEN_PREFIX_FEE_BYTES : 0)
+            let inputsTotal = tokenInputs.reduce((total, utxo) => total + utxo.satoshis, 0)
+            const added = [...tokenInputs]
             for (const input of availableInputs) {
                 if (inputsTotal >= satoshis + fee) break
                 added.push(input)
@@ -237,8 +368,16 @@ const actions = {
                 throw new Error('Insufficient balance: your account cannot cover the vault deposit and the network fee.')
             }
 
-            /* The outputs: the vault deposit + the wallet change. */
-            const outputs = [{ satoshis, lockingBytecode: vaultLock }]
+            /* The outputs: the vault deposit (v2: carrying the aggregated
+               token when a category deposit was requested) + the wallet
+               change. */
+            const outputs = [{
+                satoshis,
+                lockingBytecode: vaultLock,
+                ...(tokenCategoryHex !== undefined
+                    ? { token: tokenFromFulcrum({ category: tokenCategoryHex, amount: tokenAmountTotal.toString() }) }
+                    : {}),
+            }]
             const change = inputsTotal - satoshis - fee
             if (change >= DUST) {
                 outputs.push({
@@ -275,7 +414,7 @@ const actions = {
      * SLH-DSA leg). One vault UTXO per action (largest first); the remainder
      * re-vaults to the same lock (the on-chain spend's own pattern).
      */
-    async withdraw({ state, commit, dispatch, rootGetters }, { satoshis, recipientAddress }) {
+    async withdraw({ state, commit, dispatch, rootGetters }, { satoshis, recipientAddress, holdingTxid, holdingVout } = {}) {
         if (!state.keys) {
             await dispatch('init')
         }
@@ -298,23 +437,56 @@ const actions = {
 
         commit('SET_BUSY', true)
         try {
-            if (state.utxos.length === 0) {
+            if (state.utxos.length === 0 || (holdingTxid !== undefined && state.holdings.length === 0)) {
                 await dispatch('scanVaultUtxos')
             }
-            /* The largest vault UTXO (one per action — the live spend's shape). */
-            const vaultUtxo = [...state.utxos].sort((a, b) => b.satoshis - a.satoshis)[0]
-            if (!vaultUtxo) {
-                throw new Error('The Quantum Vault holds no spendable UTXOs.')
+
+            /* v2: a HOLDINGS-target withdrawal spends the named token-bearing
+               UTXO through the same two-lock spend; the default takes the
+               largest TOKENLESS UTXO (one per action — the live shape). */
+            let vaultUtxo
+            let reVaultToken
+            if (holdingTxid !== undefined) {
+                const holding = state.holdings.find(
+                    (h) => h.txid === holdingTxid && h.vout === holdingVout
+                )
+                if (!holding) {
+                    throw new Error('That holding is not in the vault scan (re-scan and pick from the list).')
+                }
+                vaultUtxo = {
+                    txid: holding.txid,
+                    vout: holding.vout,
+                    satoshis: holding.satoshis,
+                    lockingBytecode: state.params.vaultLock,
+                    token: holding.token,
+                }
+                reVaultToken = holding.token
+            } else {
+                vaultUtxo = [...state.utxos].sort((a, b) => b.satoshis - a.satoshis)[0]
+                if (!vaultUtxo) {
+                    throw new Error('The Quantum Vault holds no spendable UTXOs.')
+                }
+                vaultUtxo = { ...vaultUtxo, lockingBytecode: state.params.vaultLock }
             }
 
-            /* The live shape: payout + the re-vaulted remainder, fee 11,542. */
+            /* The live shape: payout + the re-vaulted remainder, fee 11,542.
+               A holdings target RE-EMITS the full token payload on the
+               re-vaulted remainder (never burned; the payout stays plain
+               BCH — the token moves WITH the vault, not to the recipient). */
             const remainder = vaultUtxo.satoshis - satoshis - QV_WITHDRAW_FEE
-            if (remainder < DUST) {
+            if (reVaultToken && remainder < TOKEN_DUST) {
+                throw new Error(`The re-vaulted remainder would carry the tokens with only ${remainder} sats — a token-carrying output needs at least ${TOKEN_DUST}. Withdraw a smaller amount.`)
+            }
+            if (!reVaultToken && remainder < DUST) {
                 throw new Error(`Withdrawal leaves less than ${DUST} sats in the vault — withdraw a smaller amount (or escape the full balance).`)
             }
             const outputs = [
                 { satoshis, lockingBytecode: recipientLock },
-                { satoshis: remainder, lockingBytecode: state.params.vaultLock },
+                {
+                    satoshis: remainder,
+                    lockingBytecode: state.params.vaultLock,
+                    ...(reVaultToken ? { token: reVaultToken } : {}),
+                },
             ]
 
             const { transaction, sourceOutputs } = await buildVaultWithdrawTx({
@@ -349,10 +521,18 @@ const actions = {
 
     /**
      * ESCAPE — the pure-PQ Q-Day sweep (SLH-DSA only, zero OP_CHECKSIG).
-     * Sweeps the vault's largest UTXO to the recipient (the emergency path —
-     * the escape key is revealed when used; repeat per UTXO if several).
+     * Sweeps the vault's largest tokenless UTXO to the recipient (the
+     * emergency path — the escape key is revealed when used; repeat per UTXO
+     * if several). BCH ONLY — MEASURED: the escape's pinned on-chain 'HYB-MIG'
+     * commitment builder (the ESC-BLD function the router defines + invokes to
+     * recompute the digest the PQ signature covers) is TOKEN-BLIND — with a
+     * token-bearing source the builder aborts and the digest pin fails, so no
+     * escape can ever authorize a token spend (an upstream property of the
+     * pinned oracle bytes, not a choice). A holdings target is therefore
+     * REFUSED with the honest pointer to the hybrid withdrawal — never a
+     * silent burn, never a dead end.
      */
-    async escape({ state, commit, dispatch, rootGetters }, { recipientAddress }) {
+    async escape({ state, commit, dispatch, rootGetters }, { recipientAddress, holdingTxid, holdingVout } = {}) {
         if (!state.keys) {
             await dispatch('init')
         }
@@ -370,9 +550,23 @@ const actions = {
 
         commit('SET_BUSY', true)
         try {
-            if (state.utxos.length === 0) {
+            if (state.utxos.length === 0 || (holdingTxid !== undefined && state.holdings.length === 0)) {
                 await dispatch('scanVaultUtxos')
             }
+
+            /* v2: a holdings target CANNOT escape — the pinned on-chain
+               commitment builder is token-blind (see the action doc). The
+               honest refusal, never a silent burn. */
+            if (holdingTxid !== undefined) {
+                const holding = state.holdings.find(
+                    (h) => h.txid === holdingTxid && h.vout === holdingVout
+                )
+                if (!holding) {
+                    throw new Error('That holding is not in the vault scan (re-scan and pick from the list).')
+                }
+                throw new Error('The Q-Day escape covers plain BCH only — the escape\'s on-chain commitment builder is token-blind (measured: it cannot authorize a token spend). Withdraw token holdings through the hybrid two-lock withdrawal instead (the same vault panel, the Sweep target picker).')
+            }
+
             const vaultUtxo = [...state.utxos].sort((a, b) => b.satoshis - a.satoshis)[0]
             if (!vaultUtxo) {
                 throw new Error('The Quantum Vault holds no spendable UTXOs.')
@@ -425,6 +619,29 @@ const getters = {
     vaultBalance: (state) => state.totalSats,
     /* True when the vault is ready to spend (keys + params derived). */
     ready: (state) => !!state.keys && !!state.params,
+    /* The RAW holdings list (one entry per token-bearing vault UTXO) —
+       the escape picker's source. */
+    vaultHoldings: (state) => state.holdings,
+    /* The holdings GROUPED by category (the panel's display rows):
+       [{ categoryHex, amount (bigint), utxoCount, satoshis }]. */
+    vaultHoldingsByCategory: (state) => {
+        const groups = {}
+        for (const holding of state.holdings) {
+            const key = holding.categoryHex
+            if (!groups[key]) {
+                groups[key] = {
+                    categoryHex: key,
+                    amount: 0n,
+                    utxoCount: 0,
+                    satoshis: 0,
+                }
+            }
+            groups[key].amount += holding.amount
+            groups[key].utxoCount += 1
+            groups[key].satoshis += holding.satoshis
+        }
+        return Object.values(groups)
+    },
 }
 
 export default {

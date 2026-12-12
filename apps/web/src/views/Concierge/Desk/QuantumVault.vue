@@ -134,6 +134,25 @@
                         <div class="break-all">Vault lock: <span class="font-mono text-[9px]">{{ vaultLockHex }}</span></div>
                         <div>Keys live in RAM only — recoverable from your 24-word phrase alone.</div>
                     </div>
+
+                    <!-- The vault's token holdings (v2): one row per category. -->
+                    <div v-if="holdingsRows.length > 0" class="mt-[10px] border-t border-hr pt-[8px]">
+                        <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                            Vault holdings (CashTokens)
+                        </div>
+                        <div class="mt-[4px] flex flex-col gap-[3px] text-[10px] leading-[14px]">
+                            <div v-for="row of holdingsRows" :key="row.categoryHex" class="flex items-baseline justify-between gap-[8px]">
+                                <span class="font-mono text-[9px] text-fg-muted">{{ shortCategory(row.categoryHex) }}</span>
+                                <span class="tabular-nums font-semibold">{{ row.amount.toString() }}</span>
+                                <span class="text-[9px] text-fg-muted">{{ row.utxoCount }} UTXO{{ row.utxoCount === 1 ? '' : 's' }} &middot; {{ row.satoshis }} sats</span>
+                            </div>
+                        </div>
+                        <p class="mt-[4px] text-[9px] leading-[12px] text-fg-muted">
+                            Tokens held by the vault — move them out through the hybrid withdrawal
+                            (the sweep-target picker below re-vaults the payload with the sats you
+                            take). Not counted in the BCH balance.
+                        </p>
+                    </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-[10px] border-t border-hr p-[14px]">
@@ -192,8 +211,26 @@
                         label="Deposit to vault"
                         small
                         :loading="busy"
-                        :disabled="busy || !depositAmount" />
+                        :disabled="busy || !depositAmount || !depositCategoryValid" />
                 </div>
+
+                <!-- v2: the optional token deposit — moves ALL the wallet's
+                     fungible units of the category into the vault. -->
+                <label class="mt-[8px] flex flex-col gap-[4px]">
+                    <span class="text-[9px] font-bold uppercase tracking-[0.18em] text-fg-muted">
+                        Token category (hex, optional — deposits all your fungible units)
+                    </span>
+                    <input
+                        v-model="depositTokenCategory"
+                        type="text"
+                        class="input-base"
+                        placeholder="64 hex chars, e.g. 050b5934bea9… (leave empty for a BCH-only deposit)" />
+                </label>
+                <p class="mt-[4px] text-[9px] leading-[12px] text-fg-muted">
+                    Optional: paste a CashToken category to move this wallet's whole fungible
+                    holding of it into the vault (>= 1,000 sats carrier; NFT-carrying UTXOs of
+                    the category are refused, never burned).
+                </p>
             </div>
 
             <!-- WITHDRAW (the hybrid spend). -->
@@ -205,6 +242,20 @@
                 </p>
 
                 <div class="mt-[8px] flex flex-wrap items-end gap-[8px]">
+                    <!-- v2: the sweep target — the largest tokenless UTXO (the
+                         default) or one of the vault's token holdings (the
+                         tokens re-vault with the remainder — the token exit
+                         path, since the escape covers plain BCH only). -->
+                    <label v-if="holdingsList.length > 0" class="flex flex-col gap-[4px]">
+                        <span class="text-[9px] font-bold uppercase tracking-[0.18em] text-fg-muted">Sweep target</span>
+                        <select v-model="withdrawTarget" class="input-base w-[170px]">
+                            <option value="bch">BCH (largest UTXO)</option>
+                            <option v-for="holding of holdingsList" :key="holding.txid + ':' + holding.vout" :value="holding.txid + ':' + holding.vout">
+                                {{ shortCategory(holding.categoryHex) }} ({{ holding.amount.toString() }})
+                            </option>
+                        </select>
+                    </label>
+
                     <label class="flex flex-col gap-[4px]">
                         <span class="text-[9px] font-bold uppercase tracking-[0.18em] text-fg-muted">Amount (satoshis)</span>
                         <input
@@ -235,6 +286,7 @@
 
                 <p class="mt-[6px] text-[9px] leading-[13px] text-fg-muted">
                     Fee: {{ withdrawFee }} sats (mainnet-measured) &middot; the PQ signature takes ~10-20 s in-browser.
+                    <span v-if="holdingsList.length > 0">A token target re-vaults its full payload with the remainder.</span>
                 </p>
             </div>
 
@@ -267,6 +319,8 @@
 
                 <p class="mt-[6px] text-[9px] leading-[13px] text-fg-muted">
                     Fee: {{ escapeFee }} sats (mainnet-measured) &middot; sweeps the largest vault UTXO (balance &minus; fee).
+                    BCH only — the escape's on-chain commitment builder is token-blind, so token holdings exit through the
+                    hybrid withdrawal instead.
                 </p>
             </div>
 
@@ -346,6 +400,9 @@ export default {
             withdrawSats: '',
             withdrawTo: '',
             escapeTo: '',
+            depositTokenCategory: '',
+            /* 'bch' = the largest tokenless UTXO, or 'txid:vout' = a holding. */
+            withdrawTarget: 'bch',
 
             /* The vault record (the REAL product figures). */
             facts: [
@@ -363,7 +420,7 @@ export default {
                 'SLH-DSA is stateless: there is no signature counter to lose, and reuse/restores are safe.',
                 'The PQ signature is 7,856 B of hash-tree math — a spend takes ~10-20 s in-browser.',
                 'One vault UTXO per action (largest first) — repeat the action for multiple deposits.',
-                'v1 holds BCH only — CashTokens sent to the vault lock are not spendable yet.',
+                'CashTokens in the vault are held as vault holdings — swept out by the escape (the full payload re-emits to the recipient); NFT-carrying deposits are refused, never burned.',
             ],
         }
     },
@@ -410,6 +467,22 @@ export default {
             return QV_ESCAPE_FEE
         },
 
+        /* v2: the vault's token holdings (the grouped display rows + the
+           raw picker list) — direct getter access (the shim-safe form). */
+        holdingsRows() {
+            return this.$store.getters['quantumvault/vaultHoldingsByCategory'] ?? []
+        },
+        holdingsList() {
+            return this.$store.getters['quantumvault/vaultHoldings'] ?? []
+        },
+
+        /* The deposit's category field: empty (BCH-only) or a full 32-B hex. */
+        depositCategoryValid() {
+            return this.depositTokenCategory.trim() === ''
+                || /^[0-9a-fA-F]{64}$/.test(this.depositTokenCategory.trim())
+        },
+
+
         /* The vault chip. */
         vaultTone() {
             if (this.initState === 'ready') {
@@ -434,6 +507,15 @@ export default {
             'withdraw',
             'escape',
         ]),
+
+        /**
+         * The short category display (the Ledger panel's pattern).
+         */
+        shortCategory(categoryHex) {
+            return categoryHex.length > 12
+                ? `${categoryHex.slice(0, 8)}…${categoryHex.slice(-4)}`
+                : categoryHex
+        },
 
         /**
          * Tone → Tailwind classes
@@ -465,11 +547,16 @@ export default {
             if (!this.depositAmount) {
                 return
             }
+            /* The optional category leg (v2): empty = a BCH-only deposit. */
+            const tokenCategoryHex = this.depositTokenCategory.trim()
             /* The store displays every action error (displayError + rethrow)
                as a notification — swallow the rejection here so a failed
                action does not ALSO surface as an unhandled promise
                rejection in the console. */
-            await this.createVault({ satoshis: this.depositAmount }).catch(() => {})
+            await this.createVault({
+                satoshis: this.depositAmount,
+                ...(tokenCategoryHex !== '' ? { tokenCategoryHex } : {}),
+            }).catch(() => {})
         },
 
         /**
@@ -477,6 +564,14 @@ export default {
          */
         async handleWithdraw() {
             if (!this.withdrawAmount || !this.withdrawTo) {
+                return
+            }
+            /* v2: a holding target withdraws THAT token-bearing UTXO (the
+               tokens re-vault with the remainder — the token exit path). */
+            if (this.withdrawTarget !== 'bch') {
+                const [holdingTxid, vout] = this.withdrawTarget.split(':')
+                const holdingVout = Number.parseInt(vout, 10)
+                await this.withdraw({ satoshis: this.withdrawAmount, recipientAddress: this.withdrawTo, holdingTxid, holdingVout }).catch(() => {})
                 return
             }
             /* See handleCreate — the store already displayed the error. */
@@ -490,7 +585,9 @@ export default {
             if (!this.escapeTo) {
                 return
             }
-            /* See handleCreate — the store already displayed the error. */
+            /* See handleCreate — the store already displayed the error. The
+               escape is BCH-only (token-blind upstream) — holdings exit via
+               the hybrid withdrawal. */
             await this.escape({ recipientAddress: this.escapeTo }).catch(() => {})
         },
     },

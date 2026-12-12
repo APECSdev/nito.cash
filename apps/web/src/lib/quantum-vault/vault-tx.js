@@ -173,6 +173,41 @@ const vaultSource = (vaultUtxo) => ({
   ...(vaultUtxo.token ? { token: vaultUtxo.token } : {}),
 })
 
+/* Fulcrum token_data → the libauth token shape.
+ *
+ * The live-verified Fulcrum form (chipnet probe, the tPUSD mint key):
+ *   token_data: { amount: "0" | "130000", category: "<32-B hex, DISPLAY order>",
+ *                nft?: { capability: "none"|"mutable"|"minting", commitment: "<hex, '' = empty>" } }
+ * The libauth form (the shape build.js/bls-action.js already feed
+ * encodeTransaction — verified against the live pool txs):
+ *   token: { category: Uint8Array(32), amount: bigint,
+ *            nft?: { capability, commitment: Uint8Array } }
+ * THE CATEGORY ORDER LANDMINE (the pool notes): libauth takes the category
+ * in DISPLAY order — Fulcrum's hex is already display order, so it goes
+ * through hexToBin UNCHANGED (never the LE on-chain form). Fungible-only
+ * UTXOs carry NO nft key at all. */
+export const tokenFromFulcrum = (tokenData) => {
+  if (!tokenData || typeof tokenData.category !== 'string'
+    || tokenData.category.length !== 64 || !/^[0-9a-fA-F]+$/.test(tokenData.category)) {
+    throw new Error(`vault-tx: malformed token_data: ${JSON.stringify(tokenData)}`)
+  }
+  const token = {
+    category: hexToBinU8(tokenData.category),
+    amount: BigInt(tokenData.amount ?? 0),
+  }
+  if (tokenData.nft) {
+    const capability = tokenData.nft.capability
+    if (capability !== 'none' && capability !== 'mutable' && capability !== 'minting') {
+      throw new Error(`vault-tx: unknown token capability: ${capability}`)
+    }
+    token.nft = {
+      capability,
+      commitment: tokenData.nft.commitment ? hexToBinU8(tokenData.nft.commitment) : new Uint8Array(0),
+    }
+  }
+  return token
+}
+
 function hexToBinU8(hex) {
   const out = new Uint8Array(hex.length / 2)
   for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16)
@@ -353,9 +388,13 @@ export const buildVaultFundTx = async ({
     version,
     locktime,
   })
+  /* THE TOKEN SIGHASH LANDMINE (the pool notes): a token-bearing funding
+   * input's sourceOutput MUST carry the token prefix or the input fails
+   * NULLFAIL at broadcast — the BIP143 preimage covers it. */
   const sourceOutputs = fundingUtxos.map((utxo) => ({
     lockingBytecode: utxo.lockingBytecode,
     valueSatoshis: BigInt(utxo.satoshis),
+    ...(utxo.token ? { token: utxo.token } : {}),
   }))
 
   // sign each input: standard SIGHASH_ALL|FORKID (0x41) P2PKH Schnorr.

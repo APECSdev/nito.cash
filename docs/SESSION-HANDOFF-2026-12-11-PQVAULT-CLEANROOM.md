@@ -252,3 +252,55 @@ are identical across networks: the builders are byte-deterministic.
 **The Quantum Vault is now a production feature on nito.cash.** The v2 queue (next session):
 CashToken vault holdings, the 2-sha256-midstate signing optimization, multi-account
 indexes, vault re-keying.
+
+---
+
+# v2 ADDENDUM (2026-12-12, later) — THE MIDSTATE SPEEDUP + CASHTOKEN HOLDINGS BOTH SHIPPED; THE ESCAPE'S TOKEN-BLINDNESS MEASURED + DOCUMENTED
+
+## v2 item 1 — the 2-SHA-256-midstate signing speedup (commit 14451ef)
+1.19x measured (7,717 -> 6,493 ms median sign on the idle 8-CPU box; noble 2.4.0, the
+lockfile's pin). THE LANDMINE that shaped it: libauth's sha256 is a WASM instance — its
+init/update/final marshals the ~108-B raw state across the boundary 3x per call, which
+costs MORE than the saved compression (the wasm-midstate variant measured ~10% SLOWER);
+the win requires the hash state in JS memory — noble's sha2 (an existing direct dep).
+Byte-exact: the ACVP tcId=1 + the live mainnet oracles all flow through the midstate path
++ a new spec pin (the 80/38 split == the one-shot hash; clone isolation). The bench
+method: never trust a spread-array micro-probe (the first "2.67x" was the bench bug);
+interleaved full-sign A/Bs, same process, same load — the namecheap box is the clean-gate
+box for timing.
+
+## v2 item 2 — CashToken vault holdings (this commit)
+The vault now HOLDS and MOVES tokens, with the latent v1 bug found and closed:
+
+1. **THE LATENT-BURN FIX (measured live):** the SCRIPHASH listunspent returns
+   token-bearing UTXOs even WITHOUT include_tokens — stripped of their token_data — so
+   the v1 scan counted them as plain spendable BCH, and a v1 withdrawal would have spent
+   them without re-emitting the category: a UI-reachable token burn. v2 queries with
+   include_tokens and never mixes the classes: tokenless UTXOs = the BCH balance (the
+   only withdrawal pool); token-bearing = HOLDINGS (per-category rows + the picker list).
+2. **THE TOKEN DEPOSIT:** the optional category field moves ALL the wallet's fungible
+   units of that category into the vault (>= 1,000-sat carrier; NFT-carrying UTXOs of the
+   category are census-counted + refused — the burn-guard discipline; other categories
+   never spent).
+3. **THE TOKEN EXIT = THE HYBRID WITHDRAWAL:** the sweep-target picker spends the named
+   holding through the same two-lock spend, the full payload RE-VAULTED on the remainder
+   (the payout stays plain BCH). VM-proven both modes — the BIP143 sighash covers the
+   token prefix, no full-tx digest recomputation: the hybrid branch is token-agnostic.
+4. **THE ESCAPE IS TOKEN-BLIND (measured, upstream):** the pinned on-chain 'HYB-MIG'
+   commitment builder (the ESC-BLD function the router defines + invokes) ABORTS on
+   token-bearing sources — traced via the VM's stateDebug at the digest-pin EQUALVERIFY
+   (the function left a dead artifact, the pin failed) — so no escape can authorize a
+   token spend. The store refuses a holdings-target escape with the pointer to the
+   hybrid withdrawal. Same class of upstream constraint as the Ledger token-send ruling.
+
+**THE ACCEPTANCE (chipnet, all confirmed):** funding d90a4ba7… @ 371674; DEPOSIT
+7099e105… @ 371691 (out0 = 40,000 sats [VAULT] + 1,000 tPUSD, decoded on-chain; 254 B,
+fee 256); WITHDRAW 8852f98b… @ 371692 (9,921 B, out0 = 20,000 plain; out1 = 8,458 sats
+[VAULT] + 1,000 tPUSD re-vaulted — conservation exact: 40,000 − 20,000 − 11,542).
+
+**Fee landmine (the m6 lesson, live again):** a token-carrying output adds ~62 B
+MEASURED; a 42-B fee margin was REJECTED ("min relay fee not met", code 66). The store's
+TOKEN_PREFIX_FEE_BYTES = 80; the acceptance harness used a measure-then-rebuild fixpoint.
+
+Suite 128 files / 1,267 tests green; coverage 89.94% statements / 91.94% lines.
+Remaining v2: multi-account indexes, vault re-keying.

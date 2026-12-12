@@ -59,11 +59,22 @@ vi.mock('@/lib/quantum-vault/vault-tx.js', () => ({
     buildVaultWithdrawTx: (...a) => withdrawMock(...a),
     buildVaultEscapeTx: (...a) => escapeMock(...a),
     verifyVaultSpend: (...a) => verifyGate(...a),
+    tokenFromFulcrum: (tokenData) => {
+        if (!tokenData || typeof tokenData.category !== 'string') throw new Error(`vault-tx: malformed token_data: ${JSON.stringify(tokenData)}`)
+        const category = new Uint8Array(tokenData.category.length / 2)
+        for (let i = 0; i < category.length; i++) category[i] = Number.parseInt(tokenData.category.slice(i * 2, i * 2 + 2), 16)
+        const token = { category, amount: BigInt(tokenData.amount ?? 0) }
+        if (tokenData.nft) {
+            token.nft = { capability: tokenData.nft.capability, commitment: new Uint8Array(0) }
+        }
+        return token
+    },
 }))
 
 const { cluster } = vi.hoisted(() => ({
     cluster: {
         getUtxos: vi.fn(async () => []),
+        getUtxosWithTokens: vi.fn(async () => []),
         request: vi.fn(async () => []),
         broadcast: vi.fn(async () => 'ui-broadcast-txid'),
     },
@@ -140,6 +151,7 @@ describe('views/Concierge/Desk/QuantumVault — the LIVE vault panel', () => {
         ensureStoreFacade(useStore())
 
         cluster.getUtxos.mockImplementation(async () => [])
+        cluster.getUtxosWithTokens.mockImplementation(async () => [])
         cluster.request.mockImplementation(async () => [])
         cluster.broadcast.mockImplementation(async () => 'ui-broadcast-txid')
         verifyGate.mockImplementation(() => true)
@@ -164,7 +176,7 @@ describe('views/Concierge/Desk/QuantumVault — the LIVE vault panel', () => {
 
         /* The mounted lazy derivation + the scripthash scan. */
         expect(deriveMock).toHaveBeenCalledWith({ entropyHex: ENTROPY_HEX, network: 'mainnet' })
-        expect(cluster.request).toHaveBeenCalledWith('blockchain.scripthash.listunspent', expect.any(String))
+        expect(cluster.request).toHaveBeenCalledWith('blockchain.scripthash.listunspent', expect.any(String), 'include_tokens')
 
         const text = wrapper.text()
         expect(text).toContain('Ready')
@@ -186,7 +198,7 @@ describe('views/Concierge/Desk/QuantumVault — the LIVE vault panel', () => {
     })
 
     it('deposits through the full store path (form -> action -> gate -> broadcast -> txid)', async () => {
-        cluster.getUtxos.mockImplementation(async () => [
+        cluster.getUtxosWithTokens.mockImplementation(async () => [
             { tx_hash: 'wallet-utxo', tx_pos: 0, value: 60000 },
         ])
 
@@ -269,11 +281,92 @@ describe('views/Concierge/Desk/QuantumVault — the LIVE vault panel', () => {
         expect(text).toContain('no signature counter to lose')
         expect(text).toContain('~10-20 s in-browser')
         expect(text).toContain('One vault UTXO per action')
-        expect(text).toContain('v1 holds BCH only')
+        expect(text).toContain('CashTokens in the vault are held as vault holdings')
         /* The specification source link (the clean-room record). */
         const link = wrapper.find('a[href*="bitcoincashresearch.org"]')
         expect(link.exists()).toBe(true)
         expect(link.attributes('href')).toContain('/2745')
+    })
+
+    it('renders the holdings rows when the vault scan carries tokens (grouped per category)', async () => {
+        cluster.request.mockImplementation(async () => [
+            { tx_hash: 'vault-bch', tx_pos: 0, value: 50000, height: 800 },
+            { tx_hash: 'tok-1', tx_pos: 1, value: 2000, height: 800, token_data: { category: 'ab'.repeat(32), amount: '4321' } },
+            { tx_hash: 'tok-2', tx_pos: 0, value: 3000, height: 800, token_data: { category: 'ab'.repeat(32), amount: '111' } },
+        ])
+
+        const wrapper = await mountPanel()
+
+        const text = wrapper.text()
+        expect(text).toContain('Vault holdings (CashTokens)')
+        /* The short category form + the grouped amount + the UTXO count. */
+        expect(text).toContain('abababab')
+        expect(text).toContain('4432')
+        expect(text).toContain('2 UTXOs')
+        /* The honest exit-path note. */
+        expect(text).toContain('Not counted in the BCH balance')
+        expect(text).toContain('hybrid withdrawal')
+        /* The sweep-target picker appears on the WITHDRAW form (a holding exists). */
+        expect(wrapper.find('select').exists()).toBe(true)
+        /* The BCH balance shows ONLY the tokenless UTXO. */
+        expect(text).toContain('50000')
+    })
+
+    it('withdraws a HOLDING through the sweep-target picker (the token exit path — the payload re-vaults)', async () => {
+        /* A tokenless vault UTXO too, so the mounted scan leaves
+           utxos.length > 0 and the action skips the re-scan (the WASM
+           macrotask flushPromises cannot cover — the harness landmine). */
+        cluster.request.mockImplementation(async () => [
+            { tx_hash: 'vault-bch', tx_pos: 0, value: 12000, height: 800 },
+            { tx_hash: 'tok-1', tx_pos: 1, value: 40000, height: 800, token_data: { category: 'ab'.repeat(32), amount: '4321' } },
+        ])
+        const wrapper = await mountPanel()
+
+        /* Pick the holding target + an amount + a recipient, then withdraw. */
+        wrapper.setData({ withdrawTarget: 'tok-1:1', withdrawSats: '20000', withdrawTo: RECIPIENT })
+        await wrapper.vm.$nextTick()
+
+        const withdrawButton = wrapper.findAll('button').find((b) => b.text().includes('Withdraw'))
+        expect(withdrawButton).toBeTruthy()
+        await withdrawButton.trigger('click')
+        await flushPromises()
+        await flushPromises()
+
+        const [args] = withdrawMock.mock.calls[0]
+        expect(args.vaultUtxo.txid).toBe('tok-1')
+        expect(args.vaultUtxo.token.amount).toBe(4321n)
+        /* The re-vaulted remainder carries the payload; the payout is plain. */
+        expect(args.outputs[0].token).toBeUndefined()
+        expect(args.outputs[1].token.amount).toBe(4321n)
+        expect(cluster.broadcast).toHaveBeenCalledWith('00ffdead')
+    })
+
+    it('the deposit\'s optional category field: bad hex disables the button, good hex dispatches the token leg', async () => {
+        cluster.request.mockImplementation(async () => [{ tx_hash: 'vault-in', tx_pos: 0, value: 50000, height: 800 }])
+        cluster.getUtxosWithTokens.mockImplementation(async () => [
+            { tx_hash: 'wallet-utxo', tx_pos: 0, value: 90000 },
+            { tx_hash: 'tok-1', tx_pos: 1, value: 5000, token_data: { category: 'ef'.repeat(32), amount: '700' } },
+        ])
+        const wrapper = await mountPanel()
+
+        wrapper.setData({ depositSats: '50000', depositTokenCategory: 'not-hex' })
+        await wrapper.vm.$nextTick()
+        const depositButton = () => wrapper.findAll('button').find((b) => b.text().includes('Deposit to vault'))
+        expect(depositButton().attributes('disabled') !== undefined).toBe(true)
+        expect(fundMock).not.toHaveBeenCalled()
+
+        wrapper.setData({ depositTokenCategory: 'ef'.repeat(32) })
+        await wrapper.vm.$nextTick()
+        expect(depositButton().attributes('disabled')).toBeUndefined()
+        await depositButton().trigger('click')
+        await flushPromises()
+        await flushPromises()
+
+        const [fundArgs] = fundMock.mock.calls[0]
+        expect(fundArgs.fundingUtxos.some((u) => u.token)).toBe(true)
+        const vaultLock = getStoreFacade().state.quantumvault.params.vaultLock
+        const [vaultOut] = fundArgs.outputs.filter((o) => o.lockingBytecode === vaultLock)
+        expect(vaultOut.token.amount).toBe(700n)
     })
 
     it('disables the action buttons while the store is busy', async () => {

@@ -66,6 +66,19 @@ vi.mock('@/lib/quantum-vault/vault-tx.js', () => ({
     buildVaultWithdrawTx: (...a) => withdrawMock(...a),
     buildVaultEscapeTx: (...a) => escapeMock(...a),
     verifyVaultSpend: (...a) => verifyGate(...a),
+    /* A FAITHFUL stub of the Fulcrum->libauth normalization (the real one is
+       vector-pinned in quantum-vault-tx.spec.js — the store flows only need
+       the shapes it produces). */
+    tokenFromFulcrum: (tokenData) => {
+        if (!tokenData || typeof tokenData.category !== 'string') throw new Error(`vault-tx: malformed token_data: ${JSON.stringify(tokenData)}`)
+        const category = new Uint8Array(tokenData.category.length / 2)
+        for (let i = 0; i < category.length; i++) category[i] = Number.parseInt(tokenData.category.slice(i * 2, i * 2 + 2), 16)
+        const token = { category, amount: BigInt(tokenData.amount ?? 0) }
+        if (tokenData.nft) {
+            token.nft = { capability: tokenData.nft.capability, commitment: new Uint8Array(0) }
+        }
+        return token
+    },
 }))
 
 /* ── The provider boundary mock ── */
@@ -73,6 +86,7 @@ vi.mock('@/lib/quantum-vault/vault-tx.js', () => ({
 const { cluster, getClusterMock } = vi.hoisted(() => ({
     cluster: {
         getUtxos: vi.fn(async () => []),
+        getUtxosWithTokens: vi.fn(async () => []),
         request: vi.fn(async () => []),
         broadcast: vi.fn(async () => 'broadcast-txid-123'),
     },
@@ -119,6 +133,7 @@ describe('store/modules/quantumvault — the Quantum Vault session', () => {
 
         /* Fresh per test: the cluster responds empty until a test seeds it. */
         cluster.getUtxos.mockImplementation(async () => [])
+        cluster.getUtxosWithTokens.mockImplementation(async () => [])
         cluster.request.mockImplementation(async () => [])
         cluster.broadcast.mockImplementation(async () => 'broadcast-txid-123')
         verifyGate.mockImplementation(() => true)
@@ -170,34 +185,67 @@ describe('store/modules/quantumvault — the Quantum Vault session', () => {
         expect(facade().state.quantumvault.keys).toBeNull()
     })
 
-    it('scanVaultUtxos normalizes the raw Fulcrum fields and drops token-bearing UTXOs', async () => {
+    it('scanVaultUtxos splits tokenless BCH from token holdings (the latent-burn fix: include_tokens)', async () => {
         await seedVault()
         cluster.request.mockImplementation(async () => [
             { tx_hash: 'aaa', tx_pos: 0, value: 1000, height: 700 },
-            { tx_hash: 'bbb', tx_pos: 1, value: 2000, height: 701, token_data: { category: 'cc', amount: 5 } },
+            { tx_hash: 'bbb', tx_pos: 1, value: 2000, height: 701, token_data: { category: 'ab'.repeat(32), amount: '5' } },
+            { tx_hash: 'ccc', tx_pos: 2, value: 3000, height: 702, token_data: { category: 'cd'.repeat(32), amount: '9', nft: { capability: 'minting', commitment: '' } } },
         ])
 
         const utxos = await facade().dispatch('quantumvault/scanVaultUtxos')
 
-        /* The scripthash listunspent call (sha256 of the vault lock, reversed). */
-        const [method, scripthash] = cluster.request.mock.calls[0]
+        /* The scripthash listunspent call (sha256 of the vault lock, reversed)
+           NOW carries include_tokens — without it Fulcrum strips token_data
+           and token-bearing UTXOs masquerade as plain spendable BCH (the
+           v1 latent-burn path). */
+        const [method, scripthash, tokensArg] = cluster.request.mock.calls[0]
         expect(method).toBe('blockchain.scripthash.listunspent')
         expect(scripthash).toMatch(/^[0-9a-f]{64}$/)
-        /* Normalized display-order fields; the token-bearing UTXO excluded. */
+        expect(tokensArg).toBe('include_tokens')
+        /* The TOKENLESS UTXO is the only spendable BCH. */
         expect(utxos).toEqual([{ txid: 'aaa', vout: 0, satoshis: 1000, height: 700 }])
         expect(facade().state.quantumvault.totalSats).toBe(1000)
+        /* The token-bearing UTXOs are tracked as holdings — NEVER in the
+           withdrawal selection pool (the burn guard). */
+        const state = facade().state.quantumvault
+        expect(state.holdings).toHaveLength(2)
+        const [fungibleHolding, nftHolding] = state.holdings
+        expect(fungibleHolding.txid).toBe('bbb')
+        expect(fungibleHolding.vout).toBe(1)
+        expect(fungibleHolding.satoshis).toBe(2000)
+        expect(fungibleHolding.categoryHex).toBe('ab'.repeat(32))
+        expect(fungibleHolding.amount).toBe(5n)
+        expect(fungibleHolding.token.amount).toBe(5n)
+        expect(fungibleHolding.token.category).toHaveLength(32)
+        expect(fungibleHolding.nft).toBeNull()
+        expect(nftHolding.txid).toBe('ccc')
+        expect(nftHolding.nft).toEqual({ capability: 'minting', commitment: '' })
+        expect(nftHolding.token.nft.capability).toBe('minting')
+
+        /* The grouped getter (the panel rows). */
+        const grouped = facade().getters['quantumvault/vaultHoldingsByCategory']
+        expect(grouped).toHaveLength(2)
+        const [row] = grouped
+        expect(row.categoryHex).toBe('ab'.repeat(32))
+        expect(row.amount).toBe(5n)
+        expect(row.utxoCount).toBe(1)
+        expect(row.satoshis).toBe(2000)
+        /* The raw list getter (the escape picker). */
+        expect(facade().getters['quantumvault/vaultHoldings']).toHaveLength(2)
     })
 
     it('createVault funds the vault from the wallet\'s tokenless UTXOs (gate -> broadcast)', async () => {
         await seedVault()
-        cluster.getUtxos.mockImplementation(async () => [
+        cluster.getUtxosWithTokens.mockImplementation(async () => [
             { tx_hash: 'funding-tx', tx_pos: 0, value: 60000 },
             { tx_hash: 'token-tx', tx_pos: 1, value: 70000, token_data: { category: 'dd' } },
         ])
 
         const txid = await facade().dispatch('quantumvault/createVault', { satoshis: 50000 })
 
-        /* Only the tokenless UTXO was selected. */
+        /* Only the tokenless UTXO was selected (a BCH-only deposit never
+           spends other categories — they stay in the wallet untouched). */
         const [fundArgs] = fundMock.mock.calls[0]
         expect(fundArgs.fundingUtxos).toHaveLength(1)
         const [input] = fundArgs.fundingUtxos
@@ -313,5 +361,149 @@ describe('store/modules/quantumvault — the Quantum Vault session', () => {
     it('the live-measured fee constants are pinned (the byte-oracle economics)', () => {
         expect(QV_WITHDRAW_FEE).toBe(11542)
         expect(QV_ESCAPE_FEE).toBe(11519)
+    })
+
+    /* ── v2: the CashToken holdings flows ──────────────────────────────── */
+
+    it('createVault moves ALL the wallet\'s fungible units of the category into the vault (the token deposit)', async () => {
+        await seedVault()
+        const CATEGORY = 'ef'.repeat(32)
+        cluster.getUtxosWithTokens.mockImplementation(async () => [
+            { tx_hash: 'plain-1', tx_pos: 0, value: 60000 },
+            { tx_hash: 'tok-a', tx_pos: 1, value: 5000, token_data: { category: CATEGORY, amount: '700' } },
+            { tx_hash: 'tok-b', tx_pos: 2, value: 5000, token_data: { category: CATEGORY, amount: '300' } },
+            { tx_hash: 'other', tx_pos: 3, value: 5000, token_data: { category: '99'.repeat(32), amount: '50' } },
+        ])
+
+        await facade().dispatch('quantumvault/createVault', { satoshis: 20000, tokenCategoryHex: CATEGORY })
+
+        const [fundArgs] = fundMock.mock.calls[0]
+        /* The two category inputs ride along (the OTHER category is never
+           spent) + the plain UTXOs cover the deposit + fee. */
+        const tokenInputs = fundArgs.fundingUtxos.filter((u) => u.token)
+        expect(tokenInputs).toHaveLength(2)
+        const total = tokenInputs.reduce((sum, u) => sum + u.token.amount, 0n)
+        expect(total).toBe(1000n)
+        /* Each token input carries the libauth-shaped token (the sighash
+           sourceOutputs need it or the input NULLFAILs). */
+        expect(tokenInputs[0].token.category).toHaveLength(32)
+        expect(tokenInputs[0].token.amount).toBe(700n)
+        /* The vault output carries the AGGREGATED token + the deposit sats. */
+        const [vaultOut] = fundArgs.outputs.filter((o) => o.lockingBytecode === fakeKeys.vaultLock)
+        expect(vaultOut.token.amount).toBe(1000n)
+        expect(vaultOut.token.category).toHaveLength(32)
+        expect(vaultOut.satoshis).toBe(20000)
+        expect(cluster.broadcast).toHaveBeenCalledWith('00ffdead')
+    })
+
+    it('createVault REFUSES a token deposit carrying NFTs (the burn-guard census — never silently skipped)', async () => {
+        await seedVault()
+        const CATEGORY = 'ef'.repeat(32)
+        cluster.getUtxosWithTokens.mockImplementation(async () => [
+            { tx_hash: 'plain-1', tx_pos: 0, value: 60000 },
+            { tx_hash: 'tok-a', tx_pos: 1, value: 5000, token_data: { category: CATEGORY, amount: '700' } },
+            { tx_hash: 'nft-1', tx_pos: 2, value: 5000, token_data: { category: CATEGORY, amount: '0', nft: { capability: 'mutable', commitment: 'aa' } } },
+        ])
+
+        await expect(facade().dispatch('quantumvault/createVault', { satoshis: 20000, tokenCategoryHex: CATEGORY }))
+            .rejects.toThrow(/NFT-carrying/)
+        expect(cluster.broadcast).not.toHaveBeenCalled()
+        expect(fundMock).not.toHaveBeenCalled()
+    })
+
+    it('createVault validates the category parameter (64 hex chars)', async () => {
+        await seedVault()
+        await expect(facade().dispatch('quantumvault/createVault', { satoshis: 20000, tokenCategoryHex: 'not-hex' }))
+            .rejects.toThrow(/32-byte hex/)
+        /* A token deposit also needs the 1,000-sat carrier minimum. */
+        await expect(facade().dispatch('quantumvault/createVault', { satoshis: 800, tokenCategoryHex: 'ef'.repeat(32) }))
+            .rejects.toThrow(/1,000 satoshis/)
+    })
+
+    it('withdraw with a HOLDINGS target spends the token UTXO through the two-lock spend (the token exit path)', async () => {
+        await seedVault()
+        const CATEGORY = 'ab'.repeat(32)
+        cluster.request.mockImplementation(async () => [
+            { tx_hash: 'vault-tok', tx_pos: 0, value: 40000, height: 700, token_data: { category: CATEGORY, amount: '4321' } },
+        ])
+        await facade().dispatch('quantumvault/scanVaultUtxos')
+        expect(facade().state.quantumvault.holdings).toHaveLength(1)
+
+        await facade().dispatch('quantumvault/withdraw', { satoshis: 20000, recipientAddress: RECIPIENT, holdingTxid: 'vault-tok', holdingVout: 0 })
+
+        const [args] = withdrawMock.mock.calls[0]
+        expect(args.vaultUtxo.txid).toBe('vault-tok')
+        expect(args.vaultUtxo.satoshis).toBe(40000)
+        /* The token rides the source (the BIP143 sighash covers the prefix). */
+        expect(args.vaultUtxo.token.amount).toBe(4321n)
+        expect(args.vaultUtxo.token.category).toHaveLength(32)
+        /* The payout is plain BCH; the RE-VAULTED remainder carries the full
+           token payload — never burned, never sent to the recipient. */
+        const [payout, reVault] = args.outputs
+        expect(payout.satoshis).toBe(20000)
+        expect(payout.token).toBeUndefined()
+        expect(reVault.satoshis).toBe(40000 - 20000 - QV_WITHDRAW_FEE)
+        expect(reVault.token.amount).toBe(4321n)
+        expect(reVault.lockingBytecode).toEqual(fakeKeys.vaultLock)
+        expect(verifyGate).toHaveBeenCalled()
+        expect(cluster.broadcast).toHaveBeenCalledWith('00ffdead')
+    })
+
+    it('withdraw of a holding enforces the 1,000-sat token-carrier minimum on the re-vaulted remainder (a clear error, never a burn)', async () => {
+        await seedVault()
+        cluster.request.mockImplementation(async () => [
+            { tx_hash: 'tok-tight', tx_pos: 0, value: 40000, height: 700, token_data: { category: 'ab'.repeat(32), amount: '1' } },
+        ])
+        await facade().dispatch('quantumvault/scanVaultUtxos')
+
+        /* 40000 - 28500 - 11542 = -42 < 1000: the re-vault could not carry the
+           tokens at the carrier minimum. */
+        await expect(facade().dispatch('quantumvault/withdraw', { satoshis: 28500, recipientAddress: RECIPIENT, holdingTxid: 'tok-tight', holdingVout: 0 }))
+            .rejects.toThrow(/token-carrying output needs/)
+        expect(withdrawMock).not.toHaveBeenCalled()
+    })
+
+    it('escape REFUSES a holdings target honestly (the pinned on-chain commitment builder is token-blind)', async () => {
+        await seedVault()
+        cluster.request.mockImplementation(async () => [
+            { tx_hash: 'vault-tok', tx_pos: 0, value: 40000, height: 700, token_data: { category: 'ab'.repeat(32), amount: '4321' } },
+        ])
+        await facade().dispatch('quantumvault/scanVaultUtxos')
+
+        await expect(facade().dispatch('quantumvault/escape', { recipientAddress: RECIPIENT, holdingTxid: 'vault-tok', holdingVout: 0 }))
+            .rejects.toThrow(/token-blind/)
+        expect(escapeMock).not.toHaveBeenCalled()
+        expect(cluster.broadcast).not.toHaveBeenCalled()
+    })
+
+    it('escape of an unknown holding outpoint re-scans then fails honestly', async () => {
+        await seedVault()
+        cluster.request.mockImplementation(async () => [])
+        await facade().dispatch('quantumvault/scanVaultUtxos')
+
+        await expect(facade().dispatch('quantumvault/escape', { recipientAddress: RECIPIENT, holdingTxid: 'nope', holdingVout: 0 }))
+            .rejects.toThrow(/not in the vault scan/)
+        expect(escapeMock).not.toHaveBeenCalled()
+    })
+
+    it('holdings are NEVER in the withdrawal selection pool (the latent-burn regression)', async () => {
+        await seedVault()
+        const CATEGORY = 'ab'.repeat(32)
+        cluster.request.mockImplementation(async () => [
+            { tx_hash: 'vault-a', tx_pos: 0, value: 40000, height: 700 },
+            { tx_hash: 'tok-big', tx_pos: 1, value: 900000, height: 700, token_data: { category: CATEGORY, amount: '500' } },
+        ])
+        await facade().dispatch('quantumvault/scanVaultUtxos')
+
+        /* A withdrawal of the FULL BCH balance must NOT select the big token
+           UTXO even though it is the largest — v1 would have (token_data was
+           stripped by Fulcrum without include_tokens). */
+        await facade().dispatch('quantumvault/withdraw', { satoshis: 20000, recipientAddress: RECIPIENT })
+        const [args] = withdrawMock.mock.calls[0]
+        expect(args.vaultUtxo.txid).toBe('vault-a')
+        expect(args.vaultUtxo.satoshis).toBe(40000)
+        expect(args.vaultUtxo.token).toBeUndefined()
+        /* And the outputs carry NO token (nothing burned, nothing minted). */
+        expect(args.outputs.every((o) => o.token === undefined)).toBe(true)
     })
 })
