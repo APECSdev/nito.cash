@@ -357,8 +357,9 @@ from a Ledger are UPSTREAM-BLOCKED; what shipped instead):**
 
 **The complete state, verified live on Aleo testnet + the mainnet key/freezelist facts verified
 live. The full session-by-session dossier is
-`docs/ZANO-FUSD-INTEGRATION-HANDOFF-2026-12-11-NITO.md` (§13.6–§13.22) — READ §13.20–§13.22 +
-§13.17 FIRST in any Aleo session (§13.18 is the superseded mission queue — its items are DONE).**
+`docs/ZANO-FUSD-INTEGRATION-HANDOFF-2026-12-11-NITO.md` (§13.6–§13.24) — READ §13.24 (the next
+session's mission: the receive-page redesign D1–D5) + §13.23 FIRST in any Aleo session (§13.18
+is the superseded mission queue — its items are DONE).**
 
 - **Architecture**: same client-side-SPA discipline as the rest of the app — the Aleo keys derive
   LOCALLY from the wallet entropy (domain `nito-aleo/v1/account`, account index — `src/lib/aleo/account.js`),
@@ -441,11 +442,15 @@ live. The full session-by-session dossier is
     failed the job + the Pages deploy never ran (vitest fails the run on ANY unhandled rejection).
     The History.vue pattern applied; getBalance already caught internally — Amount was the last
     leak; components-misc.spec.js pins zero node-level unhandled rejections.
-- **Remaining**: the receive-page redesign per the owner's model (stablecoins default; BCH hidden
-  behind the Cauldron swap; credits surfaced contextually), the first REAL mainnet send/shield
-  (needs mainnet ALEO credits + the USDCx bridge deposit), and the standing DEX-watch re-check
-  (the 2026-12-12 sweep found **NO ALEO carrier on ChangeNOW/SimpleSwap/SideShift** — §13.22;
-  the Aleo-native swap-program leg remains unexplored).
+- **Remaining — the rail is ENGINEERING-COMPLETE; nothing integration-shaped is open.** (1) The
+  receive-page redesign per the owner's model (stablecoins default; BCH hidden behind the
+  Cauldron swap; credits surfaced contextually; testnet/Sepolia gets the additional-assets list)
+  — the decision menu D1–D5 + the full next-session handoff is **handoff §13.24**; (2) the first
+  REAL mainnet send/shield (the owner defers to the week of 2026-12-15; needs mainnet ALEO
+  credits + the USDCx bridge deposit — the golden path is fully wired: the mirror rows are LIVE,
+  the freezelist proofs work from the empty root TODAY); (3) the standing DEX-watch re-check (the
+  2026-12-12 sweep found **NO ALEO carrier on ChangeNOW/SimpleSwap/SideShift** — §13.22; the
+  Aleo-native swap-program leg remains unexplored).
 
 ## In-Flight: Responsive UI (Tablet + Desktop)
 

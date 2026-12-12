@@ -1658,3 +1658,110 @@ key synthesis (333s + 115s single-threaded) + the GitHub release upload
 The synth scratch lives at /root/nito.cash/apps/web/.synth-mainnet-keys.mjs
 + /root/synth/{aleo-src,out} on namecheap (OUTSIDE the repo; the artifacts
 are IN the release, nothing else needed).
+
+
+### 13.24 THE NEXT SESSION — THE RECEIVE-PAGE REDESIGN, D1–D5 (2026-12-12, the FULL HANDOFF — READ THIS + §13.23 FIRST)
+
+**THE ALEO INTEGRATION IS ENGINEERING-COMPLETE — NOTHING REMAINS ON THE RAIL
+ITSELF.** Every engineering surface is built, tested, and live: the account
+derivation (account.js + the golden vectors), the record + credit scans
+(scan.js, live-verified both sides), the freezelist proof gate (freezelist.js —
+BOTH networks' roots proven the EMPTY tree from the root alone), the masked
+send (send.js + the Send UI §13.19), the shield (convert.js + the Receive
+card §13.20), the key mirror on BOTH networks (aleo-keys-testnet-v1 +
+aleo-keys-mainnet-v1 — all four assets live byte-exact at
+prover.nito.cash/assets/, Worker `e7cf5d30`), the Amount.vue CI fix, the
+DEX sweep, and the full docs sync (§13.23 + AGENTS + README + USDCX-ALEO).
+The TWO deferred items are NOT integration work: the first funded MAINNET
+send/shield (the owner defers to next week — needs mainnet ALEO credits +
+a USDCx bridge deposit; the golden path is fully wired: the mirror rows are
+LIVE, the freezelist proofs work from the empty root TODAY) and the standing
+DEX-watch re-check (research; the Aleo-native swap-program leg).
+
+**THE NEXT SESSION'S MISSION = THE RECEIVE-PAGE REDESIGN (§13.18 item 5),
+items D1–D5 — take the owner's rulings LIVE at the top of the session, then
+build.** The owner's recorded model (§13.18): stablecoins default — PUSD,
+MUSD, USDCx; BCH hidden behind the Cauldron swap; credits surfaced
+contextually; testnet/Sepolia gets the additional-assets list.
+
+**THE CURRENT GROUND TRUTH (apps/web/src/views/Receive.vue, verified
+2026-12-12):**
+- The rail: `<Tabs :tab="receiveAsset" :tabs="receiveAssets">`, data
+  `receiveAsset: 'PUSD'` / `receiveAssets: ['PUSD', 'MUSD', 'USDCx']` —
+  stablecoins-first is ALREADY structurally true.
+- The PUSD + MUSD tabs share ONE template (`receiveAsset !== 'USDCx'`): the
+  BCH-address QR + `getAddress('BCH')` + the explainer "This ONE address
+  receives BOTH Bitcoin Cash (BCH) and {{PUSD|MUSD}} — send either to it."
+  All BCH CashTokens ride the SAME BCH address; there is NO separate PUSD
+  address.
+- The USDCx tab: the Aleo testnet chip, the USDCx balance + record count,
+  the SHIELD card (§13.20: the public-balance line, the staged rail that
+  SURVIVES the zeroed balance, the retry affordance), the CONTEXTUAL gas
+  banners (insufficient = error-container; low = secondary-container), the
+  "NOT the BCH address" explainer, the Footer copy + check-incoming buttons.
+- NO BCH tab; NO Cauldron UI anywhere in the app (the only reference is the
+  derivation-path convention comment `src/lib/bch/external-wallet.js:7`).
+
+**THE DECISION MENU (presented to the owner 2026-12-12 — get the rulings,
+then execute):**
+- **D1 (the core) — the BCH story.** RECOMMENDED: keep the same QR on the
+  stablecoin tabs; reframe the explainer as the Cauldron flow ("Paying in
+  BCH? Cauldron swaps it to <PUSD> before it lands — same address.") — BCH
+  is never a tab, but the physical same-address fact stays STATED (removing
+  it is dishonest: BCH does land at that address). Alternatives offered: a
+  4th "BCH (via swap)" tab, or removing the BCH mention entirely.
+- **D2 — MUSD on the rail:** keep with a "Coming soon" chip (the roadmap
+  pick is RECOMMENDED but decision pending) or drop until the owner decides.
+- **D3 — the additional-assets list on testnet** (the model's
+  "testnet/Sepolia gets the additional-assets list"): the owner names the
+  assets (candidates: the chipnet tPUSD stand-in, the Sepolia test-USDC the
+  bridge uses).
+- **D4 — the Send rail order** (Send.vue = BCH | USDCx, BCH default, its
+  flow unchanged): mirror the stablecoin-first model or keep.
+- **D5 — the SHIELD card prominence:** keep inside the USDCx tab or elevate.
+
+**THE STANDING RULES THAT GOVERN THE REDESIGN (all recorded, all in force):**
+- 100% Tailwind/M3 — zero scoped CSS; the M3 component map + the marker
+  classes kept for specs (see the M3 MAKEOVER section in AGENTS.md).
+- Credits surface CONTEXTUALLY only (never standing chrome); persistent M3
+  banners, NEVER toasts; aux fetches never clobber real toasts.
+- The scanner is a PULL index (a fresh scan per action); the receive UX keeps
+  the fresh-view-key ~10-min scanner-lag note.
+- The QR plate renders native black-on-white in BOTH themes (the f246fea
+  fix — never path-fill the plate).
+- Direct-path imports for header/popup children (the circular-import trap).
+- The visual gate: the baseline lives on the apecsdev VM ONLY (re-capture
+  after any intentional change); CHROME_BIN=~/apps/chrome-portable/opt/
+  google/chrome/chrome. The dev-host baseline copies were DELETED — never
+  rsync them over the VM's.
+- The test family: `receive-assets.spec.js` is THE spec (plus views.spec /
+  components-misc as touched); the coverage ratchet is the 89% floor; an
+  unhandled rejection fails the WHOLE vitest run — never leave a floating
+  promise in a created hook (the Amount.vue lesson).
+
+**THE VERIFICATION RECIPE (the box discipline):**
+- The CLEAN GATE = `apecsdev-namecheap` (root, 153.79.252.163, 8 CPU/11 GB,
+  pnpm 9.15.4 + node v22.23.5): rsync the tree (minus .git/node_modules/
+  dist/coverage/NOTES/scratch) → `pnpm install --frozen-lockfile` (13 s) →
+  `node node_modules/vitest/vitest.mjs run --coverage` from apps/web (~83 s).
+- ALWAYS `uptime`-check the apecsdev VM before trusting a run there (the PQAI
+  prover load lesson, §13.23); the VM remains the BUILD host + the
+  visual-gate host (the portable Chrome).
+- One task = one commit + push; CI (Node 24 + pnpm 10) is the deploy gate;
+  the repo is SHARED — stage explicit paths only.
+
+**GIT/RELEASE STATE AT HANDOFF:** HEAD = `982619a` (pushed, CI-green). The
+window's chain: `ad63373` (send §13.19) → `026fd01` (shield §13.20) →
+`4b3565f` (Amount.vue CI fix) → `1df4df5` (mainnet mirror §13.21) →
+`a1f94e5` (DEX sweep §13.22) → `51367a4` + `982619a` (the two docs syncs),
+interleaved with the parallel team's `2f4ddba`/`b629266`/`bcb3172`
+(quantum-vault — their files in the working tree are THEIRS, never stage
+them). Releases: `aleo-keys-testnet-v1` + `aleo-keys-mainnet-v1`; Worker
+`e7cf5d30`. The scratch (probe-*.mjs, the .aleo sources,
+.synth-mainnet-keys.mjs on namecheap, /root/synth on namecheap) is untracked
+ON PURPOSE — do not commit it. Testnet acceptance balances (for any UI
+polish runs): golden `aleo1ja4vpq9q4wjws3tkwdwxcd0hvudyaake978lr5lg99lfzv3d5g8qwg9e9v`
+= 7 USDCx private + ~8,987,863 microcredits public; account #1
+`aleo1psuefm2s98s2s4wjfg4p5ax5n6xpu2t0672ru9sfygzaeq8mfupsczf2sq` = 3 USDCx
+private. Acceptance txs: conversion `at17chvgn…r8dy`, private send
+`at192nxe…pfp3x` (CONFIRMED).
