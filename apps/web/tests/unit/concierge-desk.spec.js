@@ -49,7 +49,7 @@ import { useStore, getStoreFacade, StoreCompatPlugin, ensureStoreFacade } from '
 
 import Concierge from '@/views/Concierge.vue'
 import Lobby from '@/views/Concierge/Lobby.vue'
-import Quantumroot from '@/views/Concierge/Desk/Quantumroot.vue'
+import QuantumVault from '@/views/Concierge/Desk/QuantumVault.vue'
 
 const router = { push: vi.fn(), replace: vi.fn(), back: vi.fn() }
 
@@ -153,11 +153,11 @@ describe('views/Concierge/Lobby — the desk rendering', () => {
         expect(text).toContain('Live desk')
         expect(text).toContain('Guest services · open 24h')
 
-        /* Door 01 — Quantumroot (the new orchestration). */
-        expect(text).toContain('Quantumroot')
-        expect(text).toContain('New orchestration')
-        expect(text).toContain('256-bit classical · 128-bit quantum (Grover)')
-        expect(text).toContain('LM-OTS (RFC 8554) · 2,144 B · ~2.5 KB unlock')
+        /* Door 01 — the Quantum Vault (LIVE in-wallet). */
+        expect(text).toContain('Quantum Vault')
+        expect(text).toContain('Live · in-wallet')
+        expect(text).toContain("100' — Universal Hybrid + Q-Day Escape (live on mainnet)")
+        expect(text).toContain('Withdraw = Schnorr AND SLH-DSA · Escape = SLH-DSA only')
 
         /* Door 02 — CashFusion, Nostr only (no classic pool). */
         expect(text).toContain('CashFusion')
@@ -172,7 +172,7 @@ describe('views/Concierge/Lobby — the desk rendering', () => {
         expect(text).not.toContain('Shielded Pool')
 
         /* The service doors share one grid, side by side on desktop. */
-        expect(wrapper.vm.services.map((s) => s.id)).toEqual(['quantumroot', 'cashshuffle', 'cashfusion'])
+        expect(wrapper.vm.services.map((s) => s.id)).toEqual(['quantumvault', 'cashshuffle', 'cashfusion'])
         expect(wrapper.vm.services.map((s) => s.suite)).toEqual(['01', '03', '02'])
 
         const doors = wrapper.findAll('article')
@@ -255,14 +255,14 @@ describe('views/Concierge/Lobby — the desk rendering', () => {
             .toBe('Front desk · a mock concierge will be with you shortly. (Nothing was sent.)')
     })
 
-    it('opens the Quantumroot service in place', async () => {
+    it('opens the Quantum Vault service in place', async () => {
         const wrapper = mountDesk()
 
-        const door = wrapper.findAll('article').find((d) => d.text().includes('Quantumroot'))
+        const door = wrapper.findAll('article').find((d) => d.text().includes('Quantum Vault'))
         await door.trigger('click')
 
-        expect(wrapper.vm.activeService).toBe('quantumroot')
-        expect(wrapper.findComponent(Quantumroot).exists()).toBe(true)
+        expect(wrapper.vm.activeService).toBe('quantumvault')
+        expect(wrapper.findComponent(QuantumVault).exists()).toBe(true)
         expect(wrapper.text()).not.toContain('Two quiet ways to move.')
     })
 })

@@ -1,10 +1,13 @@
 <!-- apps/web/src/views/Concierge/Lobby.vue
 
      DESK: Guest Services (hotel-style front desk) — CashShuffle is LIVE
-     over Nostr; the Quantumroot and CashFusion doors are design previews.
+     over Nostr; the Quantum Vault is LIVE in-wallet; the CashFusion door
+     is a design preview.
 
      The Desk is now a two-door guest-services landing:
-       01 Quantumroot — the NEW orchestration (post-quantum vaults).
+       01 Quantum Vault — the in-wallet post-quantum savings vault (the
+                          scheme-100' Schnorr + SLH-DSA-128s hybrid with the
+                          hidden Q-Day escape — store/modules/quantumvault.js).
        02 CashFusion  — Nostr only; the existing CashFusion pool is NOT
                         supported by this desk.
 
@@ -16,12 +19,12 @@
      the chain. The only side effects are local (`displayNotification`).
 
      Sources for every claim rendered below (verified 2025-07-01 / 2026-11-22):
-       - QUANTUMROOT: https://blog.bitjson.com/quantumroot/
-         (Jason Dreyzehner, 2025-07-01 — developer preview; 256-bit classical
-         / 128-bit quantum; LM-OTS RFC 8554; 2,144-byte signature; ~2.5 KB
-         unlock; 71-byte introspection spends; 400+ addresses / 800+ inputs
-         in <100 KB; developer preview, audits pending, May 2026 target.)
-         Code: https://github.com/bitjson/quantumroot
+       - QUANTUM VAULT: the scheme-100' Universal Hybrid + Q-Day Escape
+         wrapper, bitcoincashresearch.org/t/…/2745 — implemented clean-room
+         in src/lib/quantum-vault/ and pinned byte-exact against the live
+         mainnet spends committed under tests/fixtures/quantum-vault/
+         (PROVENANCE.md). SLH-DSA-128s per FIPS 205; stateless; every
+         spend pre-broadcast VM-gated on BCH_2026_05.
        - CASHFUSION: CANONICAL /research/cashfusion — topic 02 of the 5-topic
          hub ("CashFusion survey + our P2P-over-Nostr research"). The Nostr
          sections keep their anchors: #six-phases, #gate-evidence, #boundary.
@@ -361,10 +364,10 @@
         </template>
 
         <!-- ============================================================
-             SERVICE — Quantumroot (the NEW orchestration).
+             SERVICE — the Quantum Vault (LIVE in-wallet).
              ============================================================ -->
-        <Quantumroot
-            v-else-if="activeService === 'quantumroot'"
+        <QuantumVault
+            v-else-if="activeService === 'quantumvault'"
             @back="closeService" />
 
         <!-- ============================================================
@@ -542,8 +545,8 @@ import { mapActions } from 'vuex'
 /* Import components. */
 import { Button, Footer } from '@/components'
 
-/* Import the Quantumroot service (the new orchestration). */
-import Quantumroot from './Desk/Quantumroot.vue'
+/* Import the Quantum Vault service (LIVE in-wallet). */
+import QuantumVault from './Desk/QuantumVault.vue'
 /* Import the CashShuffle service (the protocol demo). */
 import CashShuffle from './Desk/CashShuffle.vue'
 
@@ -551,7 +554,7 @@ export default {
     components: {
         Button,
         Footer,
-        Quantumroot,
+        QuantumVault,
         CashShuffle,
     },
     data: () => {
@@ -588,26 +591,26 @@ export default {
 
             /* House rules (the desk's ground rules, hotel voice). */
             houseRulesList: [
-                'The desk\'s figures are transcribed from published research. CashShuffle contacts Nostr relays only when you opt in; nothing else leaves the app.',
-                'Nothing here moves coins: no round is opened, no input is signed, nothing is broadcast.',
-                'The front desk never asks for a seed phrase, and neither do we.',
+                'The desk\'s figures are transcribed from published research. CashShuffle contacts Nostr relays only when you opt in; the Quantum Vault talks to the chain only when you sign an action.',
+                'The CashFusion door moves nothing (design preview). The Quantum Vault signs and broadcasts ONLY when you press its action buttons — and every spend is VM-verified before it leaves.',
+                'The front desk never asks for a seed phrase, and neither do we — the vault keys derive from your wallet\'s own seed, in RAM only.',
             ],
 
             /* The two guest services (the doors on the landing). */
             services: [
                 {
-                    id: 'quantumroot',
+                    id: 'quantumvault',
                     suite: '01',
-                    name: 'Quantumroot',
-                    tagline: 'Quantum-secure vaults for Bitcoin Cash. SHA256 only — no new cryptography.',
-                    status: 'New orchestration',
+                    name: 'Quantum Vault',
+                    tagline: 'Post-quantum savings for Bitcoin Cash. Two locks — Schnorr AND a stateless SLH-DSA-128s key — with a hidden Q-Day escape.',
+                    status: 'Live · in-wallet',
                     tone: 'gold',
-                    action: 'Vault orchestration',
+                    action: 'Open the vault',
                     facts: [
-                        { k: 'Security', v: '256-bit classical · 128-bit quantum (Grover)' },
-                        { k: 'Signature', v: 'LM-OTS (RFC 8554) · 2,144 B · ~2.5 KB unlock' },
-                        { k: 'Sweep', v: '400+ addresses or 800+ inputs in one <100 KB tx' },
-                        { k: 'Status', v: 'Developer preview · May 2026 target' },
+                        { k: 'Scheme', v: "100' — Universal Hybrid + Q-Day Escape (live on mainnet)" },
+                        { k: 'PQ key', v: 'SLH-DSA-SHA2-128s (FIPS 205) · stateless · SHA-256 only' },
+                        { k: 'Locks', v: 'Withdraw = Schnorr AND SLH-DSA · Escape = SLH-DSA only' },
+                        { k: 'Status', v: 'Live · keys from your wallet seed · every spend VM-gated' },
                     ],
                 },
                 {
