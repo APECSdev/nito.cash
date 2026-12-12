@@ -9,6 +9,9 @@ import {
 /* Import the Fulcrum provider (broadcast + UTXO lookups). */
 import { getCluster } from '@/lib/bch/provider.js'
 
+/* Import the network definitions (the address prefix pin). */
+import { getNetwork } from '@/lib/bch/networks.js'
+
 /**
  * Send Crypto
  */
@@ -33,6 +36,23 @@ const sendCrypto = async ({ dispatch, getters, rootGetters }, _params) => {
         receiverValid = !!addressToLockingBytecode(receiver)
     } catch (err) {
         receiverValid = false
+    }
+
+    /* Pin the receiver to the ACTIVE network (audit 2026-12-14): libauth's
+       CashAddress parser is CONTEXT-FREE — it accepts ANY valid prefix, so
+       a `bitcoincash:` address pasted on Chipnet (or `bchtest:` on Mainnet)
+       would otherwise build + broadcast to a hash the recipient may only
+       control on the OTHER network. Reject with the honest reason. */
+    if (receiverValid) {
+        const activePrefix = getNetwork(rootGetters['profile/getNetwork']).addressPrefix
+        if (!receiver.toLowerCase().startsWith(activePrefix + ':')) {
+            const seen = (receiver.toLowerCase().match(/^[a-z]+(?=:)/) || [])[0] || 'unknown'
+            const seenName = seen === 'bitcoincash' ? 'Mainnet' : seen === 'bchtest' ? 'Chipnet' : `"${seen}"`
+            const activeName = activePrefix === 'bitcoincash' ? 'Mainnet' : 'Chipnet'
+            const error = new Error(`That address is for ${seenName} — this wallet is on ${activeName}.`)
+            dispatch('displayError', error, { root: true })
+            throw error
+        }
     }
 
     /* Validate receiver. */

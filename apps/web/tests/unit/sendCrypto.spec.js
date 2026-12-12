@@ -32,7 +32,7 @@ const ACCOUNT_BASE = "m/44'/145'/0'"
 const branchAddress = (branch, index) => toCashAddress(derivePath(hdNode, `${ACCOUNT_BASE}/${branch}/${index}`), 'mainnet')
 
 /* Build the action context. */
-const makeCtx = ({ utxosByAddress = {}, changeAddress = branchAddress(0, 2) } = {}) => {
+const makeCtx = ({ utxosByAddress = {}, changeAddress = branchAddress(0, 2), network = 'mainnet' } = {}) => {
     const dispatch = vi.fn()
     const signedPaths = []
 
@@ -50,7 +50,7 @@ const makeCtx = ({ utxosByAddress = {}, changeAddress = branchAddress(0, 2) } = 
         }),
     }
 
-    const rootGetters = { 'profile/getNetwork': 'mainnet' }
+    const rootGetters = { 'profile/getNetwork': network }
 
     cluster.getUtxos.mockImplementation(async (address) => utxosByAddress[address] || [])
 
@@ -75,6 +75,33 @@ describe('wallets/sendCrypto', () => {
             .rejects.toThrow(/Invalid receiver address/)
 
         expect(dispatch).toHaveBeenCalledWith('displayError', expect.any(Error), { root: true })
+    })
+
+    /* THE CROSS-NETWORK PIN (audit 2026-12-14): libauth's parser accepts
+       ANY CashAddress prefix — without the pin a bchtest: receiver would
+       broadcast on MAINNET (and bitcoincash: on Chipnet) to a hash the
+       recipient may only control on the OTHER network. */
+    it('rejects a CHIPNET receiver on MAINNET with the honest reason (after warning)', async () => {
+        const { ctx, dispatch } = makeCtx()
+
+        await expect(sendCrypto(ctx, {
+            receiver: 'bchtest:qppnsmftwm34yz3ddf3ntfltz3x0e22vsy4c2dcrqv',
+            amount: 1000,
+            unit: 'satoshis',
+        })).rejects.toThrow(/That address is for Chipnet — this wallet is on Mainnet/)
+
+        expect(dispatch).toHaveBeenCalledWith('displayError', expect.any(Error), { root: true })
+        expect(cluster.getUtxos).not.toHaveBeenCalled() /* rejected BEFORE any chain IO */
+    })
+
+    it('rejects a MAINNET receiver on CHIPNET with the honest reason (after warning)', async () => {
+        const { ctx, dispatch } = makeCtx({ network: 'chipnet' })
+
+        await expect(sendCrypto(ctx, { receiver: RECEIVER, amount: 1000, unit: 'satoshis' }))
+            .rejects.toThrow(/That address is for Mainnet — this wallet is on Chipnet/)
+
+        expect(dispatch).toHaveBeenCalledWith('displayError', expect.any(Error), { root: true })
+        expect(cluster.getUtxos).not.toHaveBeenCalled()
     })
 
     it('rejects a missing amount', async () => {
