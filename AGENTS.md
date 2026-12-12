@@ -1268,6 +1268,46 @@ store re-derived its keys + re-scanned the correct balance at every fresh boot.
   **Suite: 128 files / 1,267 tests green (23 new); coverage 89.94% statements / 91.94%
   lines — above the ratchet.** THE REMAINING v2 QUEUE: multi-account indexes, vault
   re-keying.
+- **v2 ITEMS 3+4 SHIPPED — MULTI-ACCOUNT INDEXES + THE RE-KEY ROTATION, PROVEN
+  LIVE ON CHIPNET (the owner's confirmed scope: re-key-driven rotation only — no
+  free-form multi-vault browser):** the derivation's ACCOUNT field (m/20561'/
+  coin'/ACCOUNT'/100'/0'/index'/leg') was already the vault multiplier — the store
+  now exposes it: `init({ accountIndex })` (validated 0..100, warm cache keyed on
+  seed+network+index), `state.accountIndex`, and **THE RE-KEY ACTION** — the
+  post-escape hygiene flow: derive the vault at the NEXT index (2 SLH keygens, same
+  24-word seed, a fresh lock — `a914fe20d7b3…` for index 1), sweep EVERY vault UTXO
+  into the new lock (one two-lock withdrawal per UTXO; the BCH legs pay the new lock
+  in full; the token holdings ride with their sats — the payload moves, never
+  burns), then switch the session vault + re-scan. Every sweep VM-gated; a failed
+  sweep is RESUMABLE (the already-swept UTXOs sit at the deterministic next lock;
+  re-run re-key to finish); a dust-only vault is honestly refused WITHOUT switching
+  (switching would strand the dust behind a panel that no longer shows it). THE
+  PRODUCT REASON: an escape spend REVEALS the hidden PQ key — re-key restores the
+  two-lock posture without funds ever touching a transparent address. THE HONEST
+  SKIP: a holding below its own sweep fee (the legacy 8,458-sat remainder) stays at
+  the old lock — counted, reported, never silently burned or hidden. The UI: the
+  `Vault: #N` record row + the "Re-key (post-escape hygiene)" section (the escape
+  copy now points at it) — and the stale v1 house-rules line ("swept out by the
+  escape") was corrected to the measured truth (the escape is token-blind; the
+  hybrid withdrawal is the token exit).
+- **THE RE-KEY ACCEPTANCE (chipnet, all confirmed):** faucet `54c77c32…` -> the
+  mint key -> send-tpusd `045a4099…` @ 371781 (1,000 tPUSD + 40,000 sats to the
+  acceptance wallet). DEPOSIT A `15abaf01…` @ 371783 (25,000 sats plain -> vault #0)
+  + DEPOSIT B `004e3dac…` @ 371827 (220 B: 1,000 tPUSD + 39,750 sats -> vault #0).
+  THE RE-KEY: BCH sweep `3ea39330…` @ 371828 (25,000 -> 13,458 to vault #1) +
+  token sweep `d324c01b…` @ 371829 (39,750 sats + 1,000 tPUSD -> 28,208 + the full
+  payload to vault #1) — **vault #1's lock holds EXACTLY the 2 swept UTXOs
+  (verified on chain); vault #0 keeps only the immovable 8,458-sat holding (the
+  honest skip, proven live).** Suite 133 files / 1,336 tests green (the parallel
+  lane's specs included); coverage 89.73% statements / 91.70% lines — above the
+  ratchet. THE HARNESS LESSONS: elapsed-based wait budgets in vitest+jsdom
+  MISFIRED (the 480,000-ms budget threw at ~45s, root cause not worth chasing) —
+  acceptance harnesses use COUNT-based poll loops now; the block-surgery python
+  edits leave orphan braces (node --check + a parse run before launching); electrum
+  `client.close` is not a function (drop it); the stale vitest coverage-dir lock
+  dies to `rm -rf coverage`; the vault-lock scripthash is DIGEST-reversed (not
+  input-reversed). THE v2 QUEUE IS COMPLETE (speedup + holdings + multi-account +
+  re-key).
 - **THE DOCS:** `docs/SESSION-HANDOFF-2026-12-11-PQVAULT-CLEANROOM.md` (the deep recipes +
   the binding decisions; the completion addendum appended 2026-12-12). The tranche-by-tranche
   build record + the acceptance ledger live in the 2026-12-11c section below.

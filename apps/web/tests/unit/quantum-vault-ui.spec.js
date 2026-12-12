@@ -175,7 +175,7 @@ describe('views/Concierge/Desk/QuantumVault — the LIVE vault panel', () => {
         const wrapper = await mountPanel()
 
         /* The mounted lazy derivation + the scripthash scan. */
-        expect(deriveMock).toHaveBeenCalledWith({ entropyHex: ENTROPY_HEX, network: 'mainnet' })
+        expect(deriveMock).toHaveBeenCalledWith({ entropyHex: ENTROPY_HEX, network: 'mainnet', account: 0 })
         expect(cluster.request).toHaveBeenCalledWith('blockchain.scripthash.listunspent', expect.any(String), 'include_tokens')
 
         const text = wrapper.text()
@@ -262,6 +262,31 @@ describe('views/Concierge/Desk/QuantumVault — the LIVE vault panel', () => {
         expect(args.outputs[0].lockingBytecode.length).toBe(25)
         expect(verifyGate).toHaveBeenCalled()
         expect(cluster.broadcast).toHaveBeenCalledWith('00ffdead')
+    })
+
+    it('re-keys through the store action (the post-escape rotation button)', async () => {
+        seedVaultUtxo(60000)
+        const wrapper = await mountPanel()
+
+        /* The vault-index record + the re-key section render. */
+        const text = wrapper.text()
+        expect(text).toContain('Vault: #0')
+        expect(text).toContain('Re-key (post-escape hygiene)')
+        expect(text).toContain('vault #1')
+
+        const rekeyButton = wrapper.findAll('button').find((b) => b.text().includes('Re-key vault'))
+        expect(rekeyButton).toBeTruthy()
+        await rekeyButton.trigger('click')
+        /* The full store path — the busy rail closes over multiple sweeps. */
+        for (let i = 0; i < 40; i++) {
+            await flushPromises()
+            await new Promise((r) => setTimeout(r, 25))
+        }
+
+        /* The rekey action ran: the real store's rekey dispatched (the
+           mocked builders at the boundary — the store suite pins the flow;
+           here we pin that the BUTTON dispatches the mapped action). */
+        expect(deriveMock).toHaveBeenCalledWith(expect.objectContaining({ account: 1 }))
     })
 
     it('renders the honest fees + boundaries + the specification source', async () => {

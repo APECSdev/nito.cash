@@ -49,6 +49,26 @@ describe('quantum vault — the scheme-100\' derivation path', () => {
 })
 
 describe('quantum vault — the BIP-32 leg nodes (the fast path)', () => {
+    it('treats the ACCOUNT index as the vault multiplier — each index a distinct vault (v2 re-key)', () => {
+        /* Same seed, next account = a FRESH vault: every key + both PQ seeds
+           differ, and the derivation stays deterministic per index (the
+           re-key rotation derives the same next vault every time). */
+        const zero = deriveVaultLegNodes({ entropyHex: ENTROPY_HEX, network: 'mainnet', account: 0 })
+        const one = deriveVaultLegNodes({ entropyHex: ENTROPY_HEX, network: 'mainnet', account: 1 })
+        const oneAgain = deriveVaultLegNodes({ entropyHex: ENTROPY_HEX, network: 'mainnet', account: 1 })
+
+        expect(zero.path).toBe("m/20561'/145'/0'/100'/0'/0'")
+        expect(one.path).toBe("m/20561'/145'/1'/100'/0'/0'")
+        expect(one.secp.privateKey).not.toEqual(zero.secp.privateKey)
+        expect(one.slhSeed48).not.toEqual(zero.slhSeed48)
+        expect(one.escSeed48).not.toEqual(zero.escSeed48)
+        /* Deterministic: index 1 twice = the same vault (the rotation is
+           resumable — a failed sweep finds the same next lock on re-run). */
+        expect(one.secp.privateKey).toEqual(oneAgain.secp.privateKey)
+        expect(one.slhSeed48).toEqual(oneAgain.slhSeed48)
+        expect(one.escSeed48).toEqual(oneAgain.escSeed48)
+    })
+
     it('is deterministic for the same entropy + network', () => {
         const first = deriveVaultLegNodes({ entropyHex: ENTROPY_HEX, network: 'mainnet' })
         const second = deriveVaultLegNodes({ entropyHex: ENTROPY_HEX, network: 'mainnet' })

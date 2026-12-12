@@ -129,6 +129,7 @@
                     </div>
 
                     <div class="mt-[8px] flex flex-col gap-[5px] text-[10px] leading-[14px] text-fg-muted">
+                        <div>Vault: <span class="font-semibold">#{{ accountIndex }}</span> (account index — re-key advances to #{{ accountIndex + 1 }})</div>
                         <div>Derivation: <span class="font-semibold">{{ vaultPath }}</span> (hardened-only)</div>
                         <div>Network: <span class="font-semibold uppercase">{{ vaultNetwork }}</span> &middot; P2SH20 lock</div>
                         <div class="break-all">Vault lock: <span class="font-mono text-[9px]">{{ vaultLockHex }}</span></div>
@@ -296,7 +297,8 @@
                 <p class="mt-[2px] text-[10px] leading-[14px] text-fg-muted">
                     The emergency sweep: the hidden escape key alone (zero classical checks).
                     Use it when you no longer trust classical cryptography — it reveals the
-                    escape key and sweeps this vault's balance.
+                    escape key and sweeps this vault's balance. After an escape, RE-KEY below
+                    to move to fresh keys and restore the two-lock posture.
                 </p>
 
                 <div class="mt-[8px] flex flex-wrap items-end gap-[8px]">
@@ -321,6 +323,37 @@
                     Fee: {{ escapeFee }} sats (mainnet-measured) &middot; sweeps the largest vault UTXO (balance &minus; fee).
                     BCH only — the escape's on-chain commitment builder is token-blind, so token holdings exit through the
                     hybrid withdrawal instead.
+                </p>
+            </div>
+
+            <!-- RE-KEY (the post-escape hygiene flow, v2). -->
+            <div class="border-t border-hr p-[14px]">
+                <div class="text-[12px] font-semibold">Re-key (post-escape hygiene)</div>
+                <p class="mt-[2px] text-[10px] leading-[14px] text-fg-muted">
+                    Rotates this vault to fresh keys: derives the vault at the next account
+                    index (same 24-word seed — no new backup) and sweeps every UTXO and
+                    token holding DIRECTLY into the new lock. Funds never pass through a
+                    transparent address. Recommended after any escape (the escape key becomes
+                    public the moment it is used) or whenever you want fresh keys.
+                </p>
+
+                <div class="mt-[8px] flex flex-wrap items-center gap-[8px]">
+                    <Button
+                        @click="handleRekey"
+                        label="Re-key vault"
+                        small
+                        secondary
+                        :loading="busy"
+                        :disabled="busy || (totalSats === 0 && holdingsList.length === 0)" />
+                    <span class="text-[10px] leading-[14px] text-fg-muted">
+                        &rarr; vault #{{ accountIndex + 1 }}
+                    </span>
+                </div>
+
+                <p class="mt-[6px] text-[9px] leading-[13px] text-fg-muted">
+                    Fee: {{ withdrawFee }} sats per swept UTXO (mainnet-measured) &middot; the sweep spends one
+                    two-lock withdrawal per vault UTXO, payloads riding — vault #{{ accountIndex }} ends empty
+                    and this panel switches to #{{ accountIndex + 1 }}. A failed sweep is resumable: re-run it.
                 </p>
             </div>
 
@@ -420,7 +453,7 @@ export default {
                 'SLH-DSA is stateless: there is no signature counter to lose, and reuse/restores are safe.',
                 'The PQ signature is 7,856 B of hash-tree math — a spend takes ~10-20 s in-browser.',
                 'One vault UTXO per action (largest first) — repeat the action for multiple deposits.',
-                'CashTokens in the vault are held as vault holdings — swept out by the escape (the full payload re-emits to the recipient); NFT-carrying deposits are refused, never burned.',
+                'CashTokens in the vault are held as vault holdings — moved out through the hybrid withdrawal (the escape is token-blind); NFT-carrying deposits are refused, never burned.',
             ],
         }
     },
@@ -432,6 +465,7 @@ export default {
             totalSats: (state) => state.quantumvault.totalSats,
             params: (state) => state.quantumvault.params,
             lastTxid: (state) => state.quantumvault.lastTxid,
+            accountIndex: (state) => state.quantumvault.accountIndex,
         }),
 
         /* The derived keyset's public path + network (from the store). */
@@ -500,13 +534,7 @@ export default {
         },
     },
     methods: {
-        ...mapActions('quantumvault', [
-            'init',
-            'scanVaultUtxos',
-            'createVault',
-            'withdraw',
-            'escape',
-        ]),
+        ...mapActions('quantumvault', ['init', 'scanVaultUtxos', 'createVault', 'withdraw', 'escape', 'rekey']),
 
         /**
          * The short category display (the Ledger panel's pattern).
@@ -589,6 +617,16 @@ export default {
                escape is BCH-only (token-blind upstream) — holdings exit via
                the hybrid withdrawal. */
             await this.escape({ recipientAddress: this.escapeTo }).catch(() => {})
+        },
+
+        /**
+         * RE-KEY — the mapped store action (the post-escape hygiene flow:
+         * sweep everything into the next index's fresh lock, then the store
+         * switches this panel to the new vault).
+         */
+        async handleRekey() {
+            /* See handleCreate — the store already displayed the error. */
+            await this.rekey().catch(() => {})
         },
     },
     async mounted() {

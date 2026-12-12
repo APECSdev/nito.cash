@@ -40,6 +40,12 @@
 //                     aborts on token-bearing sources, the digest pin fails)
 //                     — a holdings target is REFUSED with the honest
 //                     pointer to the hybrid withdrawal. NEVER a silent burn.
+//   rekey            — v2: the post-escape hygiene flow. Derives the vault
+//                     at the NEXT account index (a fresh keyset + lock, the
+//                     same 24-word seed) and sweeps EVERY UTXO + token
+//                     holding out of the current vault into the new lock
+//                     (one two-lock withdrawal per vault UTXO — the payloads
+//                     ride), then switches the panel to the new vault.
 //
 // The vault fees are the LIVE-measured mainnet constants (the byte-oracle:
 // the 9,765-B hybrid unlock in its 10,036-B 1-in/3-out shape costs 11,542
@@ -96,9 +102,12 @@ const state = () => ({
     keys: null,
     /* The public script parameters (router/vaultLock/compoundPk/…). */
     params: null,
-    /* The network + seed fingerprint the keys were derived for. */
+    /* The network + seed fingerprint the keys were derived for, + the
+       vault's account index (v2: the m/20561'/coin'/ACCOUNT'/100' multiplier
+       — each index is a distinct vault; re-key walks it forward). */
     network: null,
     seedFingerprint: null,
+    accountIndex: 0,
     /* The vault's chain state (the scripthash scan). utxos = the TOKENLESS
        spendable BCH; holdings = the token-bearing vault UTXOs (v2). */
     utxos: [],
@@ -122,6 +131,7 @@ const mutations = {
         }
         state.network = keys.network
         state.seedFingerprint = keys.seedFingerprint
+        state.accountIndex = keys.accountIndex ?? 0
     },
     SET_UTXOS(state, utxos) {
         /* Display-order utxos: [{ txid, vout, satoshis, height }] + the total. */
@@ -145,6 +155,7 @@ const mutations = {
         state.params = null
         state.network = null
         state.seedFingerprint = null
+        state.accountIndex = 0
         state.utxos = []
         state.totalSats = 0
         state.holdings = []
@@ -159,25 +170,32 @@ const actions = {
      * vault panel's mount, not at app boot: the 2 SLH keygens are the heavy
      * step). Re-derives when the network or the wallet seed changes.
      */
-    async init({ state, commit, dispatch, rootState, rootGetters }, { force = false } = {}) {
+    async init({ state, commit, dispatch, rootState, rootGetters }, { force = false, accountIndex = 0 } = {}) {
         const entropyHex = rootState.profile.ms
         if (!entropyHex) {
             const error = new Error('Restore or create a wallet before using the Quantum Vault.')
             dispatch('displayError', error, { root: true })
             throw error
         }
+        if (!Number.isInteger(accountIndex) || accountIndex < 0 || accountIndex > 100) {
+            const error = new Error('The vault account index must be between 0 and 100.')
+            dispatch('displayError', error, { root: true })
+            throw error
+        }
         const network = rootGetters['profile/getNetwork'] || 'mainnet'
         const seedFingerprint = entropyHex.slice(0, 16)
 
-        /* Warm cache: same seed + same network = the same deterministic keys. */
-        if (!force && state.keys && state.network === network && state.seedFingerprint === seedFingerprint) {
+        /* Warm cache: same seed + same network + same account index = the
+           same deterministic vault (re-keying = deriving the NEXT index). */
+        if (!force && state.keys && state.network === network
+            && state.seedFingerprint === seedFingerprint && state.accountIndex === accountIndex) {
             return state.keys
         }
 
         commit('SET_BUSY', true)
         try {
-            const keys = deriveQuantumVaultKeys({ entropyHex, network })
-            commit('SET_KEYS', { ...keys, seedFingerprint })
+            const keys = deriveQuantumVaultKeys({ entropyHex, network, account: accountIndex })
+            commit('SET_KEYS', { ...keys, seedFingerprint, accountIndex })
             return keys
         } catch (error) {
             dispatch('displayError', error, { root: true })
@@ -414,7 +432,7 @@ const actions = {
      * SLH-DSA leg). One vault UTXO per action (largest first); the remainder
      * re-vaults to the same lock (the on-chain spend's own pattern).
      */
-    async withdraw({ state, commit, dispatch, rootGetters }, { satoshis, recipientAddress, holdingTxid, holdingVout } = {}) {
+    async withdraw({ state, commit, dispatch, rootGetters }, { satoshis, recipientAddress, holdingTxid, holdingVout, reVaultLock } = {}) {
         if (!state.keys) {
             await dispatch('init')
         }
@@ -480,11 +498,14 @@ const actions = {
             if (!reVaultToken && remainder < DUST) {
                 throw new Error(`Withdrawal leaves less than ${DUST} sats in the vault — withdraw a smaller amount (or escape the full balance).`)
             }
+            /* reVaultLock (internal — the re-key seam): the re-vault output
+               can target the NEXT index's lock instead of this one. */
+            const reVaultTarget = reVaultLock ?? state.params.vaultLock
             const outputs = [
                 { satoshis, lockingBytecode: recipientLock },
                 {
                     satoshis: remainder,
-                    lockingBytecode: state.params.vaultLock,
+                    lockingBytecode: reVaultTarget,
                     ...(reVaultToken ? { token: reVaultToken } : {}),
                 },
             ]
@@ -598,6 +619,130 @@ const actions = {
             dispatch('displayNotification', 'Quantum Vault escape broadcast (the PQ key is now revealed).', { root: true })
             await dispatch('scanVaultUtxos')
             return txid
+        } catch (error) {
+            dispatch('displayError', error, { root: true })
+            throw error
+        } finally {
+            commit('SET_BUSY', false)
+        }
+    },
+
+    /**
+     * RE-KEY — the post-escape hygiene flow (v2): derive the vault at the
+     * NEXT account index (a fresh keyset + lock from the same 24-word seed)
+     * and sweep EVERYTHING out of the current vault into the new lock —
+     * one two-lock withdrawal per vault UTXO (the BCH legs pay the new lock
+     * in full; the token holdings ride with their sats), all VM-gated —
+     * then switch this session's vault to the new index.
+     *
+     * WHY: an escape spend REVEALS the hidden PQ key; a re-key restores the
+     * two-lock posture (and rotates any index you no longer trust) without
+     * moving funds through a transparent address.
+     *
+     * FAILURE = RESUMABLE: a mid-sweep error leaves the already-swept UTXOs
+     * at the NEXT index's lock (deterministically derivable — same seed);
+     * the panel stays on the old vault, and re-running the re-key sweeps
+     * whatever remains. Nothing is ever lost or burned.
+     */
+    async rekey({ state, commit, dispatch, rootState, rootGetters }) {
+        if (!state.keys) {
+            await dispatch('init')
+        }
+
+        commit('SET_BUSY', true)
+        try {
+            const cluster = await getCluster(rootGetters['profile/getNetwork'])
+            /* The CURRENT vault's full chain state (fresh — never a stale
+               scan's list). */
+            await dispatch('scanVaultUtxos')
+            const bchUtxos = [...state.utxos]
+            const holdings = [...state.holdings]
+            if (bchUtxos.length === 0 && holdings.length === 0) {
+                throw new Error('This vault holds nothing to re-key.')
+            }
+
+            /* The NEXT index's vault (the full derivation: 2 SLH keygens).
+               The account index is the vault multiplier — same seed, same
+               words, a fresh keyset + lock per index (the m/20561' design). */
+            const nextIndex = state.accountIndex + 1
+            const entropyHex = rootState.profile.ms
+            const network = rootGetters['profile/getNetwork'] || 'mainnet'
+            const nextKeys = deriveQuantumVaultKeys({ entropyHex, network, account: nextIndex })
+            const newLock = nextKeys.vaultLock
+            const sweptTxids = []
+
+            /* The BCH legs: one withdrawal per UTXO — the FULL balance minus
+               the live fee, paid to the new lock (no re-vault output). */
+            for (const utxo of bchUtxos.sort((a, b) => b.satoshis - a.satoshis)) {
+                const payout = utxo.satoshis - QV_WITHDRAW_FEE
+                if (payout < DUST) {
+                    continue /* a dust UTXO cannot cover its own sweep — it stays (the honest skip, counted below). */
+                }
+                const { transaction, sourceOutputs } = await buildVaultWithdrawTx({
+                    vaultUtxo: { ...utxo, lockingBytecode: state.params.vaultLock },
+                    router: state.params.router,
+                    secpPrivateKey: state.keys.secpPrivateKey,
+                    secpPublicKey: state.keys.secpPublicKey,
+                    slhSecretKey: state.keys.slhSecretKey,
+                    slhPublicKey: state.keys.slhPublicKey,
+                    outputs: [{ satoshis: payout, lockingBytecode: newLock }],
+                })
+                const gate = verifyVaultSpend(transaction, sourceOutputs, 0, true)
+                if (gate !== true) {
+                    throw new Error(`Quantum Vault: the re-key withdrawal failed the pre-broadcast VM gate: ${gate}`)
+                }
+                const txid = await cluster.broadcast(encodeTransactionToHex(transaction))
+                sweptTxids.push(txid)
+            }
+
+            /* The token holdings: one withdrawal per holding — sats AND the
+               full payload to the new lock (the token exit path, re-vaulted
+               at the NEW lock). */
+            for (const holding of holdings) {
+                const payout = holding.satoshis - QV_WITHDRAW_FEE
+                if (payout < TOKEN_DUST) {
+                    continue /* the carrier minimum cannot be met — the holding stays (honest, counted). */
+                }
+                const { transaction, sourceOutputs } = await buildVaultWithdrawTx({
+                    vaultUtxo: {
+                        txid: holding.txid,
+                        vout: holding.vout,
+                        satoshis: holding.satoshis,
+                        lockingBytecode: state.params.vaultLock,
+                        token: holding.token,
+                    },
+                    router: state.params.router,
+                    secpPrivateKey: state.keys.secpPrivateKey,
+                    secpPublicKey: state.keys.secpPublicKey,
+                    slhSecretKey: state.keys.slhSecretKey,
+                    slhPublicKey: state.keys.slhPublicKey,
+                    outputs: [{ satoshis: payout, lockingBytecode: newLock, token: holding.token }],
+                })
+                const gate = verifyVaultSpend(transaction, sourceOutputs, 0, true)
+                if (gate !== true) {
+                    throw new Error(`Quantum Vault: the re-key holding sweep failed the pre-broadcast VM gate: ${gate}`)
+                }
+                const txid = await cluster.broadcast(encodeTransactionToHex(transaction))
+                sweptTxids.push(txid)
+            }
+
+            /* If NOTHING swept (dust-only vault), the vault is UNCHANGED —
+               no switch (switching would strand the dust on the old index
+               behind a panel that no longer shows it). */
+            if (sweptTxids.length === 0) {
+                throw new Error('Nothing could be swept — the vault only holds UTXOs smaller than their own sweep fee. The vault is unchanged.')
+            }
+
+            /* Switch the session to the new vault + scan it. */
+            await dispatch('init', { accountIndex: nextIndex })
+            await dispatch('scanVaultUtxos')
+
+            const skipped = (bchUtxos.length + holdings.length) - sweptTxids.length
+            commit('SET_LAST_TXID', sweptTxids[sweptTxids.length - 1] ?? null)
+            dispatch('displayNotification',
+                `Quantum Vault re-keyed to vault #${nextIndex} — ${sweptTxids.length} sweep${sweptTxids.length === 1 ? '' : 's'} broadcast${skipped > 0 ? ` (${skipped} dust UTXO${skipped === 1 ? '' : 's'} stayed behind)` : ''}.`,
+                { root: true })
+            return { nextIndex, txids: sweptTxids, skipped }
         } catch (error) {
             dispatch('displayError', error, { root: true })
             throw error

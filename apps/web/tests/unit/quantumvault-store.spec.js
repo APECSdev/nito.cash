@@ -24,7 +24,7 @@ import { QV_ESCAPE_FEE, QV_WITHDRAW_FEE } from '@/store/modules/quantumvault.js'
 
 /* ── The fake keyset (the derivation boundary mock) ── */
 
-const { deriveMock, fakeKeys } = vi.hoisted(() => {
+const { deriveMock, fakeKeys, fakeKeysV1 } = vi.hoisted(() => {
     const U = (n, fill) => Uint8Array.from({ length: n }, () => fill)
     const fakeKeys = {
         path: "m/20561'/145'/0'/100'/0'/0'",
@@ -42,7 +42,9 @@ const { deriveMock, fakeKeys } = vi.hoisted(() => {
         escPkHash: U(32, 0x0b),
         lockingType: 'p2sh20',
     }
-    return { deriveMock: vi.fn(() => fakeKeys), fakeKeys }
+    /* A SECOND keyset (account 1) — a distinct lock, the re-key target. */
+    const fakeKeysV1 = { ...fakeKeys, vaultLock: Uint8Array.from([0xa9, 0x14, ...U(20, 0x11), 0x87]) }
+    return { deriveMock: vi.fn(() => fakeKeys), fakeKeys, fakeKeysV1 }
 })
 
 vi.mock('@/lib/quantum-vault/derivation.js', () => ({
@@ -139,6 +141,7 @@ describe('store/modules/quantumvault — the Quantum Vault session', () => {
         verifyGate.mockImplementation(() => true)
     })
 
+    let broadcastSeq = 0
     const facade = () => getStoreFacade()
     const seedVault = async () => {
         await facade().dispatch('quantumvault/init')
@@ -150,7 +153,7 @@ describe('store/modules/quantumvault — the Quantum Vault session', () => {
     it('init derives the keyset from the wallet seed (RAM-only, warm-cached)', async () => {
         await seedVault()
 
-        expect(deriveMock).toHaveBeenCalledWith({ entropyHex: ENTROPY_HEX, network: 'mainnet' })
+        expect(deriveMock).toHaveBeenCalledWith({ entropyHex: ENTROPY_HEX, network: 'mainnet', account: 0 })
         const state = facade().state.quantumvault
         expect(state.keys).toBeTruthy()
         expect(state.network).toBe('mainnet')
@@ -176,7 +179,7 @@ describe('store/modules/quantumvault — the Quantum Vault session', () => {
         facade().state.profile.ms = '22'.repeat(32)
         await facade().dispatch('quantumvault/init')
         expect(deriveMock).toHaveBeenCalledTimes(2)
-        expect(deriveMock).toHaveBeenLastCalledWith({ entropyHex: '22'.repeat(32), network: 'mainnet' })
+        expect(deriveMock).toHaveBeenLastCalledWith({ entropyHex: '22'.repeat(32), network: 'mainnet', account: 0 })
     })
 
     it('init rejects without a wallet seed (displayError + rethrow)', async () => {
@@ -340,6 +343,90 @@ describe('store/modules/quantumvault — the Quantum Vault session', () => {
         await expect(facade().dispatch('quantumvault/withdraw', { satoshis: 20000, recipientAddress: RECIPIENT }))
             .rejects.toThrow(/VM gate/)
         expect(cluster.broadcast).not.toHaveBeenCalled()
+    })
+
+    /* ── v2: multi-account indexes + the re-key rotation ── */
+
+    it('init takes an accountIndex — each index is a distinct vault (warm cache keyed on it)', async () => {
+        await seedVault()
+        expect(facade().state.quantumvault.accountIndex).toBe(0)
+
+        /* Index 1 derives a distinct vault. */
+        await facade().dispatch('quantumvault/init', { accountIndex: 1 })
+        expect(deriveMock).toHaveBeenLastCalledWith({ entropyHex: ENTROPY_HEX, network: 'mainnet', account: 1 })
+        expect(facade().state.quantumvault.accountIndex).toBe(1)
+
+        /* Warm cache: same index twice = no re-derive; a different index does. */
+        await facade().dispatch('quantumvault/init', { accountIndex: 1 })
+        expect(deriveMock).toHaveBeenCalledTimes(2)
+        await facade().dispatch('quantumvault/init', { accountIndex: 2 })
+        expect(deriveMock).toHaveBeenCalledTimes(3)
+
+        /* Out of range is refused. */
+        await expect(facade().dispatch('quantumvault/init', { accountIndex: -1 })).rejects.toThrow(/account index/)
+        await expect(facade().dispatch('quantumvault/init', { accountIndex: 101 })).rejects.toThrow(/account index/)
+    })
+
+    it('rekey sweeps every UTXO + holding into the NEXT index lock, then switches the session vault', async () => {
+        await seedVault()
+        /* The vault holds: one spendable BCH UTXO + one token holding. */
+        cluster.request.mockImplementation(async () => [
+            { tx_hash: 'ddd', tx_pos: 0, value: 50000, height: 703 },
+            { tx_hash: 'eee', tx_pos: 1, value: 40000, height: 704, token_data: { category: 'ab'.repeat(32), amount: '1000' } },
+        ])
+        /* The account-aware derivation: index 1 = the distinct re-key lock. */
+        deriveMock.mockImplementation(({ account }) => (account === 1 ? fakeKeysV1 : fakeKeys))
+        withdrawMock.mockClear()
+        broadcastSeq = 0
+        cluster.broadcast.mockImplementation(async () => `sweep-txid-${++broadcastSeq}`)
+
+        const result = await facade().dispatch('quantumvault/rekey')
+
+        /* The next index's vault was derived (same seed, account 1). */
+        expect(deriveMock).toHaveBeenLastCalledWith({ entropyHex: ENTROPY_HEX, network: 'mainnet', account: 1 })
+
+        /* One two-lock withdrawal per vault UTXO — the BCH leg pays the new
+           lock IN FULL (no re-vault output to the old lock). */
+        expect(withdrawMock).toHaveBeenCalledTimes(2)
+        const bchCall = withdrawMock.mock.calls[0][0]
+        expect(bchCall.vaultUtxo.txid).toBe('ddd')
+        expect(bchCall.vaultUtxo.lockingBytecode).toEqual(fakeKeys.vaultLock)
+        expect(bchCall.outputs).toEqual([{ satoshis: 50000 - QV_WITHDRAW_FEE, lockingBytecode: fakeKeysV1.vaultLock }])
+        /* The token holding rides WITH its sats to the new lock (the payload
+           moves — never burned, never left behind). */
+        const tokenCall = withdrawMock.mock.calls[1][0]
+        expect(tokenCall.vaultUtxo.txid).toBe('eee')
+        expect(tokenCall.vaultUtxo.token.amount).toBe(1000n)
+        expect(tokenCall.outputs).toEqual([
+            { satoshis: 40000 - QV_WITHDRAW_FEE, lockingBytecode: fakeKeysV1.vaultLock, token: tokenCall.vaultUtxo.token },
+        ])
+
+        /* Every sweep was VM-gated before its broadcast. */
+        expect(verifyGate).toHaveBeenCalledTimes(2)
+        expect(cluster.broadcast).toHaveBeenCalledTimes(2)
+
+        /* The session vault switched to index 1 (and re-scanned). */
+        expect(facade().state.quantumvault.accountIndex).toBe(1)
+        expect(result).toEqual({ nextIndex: 1, txids: ['sweep-txid-1', 'sweep-txid-2'], skipped: 0 })
+        /* The last broadcast is on the record. */
+        expect(facade().state.quantumvault.lastTxid).toBe('sweep-txid-2')
+    })
+
+    it('rekey honestly refuses an empty vault + skips dust UTXOs (counted, never broadcast)', async () => {
+        await seedVault()
+        /* Empty: nothing to re-key. */
+        await expect(facade().dispatch('quantumvault/rekey')).rejects.toThrow(/nothing to re-key/)
+
+        /* A dust-only vault sweeps NOTHING — and the session vault is NOT
+           switched (the dust stays visible behind the panel it lives on). */
+        cluster.request.mockImplementation(async () => [
+            { tx_hash: 'dust', tx_pos: 0, value: 500, height: 705 },
+        ])
+        deriveMock.mockImplementation(({ account }) => (account === 1 ? fakeKeysV1 : fakeKeys))
+        await expect(facade().dispatch('quantumvault/rekey')).rejects.toThrow(/Nothing could be swept/)
+        expect(withdrawMock).not.toHaveBeenCalled()
+        expect(cluster.broadcast).not.toHaveBeenCalled()
+        expect(facade().state.quantumvault.accountIndex).toBe(0)
     })
 
     it('is SESSION-ONLY: the whole module is omitted from persistence', async () => {

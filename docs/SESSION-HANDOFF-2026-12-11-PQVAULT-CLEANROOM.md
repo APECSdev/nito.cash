@@ -304,3 +304,41 @@ TOKEN_PREFIX_FEE_BYTES = 80; the acceptance harness used a measure-then-rebuild 
 
 Suite 128 files / 1,267 tests green; coverage 89.94% statements / 91.94% lines.
 Remaining v2: multi-account indexes, vault re-keying.
+
+---
+
+# v2 ADDENDUM 2 (2026-12-12, evening) — MULTI-ACCOUNT INDEXES + THE RE-KEY ROTATION (v2 COMPLETE)
+
+The owner's confirmed scope: **re-key-driven rotation only** (no free-form multi-vault
+browser). The derivation's ACCOUNT field was already the vault multiplier — the store
+now exposes it and consumes it:
+
+1. `init({ accountIndex })` — validated 0..100; the warm cache keys on
+   seed+network+index; `state.accountIndex` + the `Vault: #N` record row.
+2. **THE RE-KEY ACTION** — derive the vault at the NEXT index (fresh lock, same
+   24-word seed), sweep every vault UTXO into the new lock (one two-lock withdrawal
+   per UTXO; BCH legs pay the new lock in full; token holdings ride with their sats),
+   then switch the session vault + re-scan. Every sweep VM-gated. Resumable on
+   failure (the deterministic next lock holds whatever swept; re-run to finish).
+   A dust-only vault is refused WITHOUT switching (no stranding behind the panel).
+   THE PRODUCT REASON: an escape spend REVEALS the hidden PQ key — re-key restores
+   the two-lock posture, funds never touching a transparent address.
+3. THE HONEST SKIP: a holding below its own sweep fee stays at the old lock —
+   counted + reported (the legacy 8,458-sat remainder is exactly this case).
+
+**THE ACCEPTANCE (chipnet, all confirmed):** faucet 54c77c32… -> send-tpusd
+045a4099… @ 371781 (1,000 tPUSD + 40,000 sats). DEPOSIT A 15abaf01… @ 371783
+(25,000 plain) + DEPOSIT B 004e3dac… @ 371827 (1,000 tPUSD + 39,750 sats). RE-KEY:
+BCH sweep 3ea39330… @ 371828 (13,458 to vault #1) + token sweep d324c01b… @ 371829
+(28,208 sats + the 1,000-tPUSD payload to vault #1). Vault #1 = exactly the 2 swept
+UTXOs (verified on chain); vault #0 keeps the immovable 8,458-sat holding.
+
+**Harness lessons:** count-based poll loops (an elapsed-based 480-s budget threw at
+~45s in vitest+jsdom — root cause unchased, the fix is structural); block-surgery
+python edits leave orphan braces — node --check before launch; electrum
+client.close is not a function; the stale vitest coverage-dir lock dies to
+`rm -rf coverage`; the vault-lock scripthash is DIGEST-reversed.
+
+**Suite: 133 files / 1,336 tests green; coverage 89.73% statements / 91.70% lines.**
+The v2 queue is COMPLETE: the midstate speedup, CashToken holdings, multi-account
+indexes, the re-key rotation.
