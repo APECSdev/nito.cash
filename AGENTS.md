@@ -1093,26 +1093,33 @@ is the current status) — the full dossier: the owner's rulings, the live-verif
 protocol facts, the CMM correction, the byte-order landmines, the tranche records, the
 deferred acceptance.
 
-**THE HUSH-REVIEW GATE (the owner, 2026-12-14: "WE MUST RESOLVE THEM BEFORE WE PROCEED
-WITH ANYTHING ELSE"):** the full PQAI Phase-1 review is delivered in THEIR checkout —
-`../hushyourmoney/docs/PQAI-PHASE1-REVIEW-2026-12-14-NITO.md` — with every finding +
-concern + the six resolution asks. THE OPEN ITEMS: F1 (tierCanWithdraw contradicts the
-documented tiers-1-4 rule — tier 4's 500,000 > PHI 210,000 says withdrawable; the UI
-tier cards need the ruling), F2 (lastFlushHeight reports the GENESIS height when
-flushes === 0 — live on tiers 4/6/7), C1 (the queue-count drift invariants: flushes
-always exactly BATCH? misdirected-deposit handling?), C3 (the per-note withdrawable
-source of truth for Phase 2's deposit records), C4 (the mainnet-entry shape), F3 (their
-4c23929 shipped ZERO specs + turned master RED — the specs-with-every-tranche rule;
-our `ad72fbd` backfilled +19 tests + fixed their F0: queue.js called libauth's
-`sha256(...)` as a FUNCTION — the hash OBJECT is `sha256.hash(...)`, the form every
-working repo caller uses — the queue indicator was DEAD CODE as shipped, throwing at
-first call in the browser too). VERIFIED CLEAN on our side: the hash mirror is
-BYTE-FAITHFUL (both the wallet's hash.js AND the engine's Rust-pinned p12gl.mjs run
-over the engine's own 4-edge + counter-stream set: 54/54 agree, now hardcoded in
-pqai-hash.spec.js); our registry.js mirrors their canonical pool-registry.json 7/7
-tiers byte-identical; the FIXED queue indicator reads the live fleet (tiers 1/2/3/5:
-8 deposits + 1 flush each, queue empty; 4/6/7 fresh). The chipnet UI build (the PQAI
-fleet surface + the full-app audit) starts the moment the review is answered.
+**THE HUSH-REVIEW GATE: RESOLVED (2026-12-14).** The full PQAI Phase-1 review cycle is
+CLOSED: our review (`../hushyourmoney/docs/PQAI-PHASE1-REVIEW-2026-12-14-NITO.md`)
+→ their response (their `72dafc9`, every ask answered with covenant citations) →
+our citation verification + the resolution patches LANDED (`e44a5f2`) + the closing
+record (`../hushyourmoney/docs/PQAI-PHASE1-REVIEW-RESOLVED-2026-12-14-NITO.md`). THE
+RULINGS: F0 owned by them (our sha256.hash fix was correct); **F1 the code STANDS —
+the correct prose is TIERS 1-3** (their "1-4" was their arithmetic slip; tier 4
+[500k > PHI 210k] IS withdrawable but fee-heavy ~44% net — the chipnet-only awkward
+band, every mainnet tier >= 10M runs PHI at 2.1% — the UI card must disclose the fee);
+**F2 blessed (a)**: the genesis excluded BY TXID — `lastFlushHeight` null until a real
+flush (LANDED + VERIFIED LIVE: tiers 4/6/7 now read null); **C1** flushes are ALWAYS
+exactly BATCH (the premature class is consensus-rejected — verified at dcov100.mjs:35/
+:254) + misdirects are tokenless + excludable by the pool-category NFT — the filter
+folds in with the UI wiring; **C2** confirmed — no parallel note store, Phase 2 routes
+through our seal.js stack; **C3** the Phase 2 note record: `leafIndex =
+flushes_before x BATCH + queuePosition`, position captured at deposit, verified by
+walking the public deposit chain (the walk is the truth on disagreement); **C4** the
+registry is NETWORK-KEYED (`PQAI_POOLS[networkId]`, a mainnet tier is a different
+POOL — LANDED, the seam locked); **F3** specs with every tranche, same commit, mutual.
+C1+C5 (the NFT filter + Promise.all) ride the UI wiring tranche. The review's own
+remediation record: our `ad72fbd` backfilled +19 tests + fixed their F0 (queue.js
+called libauth's `sha256(...)` as a FUNCTION — the queue indicator was DEAD CODE as
+shipped). VERIFIED CLEAN: the hash mirror is BYTE-FAITHFUL (54/54 vs the Rust-pinned
+engine, hardcoded in pqai-hash.spec.js); our registry mirrors their canonical 7/7;
+the fixed indicator reads the live fleet (tiers 1/2/3/5: 8 deposits + 1 flush; 4/6/7
+fresh, lastFlushHeight null). **THE CHIPNET UI BUILD IS UNBLOCKED** (the full-app
+audit + the PQAI fleet surface).
 
 **THE RULINGS (binding, 2026-12-12/13):** the engine is THIS workstream's assignment (the
 parallel team's only remaining task is the Quantum Vault — nothing Cauldron touches
