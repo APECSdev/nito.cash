@@ -256,6 +256,15 @@ const RELEASE_ASSETS = {
     "https://github.com/APECSdev/nito.cash/releases/download/aleo-keys-testnet-v1/usdcx-transfer_private-testnet.prover",
   "usdcx-transfer_private-testnet.verifier":
     "https://github.com/APECSdev/nito.cash/releases/download/aleo-keys-testnet-v1/usdcx-transfer_private-testnet.verifier",
+  /* Same release, the SECOND key pair: transfer_public_to_private — the
+     public→private conversion (the bridge delivers a PUBLIC USDCx balance;
+     this function mints the private Token record the send path spends).
+     Proving key 76,377,660 B (sha256 188e44aa…) — the simpler circuit,
+     ~9.6 min synthesized; verifier 673 B (sha256 5924a617…). */
+  "usdcx-transfer_public_to_private-testnet.prover":
+    "https://github.com/APECSdev/nito.cash/releases/download/aleo-keys-testnet-v1/usdcx-transfer_public_to_private-testnet.prover",
+  "usdcx-transfer_public_to_private-testnet.verifier":
+    "https://github.com/APECSdev/nito.cash/releases/download/aleo-keys-testnet-v1/usdcx-transfer_public_to_private-testnet.verifier",
 };
 
 async function handleAsset(url) {

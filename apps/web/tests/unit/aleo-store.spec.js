@@ -10,10 +10,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 
-const { deriveMock, scanMock, creditsMock } = vi.hoisted(() => ({
+const { deriveMock, scanMock, creditsMock, buildMock, submitMock } = vi.hoisted(() => ({
     deriveMock: vi.fn(),
     scanMock: vi.fn(),
     creditsMock: vi.fn(),
+    buildMock: vi.fn(),
+    submitMock: vi.fn(),
 }))
 
 vi.mock('@/lib/aleo/account.js', async (importOriginal) => {
@@ -21,6 +23,19 @@ vi.mock('@/lib/aleo/account.js', async (importOriginal) => {
     const actual = await importOriginal()
 
     return { ...actual, deriveAleoAccount: deriveMock }
+})
+
+vi.mock('@/lib/aleo/send.js', async (importOriginal) => {
+    /* Keep the PURE edges real (parseTokenRecord's regex parse — the
+       record-selection tests exercise it); stub the wasm-backed build +
+       broadcast. */
+    const actual = await importOriginal()
+
+    return {
+        ...actual,
+        buildUsdcxTransfer: buildMock,
+        submitUsdcxTransaction: submitMock,
+    }
 })
 
 vi.mock('@/lib/aleo/scan.js', () => ({
@@ -187,6 +202,205 @@ describe('store/modules/aleo — scanUsdcx (the receive-side balance check)', ()
         expect(facade.getters['aleo/isAleoBusy']).toBe(true)
 
         resolveScan({ balanceMicro: '0', recordCount: 0 })
+        await inFlight
+
+        expect(facade.getters['aleo/isAleoBusy']).toBe(false)
+    })
+})
+
+describe('store/modules/aleo — sendUsdcx (the masked transfer pipeline)', () => {
+    /* A valid 63-char aleo1 recipient. */
+    const RECIPIENT = 'aleo1' + 'b'.repeat(58)
+
+    /* Token record plaintexts (the scanner's `record_plaintext` format —
+       the REAL parseTokenRecord parses these in the selection loop). */
+    const record = (amountMicro) =>
+        `{ owner: ${ACCOUNT.address}.private, amount: ${amountMicro}u128.private, _nonce: 1234group.public }`
+
+    beforeEach(async () => {
+        store.profile.ms = ENTROPY
+        deriveMock.mockResolvedValue(ACCOUNT)
+        await facade.dispatch('aleo/initAleo')
+
+        scanMock.mockReset()
+        creditsMock.mockReset()
+        buildMock.mockReset()
+        submitMock.mockReset()
+    })
+
+    it('runs the full pipeline: scan → select → prove → broadcast → notify', async () => {
+        scanMock.mockResolvedValue({
+            balanceMicro: '10000000',
+            recordCount: 2,
+            records: [
+                { record_plaintext: record(4_000_000) },
+                { record_plaintext: record(6_000_000) },
+            ],
+        })
+        creditsMock.mockResolvedValue({ publicMicro: '8997696', privateMicro: '1000000', totalMicro: '9997696' })
+        buildMock.mockResolvedValue({ transaction: { id: () => 'at1test' }, txid: 'at1test', bracket: null })
+        submitMock.mockResolvedValue({ id: 'at1test' })
+
+        const stages = []
+        const result = await facade.dispatch('aleo/sendUsdcx', {
+            recipient: RECIPIENT,
+            amountMicro: 5_000_000n,
+            onStage: (s) => stages.push(s),
+        })
+
+        /* The stages fired in order. */
+        expect(stages).toEqual(['scanning', 'proving', 'broadcasting', 'sent'])
+
+        /* The build got the LARGEST record that covers (6M — not the first
+           listed 4M), the per-weight priority default, and the mirror mode. */
+        expect(buildMock).toHaveBeenCalledWith({
+            networkKey: 'mainnet',
+            privateKey: ACCOUNT.privateKey,
+            recipient: RECIPIENT,
+            amountMicro: 5_000_000n,
+            recordPlaintext: record(6_000_000),
+            priorityFee: 3000,
+        })
+
+        expect(submitMock).toHaveBeenCalledWith({ networkKey: 'mainnet', transaction: { id: expect.any(Function) } })
+        expect(result.txid).toBe('at1test')
+
+        /* The success notification landed in the global queue. */
+        expect(facade.state.system.nm).toContain('at1test')
+
+        /* The send's own scan refreshed the balance state. */
+        expect(facade.state.aleo.balanceMicro).toBe('10000000')
+    })
+
+    it('skips foreign-owned plaintexts and fails closed when NO record covers', async () => {
+        scanMock.mockResolvedValue({
+            balanceMicro: '4000000',
+            recordCount: 2,
+            records: [
+                /* Owned, but too small to cover 5M. */
+                { record_plaintext: record(4_000_000) },
+                /* NOT ours — never a candidate input. */
+                { record_plaintext: `{ owner: aleo1${'c'.repeat(58)}.private, amount: 9000000u128.private, _nonce: 1group.public }` },
+                /* Not a Token plaintext — skipped, never a crash. */
+                { record_plaintext: 'garbage' },
+            ],
+        })
+
+        await expect(facade.dispatch('aleo/sendUsdcx', {
+            recipient: RECIPIENT,
+            amountMicro: 5_000_000n,
+        })).rejects.toThrow('no single unspent record covers')
+
+        /* The honest message names the largest OWNED record. */
+        expect(facade.state.system.em).toContain('4000000')
+        expect(buildMock).not.toHaveBeenCalled()
+    })
+
+    it('fails closed BEFORE the prove when the gas is below the floor', async () => {
+        scanMock.mockResolvedValue({
+            balanceMicro: '10000000',
+            recordCount: 1,
+            records: [{ record_plaintext: record(10_000_000) }],
+        })
+        creditsMock.mockResolvedValue({ publicMicro: '10000', privateMicro: '0', totalMicro: '10000' })
+
+        await expect(facade.dispatch('aleo/sendUsdcx', {
+            recipient: RECIPIENT,
+            amountMicro: 1_000_000n,
+        })).rejects.toThrow('not enough ALEO credits for gas')
+
+        /* The multi-minute prove was NEVER started. */
+        expect(buildMock).not.toHaveBeenCalled()
+        /* But the credits state DID refresh (the honest side-effect). */
+        expect(facade.state.aleo.creditsTotalMicro).toBe('10000')
+        expect(facade.getters['aleo/getGasState']).toBe('insufficient')
+    })
+
+    it('PROCEEDS on a failed gas scan (the network fee check is the real guard)', async () => {
+        scanMock.mockResolvedValue({
+            balanceMicro: '10000000',
+            recordCount: 1,
+            records: [{ record_plaintext: record(10_000_000) }],
+        })
+        creditsMock.mockRejectedValue(new Error('mapping down'))
+        buildMock.mockResolvedValue({ transaction: {}, txid: 'at1warn' })
+        submitMock.mockResolvedValue({})
+
+        const result = await facade.dispatch('aleo/sendUsdcx', {
+            recipient: RECIPIENT,
+            amountMicro: 1_000_000n,
+        })
+
+        expect(result.txid).toBe('at1warn')
+        /* No displayError for the gas scan itself (only the console warn). */
+        expect(facade.state.system.em).toBeNull()
+    })
+
+    it('throws (not a silent no-op) before the account is initialized', async () => {
+        facade.commit('aleo/setReset')
+
+        await expect(facade.dispatch('aleo/sendUsdcx', {
+            recipient: RECIPIENT,
+            amountMicro: 1_000_000n,
+        })).rejects.toThrow('not initialized')
+    })
+
+    it('validates the recipient + amount client-side (never reaches the scan)', async () => {
+        await expect(facade.dispatch('aleo/sendUsdcx', {
+            recipient: 'not-an-aleo-address',
+            amountMicro: 1_000_000n,
+        })).rejects.toThrow('valid aleo1… recipient')
+
+        await expect(facade.dispatch('aleo/sendUsdcx', {
+            recipient: RECIPIENT,
+            amountMicro: 0n,
+        })).rejects.toThrow('positive micro-USDCx')
+
+        await expect(facade.dispatch('aleo/sendUsdcx', {
+            recipient: RECIPIENT,
+            amountMicro: '1000' /* a string, not BigInt — rejected */,
+        })).rejects.toThrow('positive micro-USDCx')
+
+        expect(scanMock).not.toHaveBeenCalled()
+    })
+
+    it('rethrows a build/broadcast failure after displayError (the house pattern)', async () => {
+        scanMock.mockResolvedValue({
+            balanceMicro: '10000000',
+            recordCount: 1,
+            records: [{ record_plaintext: record(10_000_000) }],
+        })
+        creditsMock.mockResolvedValue({ publicMicro: '9997696', privateMicro: '0', totalMicro: '9997696' })
+        buildMock.mockRejectedValue(new Error('wasm exploded mid-proof'))
+
+        await expect(facade.dispatch('aleo/sendUsdcx', {
+            recipient: RECIPIENT,
+            amountMicro: 1_000_000n,
+        })).rejects.toThrow('wasm exploded mid-proof')
+
+        expect(facade.state.system.em).toContain('wasm exploded mid-proof')
+        expect(submitMock).not.toHaveBeenCalled()
+    })
+
+    it('drives the busy state through the pipeline', async () => {
+        let resolveBuild
+        buildMock.mockReturnValue(new Promise((resolve) => { resolveBuild = resolve }))
+        scanMock.mockResolvedValue({
+            balanceMicro: '10000000',
+            recordCount: 1,
+            records: [{ record_plaintext: record(10_000_000) }],
+        })
+        creditsMock.mockResolvedValue({ publicMicro: '9997696', privateMicro: '0', totalMicro: '9997696' })
+
+        const inFlight = facade.dispatch('aleo/sendUsdcx', {
+            recipient: RECIPIENT,
+            amountMicro: 1_000_000n,
+        })
+
+        /* Busy DURING the flight. */
+        expect(facade.getters['aleo/isAleoBusy']).toBe(true)
+
+        resolveBuild({ transaction: {}, txid: 'at1busy' })
         await inFlight
 
         expect(facade.getters['aleo/isAleoBusy']).toBe(false)

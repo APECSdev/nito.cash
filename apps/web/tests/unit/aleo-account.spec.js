@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest'
 import {
     ALEO_API_URL,
     ALEO_NETWORKS,
+    ALEO_PRIORITY_FEE_MICRO,
     ALEO_SCANNER_URL,
     USDCX_DECIMALS,
     USDCX_PROGRAM,
@@ -23,6 +24,7 @@ import {
     formatUsdcx,
     getAleoNetwork,
     isAleoAddress,
+    parseUsdcx,
 } from '@/lib/aleo/account.js'
 
 /* The golden vectors (the live SDK, mainnet build, captured 2026-12-11). */
@@ -93,6 +95,35 @@ describe('lib/aleo/account — the pure edges + the verified-live constants', ()
         expect(formatUsdcx(123456789)).toBe('123.45') /* floored at cents */
         expect(formatUsdcx('1000000')).toBe('1.00')
         expect(formatUsdcx(null)).toBe('0.00')
+    })
+
+    it('parses a USDCx amount input into micro base units (parseUsdcx ↔ formatUsdcx)', () => {
+        /* The round-trip edges: 2-decimal inputs scale ×10^6. */
+        expect(parseUsdcx('12')).toBe(12_000_000n)
+        expect(parseUsdcx('12.5')).toBe(12_500_000n)
+        expect(parseUsdcx('12.50')).toBe(12_500_000n)
+        expect(parseUsdcx('0.01')).toBe(10_000n) /* one cent */
+        expect(parseUsdcx(' 3.25 ')).toBe(3_250_000n) /* trimmed */
+
+        /* The display round-trip: format(parse(x)) preserves the cents. */
+        expect(formatUsdcx(parseUsdcx('123.45'))).toBe('123.45')
+
+        /* Rejects: garbage, >2 decimals, zero, negative, non-strings. */
+        expect(() => parseUsdcx('12.505')).toThrow('up to 2 decimals')
+        expect(() => parseUsdcx('abc')).toThrow('up to 2 decimals')
+        expect(() => parseUsdcx('')).toThrow('amount is required')
+        expect(() => parseUsdcx(null)).toThrow('amount is required')
+        expect(() => parseUsdcx('0')).toThrow('greater than zero')
+        expect(() => parseUsdcx('0.00')).toThrow('greater than zero')
+        expect(() => parseUsdcx('-1')).toThrow('up to 2 decimals')
+    })
+
+    it('carries the per-weight priority-fee default (the §13.17 landmine constant)', () => {
+        /* Aleo's priority fee multiplies by the transaction WEIGHT — the
+        funded acceptance's broadcast rejection (a naive 50,000 ≈ 9 credits)
+        pinned the rule. The default is per-weight-sized: 3,000 micro. */
+        expect(ALEO_PRIORITY_FEE_MICRO).toBe('3000')
+        expect(Number(ALEO_PRIORITY_FEE_MICRO)).toBeLessThan(5000)
     })
 
     it('carries the verified-live Aleo/USDCx constants', () => {

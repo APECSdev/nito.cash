@@ -14,6 +14,12 @@
                     <p class="text-[16px] leading-[24px] font-medium text-center">
                         Your payment is being processed, please wait...
                     </p>
+
+                    <!-- The USDCx stage rail (the masked transfer's honest
+                         multi-minute progress — the BCH send is single-stage). -->
+                    <p v-if="sendAsset === 'USDCx' && usdcxStageLabel" class="text-[12px] leading-[16px] font-medium text-fg-muted text-center mt-[8px] px-[24px]">
+                        {{usdcxStageLabel}}
+                    </p>
                 </div>
             </div>
 
@@ -27,6 +33,13 @@
                     <p class="text-[16px] leading-[24px] font-medium text-center">
                         Your payment is complete
                     </p>
+
+                    <!-- The USDCx txid (the BCH flow shows none): private
+                         Aleo transfers broadcast instantly but CONFIRM over
+                         minutes — the honest post-send note. -->
+                    <p v-if="lastTxid" class="text-[12px] leading-[16px] font-normal text-fg-muted text-center mt-[10px] px-[24px] break-all">
+                        {{lastTxid}}
+                    </p>
                 </div>
 
                 <Footer>
@@ -35,6 +48,111 @@
             </div>
 
             <div v-else>
+                <!-- SEND ASSET PICKER (the USDCx rail, 2026-12-11): BCH is
+                     the unchanged default flow; USDCx (Aleo) is the masked
+                     transfer panel. The M3 segmented rail — the same Tabs
+                     component as Receive. -->
+                <Tabs :tab="sendAsset" :tabs="sendAssets" @tab-change="onAssetChange" />
+
+                <!-- ═══ THE USDCx (Aleo) SEND PANEL ═══ -->
+                <template v-if="sendAsset === 'USDCx'">
+                    <div class="flex-1 flex flex-col pt-[16px] px-[20px] pb-0">
+                        <template v-if="isAleoReady">
+                            <!-- The honest test-mode badge (chipnet BCH ⇒
+                                 Aleo testnet — the same badge as Receive). -->
+                            <div v-if="isAleoTestnet" class="rounded-full bg-secondary text-secondary-fg text-[12px] leading-[16px] font-medium tracking-[0.5px] px-[12px] py-[4px] mx-auto mb-[12px]">
+                                ALEO TESTNET
+                            </div>
+
+                            <div class="text-[14px] leading-[20px] font-medium text-fg text-center">
+                                <template v-if="getUsdcxBalance !== null">USDCx balance: {{getUsdcxBalance}}</template>
+                                <template v-else>USDCx balance: not checked yet</template>
+                            </div>
+
+                            <!-- THE CONTEXTUAL GAS NOTICE (the owner order
+                                 2026-12-11: credits are surfaced ON SEND,
+                                 never as a standing surface) — the same M3
+                                 banner pair as the Receive view. -->
+                            <div v-if="aleoGasState === 'insufficient'" class="rounded-[12px] bg-error-container text-on-error-container px-[16px] py-[14px] mt-[12px]">
+                                <div class="text-[14px] leading-[20px] font-medium">
+                                    Not enough ALEO (credits) to send USDCx
+                                </div>
+                                <div class="text-[12px] leading-[16px] font-normal mt-[6px]">
+                                    Sending USDCx needs ALEO credits for gas.
+                                    Acquire ALEO from an exchange that lists
+                                    it (Gate.io, MEXC) and withdraw to your
+                                    aleo1 address (the Receive tab).
+                                </div>
+                            </div>
+                            <div v-else-if="aleoGasState === 'low'" class="rounded-[12px] bg-secondary-container text-on-secondary-container px-[16px] py-[14px] mt-[12px]">
+                                <div class="text-[14px] leading-[20px] font-medium">
+                                    Low ALEO balance for gas
+                                </div>
+                                <div class="text-[12px] leading-[16px] font-normal mt-[6px]">
+                                    {{aleoCreditsDisplay}} ALEO — enough for
+                                    this send, but a few more may exhaust it.
+                                </div>
+                            </div>
+
+                            <form class="w-full flex-1 flex flex-col justify-center gap-[16px] pt-[8px]" @submit.prevent="">
+                                <div>
+                                    <label>Recipient (aleo1…)</label>
+                                    <input
+                                        v-model="usdcxRecipient"
+                                        placeholder="aleo1… USDCx recipient address"
+                                        type="text"
+                                        class="input-base"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label>Amount (USDCx)</label>
+                                    <input
+                                        v-model="usdcxAmount"
+                                        placeholder="0.00"
+                                        inputmode="decimal"
+                                        type="text"
+                                        class="input-base"
+                                    />
+                                    <div class="text-[12px] leading-[16px] font-normal text-fg-muted mt-[6px]">
+                                        USDCx — up to 2 decimals. Sender pays a small flat fee in ALEO credits.
+                                    </div>
+                                </div>
+                            </form>
+                        </template>
+
+                        <!-- The honest not-yet state (mirrors Receive). -->
+                        <div v-else class="flex-1 flex flex-col items-center justify-center gap-[16px] pt-[24px] px-[24px] pb-[40px]">
+                            <div class="rounded-full bg-secondary text-secondary-fg text-[12px] leading-[16px] font-medium tracking-[0.5px] px-[12px] py-[4px]">
+                                {{isAleoBusy ? 'PREPARING ALEO ACCOUNT…' : 'NO WALLET FOUND'}}
+                            </div>
+                            <div class="text-[14px] leading-[20px] font-normal text-fg-muted text-center">
+                                <template v-if="isAleoBusy">
+                                    Deriving your Aleo account (first USDCx
+                                    open loads the Aleo proving engine —
+                                    one-time, ~20 MB).
+                                </template>
+                                <template v-else>
+                                    USDCx sends use a private Aleo account
+                                    derived from your wallet — create or
+                                    restore a wallet first.
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    <Footer v-if="isAleoReady">
+                        <Button
+                            @click.native="onSendUsdcx"
+                            :disabled="isAleoBusy"
+                            :label="isAleoBusy ? 'Preparing…' : 'Send USDCx'"
+                            class="double"
+                        />
+                    </Footer>
+                </template>
+
+                <!-- ═══ THE BCH FLOW (unchanged) ═══ -->
+                <template v-else>
                 <div class="leading-[55px] bg-trinary text-trinary-fg text-center text-[15px] font-semibold">
                     Current balance: {{walletBalance.rounded}} {{walletBalance.unit}}
                 </div>
@@ -76,7 +194,7 @@
 
                 <div v-else>
                     <!-- height: 450px (alternatives considered: calc(100vh - 225px) | 100%) -->
-                    <div class="flex-1 relative bg-[#000] overflow-hidden h-[450px]" :class="scanner ? 'opacity-100' : 'opacity-0'">
+                    <div class="flex-1 relative bg-[#000] overflow-hidden h-[450px] shrink-0" :class="scanner ? 'opacity-100' : 'opacity-0'">
                         <div class="absolute top-0 left-1/2 h-full w-auto -translate-x-1/2">
                             <video id="video-display" autoplay playsinline class="block h-full" />
                         </div>
@@ -90,6 +208,7 @@
                         </svg>
                     </div>
                 </div>
+                </template>
             </div>
         </Modal>
     </main>
@@ -107,8 +226,18 @@ import {
     Button,
     Footer,
     Modal,
-    Spinner
+    Spinner,
+    Tabs
 } from '@/components'
+
+/* The USDCx (Aleo) rail's pure edges (no wasm at import — the SDK loads
+   lazily inside the libs; Receive.vue already imports formatCredits the
+   same way). */
+import {
+    formatCredits,
+    isAleoAddress,
+    parseUsdcx,
+} from '@/lib/aleo/account.js'
 
 /* Import QR Code scanner, with JS worker path. */
 import QrScanner from 'qr-scanner'
@@ -126,6 +255,7 @@ export default {
         Footer,
         Modal,
         Spinner,
+        Tabs,
     },
     props: {
         scanned: String,
@@ -140,6 +270,17 @@ export default {
             amount: null,
             note: null,
             unit: 'bits',
+
+            /* The send asset (BCH default — the existing flow unchanged;
+            USDCx = the masked Aleo transfer panel). */
+            sendAsset: 'BCH',
+            sendAssets: ['BCH', 'USDCx'],
+
+            /* The USDCx form + progress state. */
+            usdcxRecipient: '',
+            usdcxAmount: '',
+            sendStage: null,
+            lastTxid: null,
 
             video: null,
             scanner: null,
@@ -159,6 +300,50 @@ export default {
         ...mapGetters('wallets', [
             'getBalance',
         ]),
+
+        ...mapGetters('aleo', [
+            'getUsdcxBalance',
+            'getUsdcxBalanceMicro',
+            'isAleoReady',
+            'isAleoBusy',
+            'getGasState',
+            'getCreditsTotalMicro',
+        ]),
+
+        /* The USDCx panel's Aleo state (mirrors Receive's computeds). */
+        isAleoTestnet() {
+            return this.$store.getters['aleo/getAleoNetwork'] === 'testnet'
+        },
+
+        aleoGasState() {
+            return this.getGasState
+        },
+
+        aleoCreditsDisplay() {
+            return formatCredits(this.getCreditsTotalMicro || '0')
+        },
+
+        /* The staged progress line (null when idle — the BCH send never
+           sets sendStage, so the rail stays hidden for it). */
+        usdcxStageLabel() {
+            if (this.sendStage === 'scanning') {
+                return 'Finding your USDCx records…'
+            }
+
+            if (this.sendStage === 'proving') {
+                return 'Building your private transfer — this can take a few minutes…'
+            }
+
+            if (this.sendStage === 'broadcasting') {
+                return 'Broadcasting to Aleo…'
+            }
+
+            if (this.sendStage === 'sent') {
+                return 'Broadcast complete.'
+            }
+
+            return null
+        },
 
         /*
          * Current Balance
@@ -206,6 +391,106 @@ export default {
         ...mapActions('wallets', [
             'sendCrypto',
         ]),
+
+        ...mapActions('aleo', [
+            'initAleo',
+            'scanUsdcx',
+            'fetchCredits',
+            'sendUsdcx',
+        ]),
+
+        /**
+         * The asset-tab switch: stop the BCH camera when leaving the BCH
+         * tab (the stream would otherwise stay live with the panel gone),
+         * then derive/warm the Aleo account on the USDCx side.
+         */
+        onAssetChange(asset) {
+            this.sendAsset = asset
+
+            if (asset === 'USDCx') {
+                /* The same camera teardown the scanner's own setReceiver
+                   does (the QR stream must not outlive its panel). */
+                if (this.camera) {
+                    this.camera.stop()
+                    this.camera = null
+                }
+
+                if (this.scanner) {
+                    this.scanner.destroy()
+                    this.scanner = null
+                }
+
+                this.ensureAleoAccount()
+            }
+        },
+
+        /**
+         * Ensure the Aleo account + the panel's data (the Receive-tab
+         * pattern): derive on demand (the first call loads the SnarkVM
+         * wasm), then fire-and-forget the USDCx balance + gas scans.
+         */
+        async ensureAleoAccount() {
+            if (this.sendAsset !== 'USDCx') return
+            if (this.isAleoReady || this.isAleoBusy) return
+
+            await this.initAleo()
+
+            /* The balance + gas scans ride the account boot — a failed
+               fetch never blocks the panel (the store surfaced it). */
+            if (this.isAleoReady) {
+                this.scanUsdcx().catch(() => {})
+                this.fetchCredits().catch(() => {})
+            }
+        },
+
+        /**
+         * SEND USDCx — parse + validate locally (the honest pre-flight
+         * messages), then the store action drives the staged pipeline
+         * (scan → prove → broadcast). Errors already surface through
+         * displayError in the store; the view resets its state.
+         */
+        async onSendUsdcx() {
+            let amountMicro
+
+            try {
+                amountMicro = parseUsdcx(this.usdcxAmount)
+            } catch (error) {
+                return this.displayError(error.message)
+            }
+
+            const recipient = (this.usdcxRecipient || '').trim()
+
+            if (!isAleoAddress(recipient)) {
+                return this.displayError('Enter a valid aleo1… USDCx recipient address')
+            }
+
+            /* The balance pre-flight (the store's record-level check is
+               the real gate — this is the honest fast rejection). */
+            const balanceMicro = this.getUsdcxBalanceMicro
+
+            if (balanceMicro !== null && BigInt(balanceMicro) < amountMicro) {
+                return this.displayError('Insufficient USDCx')
+            }
+
+            this.sendStage = 'scanning'
+            this.sendState = 'sending'
+
+            try {
+                const result = await this.sendUsdcx({
+                    recipient,
+                    amountMicro,
+                    onStage: (stage) => { this.sendStage = stage },
+                })
+
+                this.lastTxid = result.txid
+                this.sendState = 'done'
+            } catch (_error) {
+                /* displayError already informed the user (the house
+                   pattern) — reset to the form. */
+                this.sendState = 'idle'
+                this.sendStage = null
+            }
+        },
 
         /**
          * Initialize Scan Data
@@ -318,6 +603,10 @@ export default {
         resetSend() {
             /* Reset (send) state to idle. */
             this.sendState = 'idle'
+
+            /* Reset the USDCx progress state (inert for the BCH flow). */
+            this.sendStage = null
+            this.lastTxid = null
 
             /* Redirect to dashboard. */
             this.$router.push('dashboard')
@@ -454,6 +743,19 @@ export default {
         if (this.$route.query.to) {
             this.receiver = String(this.$route.query.to)
         }
+
+        /* The USDCx panel's account warm-up (a no-op on the BCH default
+           tab — the asset watcher re-arms it on every switch). */
+        this.ensureAleoAccount()
+    },
+    watch: {
+        /* Re-arm when the asset tab switches TO USDCx (the account derives
+           once per session; subsequent switches are a cheap ready check). */
+        sendAsset: {
+            handler() {
+                this.ensureAleoAccount()
+            },
+        },
     },
     beforeUnmount() {
         /* Cleanup camera. */

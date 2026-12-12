@@ -240,6 +240,48 @@ export function formatUsdcx(micro) {
 }
 
 /*
+ * Parse a USDCx amount INPUT (the stablecoin convention — 2 decimals max)
+ * into micro-USDCx base units: '12.5' → 12_500_000n. Mirrors parsePusd's
+ * reject shape: garbage, >2 decimals, and zero all throw (the caller
+ * surfaces through displayError).
+ */
+export function parseUsdcx(input) {
+    if (typeof input !== 'string' || input.trim() === '') {
+        throw new Error('aleo account: the USDCx amount is required')
+    }
+
+    const text = input.trim()
+
+    if (!/^\d+(\.\d{1,2})?$/.test(text)) {
+        throw new Error('aleo account: enter the USDCx amount as a number, up to 2 decimals')
+    }
+
+    const [whole, cents = ''] = text.split('.')
+
+    const micro =
+        BigInt(whole) * BigInt(10 ** USDCX_DECIMALS) +
+        BigInt(cents.padEnd(2, '0')) * BigInt(10 ** (USDCX_DECIMALS - 2))
+
+    if (micro <= 0n) {
+        throw new Error('aleo account: the USDCx amount must be greater than zero')
+    }
+
+    return micro
+}
+
+/*
+ * The DEFAULT send priority fee (microcredits, per WEIGHT UNIT — the
+ * 2026-12-11 funded-acceptance landmine, handoff §13.17): Aleo's priority
+ * fee multiplies by the transaction weight, so a naive '50,000' on the
+ * heavy transfer_private circuit ≈ 9 CREDITS = a broadcast-REJECTED
+ * 'insufficient balance'. Sized per-weight (1,000–5,000) it is ~0.2–0.9
+ * credits TOTAL and jumps the queue over the zero-priority txs that can
+ * starve ~2h on sparse testnet blocks. Provisional pending a measured
+ * priority-fee confirmation on mainnet.
+ */
+export const ALEO_PRIORITY_FEE_MICRO = '3000'
+
+/*
  * Validate an Aleo address STRING (cheap shape check — prefix + bech32m
  * length; the wasm does full validation when constructing transactions).
  */

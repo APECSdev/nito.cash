@@ -390,10 +390,14 @@ FIRST in any Aleo session.**
   `QueryOption.offlineQuery(new OfflineQuery(h, sr1…))`, prove=false + cache=true → `getKeys()`);
   the SDK docstring's `fetchKeys` does not exist (the real API is `fetchRemoteKeys(proverUrl,
   verifierUrl, cacheKey)`, POSITIONAL); the record plaintext REQUIRES `_nonce`.
-- **Remaining**: the send-path UI (store action + Send panel — the lib is fully proven), the
-  receive-side conversion surface, the mainnet key pair mirror, the mainnet frozen-list
-  acquisition, and the receive-page redesign per the owner's model (stablecoins default; BCH hidden
-  behind the Cauldron swap; credits surfaced contextually).
+- **Remaining**: the receive-side conversion surface (the 76 MB conversion keys are already
+  mirrored + pinned on the Worker), the mainnet key pair mirror, the mainnet frozen-list
+  acquisition, and the receive-page redesign per the owner's model (stablecoins default; BCH
+  hidden behind the Cauldron swap; credits surfaced contextually). **THE SEND-PATH UI SHIPPED
+  (2026-12-11, §13.19): Send.vue's BCH|USDCx asset rail + the USDCx masked-transfer panel (the
+  staged progress, the contextual gas banners, the per-weight priority default) + the store
+  action `aleo/sendUsdcx` (fresh scan → largest covering record → gas fail-closed pre-flight →
+  mirror-key build → broadcast).**
 
 ## In-Flight: Responsive UI (Tablet + Desktop)
 

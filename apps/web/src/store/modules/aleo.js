@@ -28,6 +28,7 @@
 import {
     ALEO_GAS_INSUFFICIENT_MICRO,
     ALEO_GAS_LOW_MICRO,
+    ALEO_PRIORITY_FEE_MICRO,
     deriveAleoAccount,
     formatUsdcx,
     isAleoAddress,
@@ -278,6 +279,165 @@ const actions = {
             console.error('ALEO gas check failed:', error) // eslint-disable-line no-console
 
             /* NO displayError — see the action's ERROR HANDLING note. */
+            throw error
+        } finally {
+            commit('setBusy', false)
+        }
+    },
+
+    /**
+     * SEND USDCx — the masked transfer_private rail (the funded-acceptance
+     * path, handoff §13.17). The full pipeline, fresh every send (the
+     * scanner is a PULL index — a cached record plaintext would race a
+     * spend): scan the unspent records → select the LARGEST single record
+     * covering the amount (the circuit takes ONE input record; the change
+     * computes in-circuit) → the gas pre-flight → build (the key mirror,
+     * ~minutes of proving) → broadcast.
+     *
+     * THE STAGES (the submitPoolAction pattern): the optional `onStage`
+     * callback receives 'scanning' | 'proving' | 'broadcasting' | 'sent' —
+     * the view drives its progress rail off them.
+     *
+     * THE GAS PRE-FLIGHT: a fresh credits scan (the lib-direct path — no
+     * nested dispatch, so the shared busy flag never flickers mid-send).
+     * Below ALEO_GAS_INSUFFICIENT_MICRO the action FAILS CLOSED BEFORE the
+     * multi-minute prove (the broadcast would reject it anyway); a FAILED
+     * credits scan only warns — the network's own fee verification is the
+     * real guard (and the record scan above has already proven the
+     * scanner service is reachable).
+     *
+     * THE PRIORITY FEE: ALEO_PRIORITY_FEE_MICRO per WEIGHT UNIT (§13.17 —
+     * never a naive large number on the heavy circuit).
+     */
+    async sendUsdcx({ commit, state, getters, dispatch }, { recipient, amountMicro, onStage }) {
+        if (!state.ready || !state.privateKey || !state.viewKey || !state.address) {
+            throw new Error('USDCx send: the Aleo account is not initialized')
+        }
+
+        if (!recipient || !isAleoAddress(recipient)) {
+            throw new Error('USDCx send: a valid aleo1… recipient address is required')
+        }
+
+        if (typeof amountMicro !== 'bigint' || amountMicro <= 0n) {
+            throw new Error('USDCx send: the amount must be positive micro-USDCx base units')
+        }
+
+        commit('setBusy', true)
+
+        try {
+            /* ── stage 1: the fresh record scan (the input-record source) ── */
+            onStage && onStage('scanning')
+
+            const { scanUsdcxRecords } = await import('@/lib/aleo/scan.js')
+            const { buildUsdcxTransfer, parseTokenRecord, submitUsdcxTransaction } = await import('@/lib/aleo/send.js')
+
+            const network = getters.getAleoNetwork
+
+            const scan = await scanUsdcxRecords({
+                viewKey: state.viewKey,
+                address: state.address,
+                network,
+            })
+
+            /* The scan doubles as the receive-side balance refresh. */
+            commit('setUsdcxScan', {
+                balanceMicro: scan.balanceMicro,
+                recordCount: scan.recordCount,
+            })
+
+            /* ── the input-record selection: the LARGEST single record that
+               covers the amount (the change rides in-circuit). Skip — don't
+               crash on — any plaintext that does not parse as a Token we
+               own (the scan filter is Token-only, but defense in depth). */
+            const candidates = []
+
+            for (const record of Array.isArray(scan.records) ? scan.records : []) {
+                try {
+                    const parsed = parseTokenRecord(record.record_plaintext)
+
+                    if (parsed.owner === state.address) {
+                        candidates.push({ plaintext: record.record_plaintext, amountMicro: parsed.amountMicro })
+                    }
+                } catch (_parseError) {
+                    /* A non-Token/foreign plaintext never becomes an input. */
+                }
+            }
+
+            candidates.sort((a, b) => (a.amountMicro > b.amountMicro ? -1 : a.amountMicro < b.amountMicro ? 1 : 0))
+
+            const inputRecord = candidates.find((c) => c.amountMicro >= amountMicro)
+
+            if (!inputRecord) {
+                const largest = candidates.length ? candidates[0].amountMicro : BigInt(0)
+
+                throw new Error(
+                    `USDCx send: no single unspent record covers this amount — the largest holds ${largest} micro-USDCx (multi-record joins are not supported yet)`,
+                )
+            }
+
+            /* ── the gas pre-flight (fresh — see the action's header). ── */
+            try {
+                const { scanAleoCredits } = await import('@/lib/aleo/scan.js')
+
+                const credits = await scanAleoCredits({
+                    viewKey: state.viewKey,
+                    address: state.address,
+                    network,
+                })
+
+                commit('setCreditsScan', {
+                    publicMicro: credits.publicMicro,
+                    privateMicro: credits.privateMicro,
+                    totalMicro: credits.totalMicro,
+                })
+
+                if (BigInt(credits.totalMicro) < BigInt(ALEO_GAS_INSUFFICIENT_MICRO)) {
+                    throw new Error(
+                        `USDCx send: not enough ALEO credits for gas (${credits.totalMicro} micro — receiving is free, but sends need ALEO for gas)`,
+                    )
+                }
+            } catch (gasError) {
+                /* The fail-closed path rethrows below (it IS the send error);
+                   only a FAILED credits SCAN warns + proceeds — the network's
+                   fee verification still fail-closes at broadcast. */
+                if (gasError.message && gasError.message.startsWith('USDCx send:')) {
+                    throw gasError
+                }
+
+                console.warn('USDCx send: the gas pre-flight scan failed — proceeding:', gasError) // eslint-disable-line no-console
+            }
+
+            /* ── stage 2: the build (the mirror keys + the prove grind) ── */
+            onStage && onStage('proving')
+
+            const built = await buildUsdcxTransfer({
+                networkKey: network,
+                privateKey: state.privateKey,
+                recipient,
+                amountMicro,
+                recordPlaintext: inputRecord.plaintext,
+                priorityFee: Number(ALEO_PRIORITY_FEE_MICRO),
+            })
+
+            /* ── stage 3: the broadcast ── */
+            onStage && onStage('broadcasting')
+
+            const response = await submitUsdcxTransaction({
+                networkKey: network,
+                transaction: built.transaction,
+            })
+
+            onStage && onStage('sent')
+
+            dispatch('displayNotification', `USDCx transfer sent (${built.txid})`, { root: true })
+
+            return { txid: built.txid, response }
+        } catch (error) {
+            console.error('USDCx send failed:', error) // eslint-disable-line no-console
+
+            dispatch('displayError', `USDCx send error: ${error.message || error}`, { root: true })
+
+            /* House pattern: displayError + rethrow on every path. */
             throw error
         } finally {
             commit('setBusy', false)

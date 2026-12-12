@@ -1354,3 +1354,69 @@ per-weight priority-fee rule; the fresh-view-key ~10-min scanner lag in
 the receive UX; state changes (not the explorer's tx JSON) as the
 confirmation oracle; frozen lockfile; VM for builds/tests; stage explicit
 paths (the parallel team's Ledger/PQAI work shares the tree).
+
+
+### 13.19 THE SEND-UI WIRING — SHIPPED (2026-12-11, sixth session)
+
+**The masked transfer is a first-class product surface now** (the §13.18
+mission item 1): `Send.vue` carries the M3 asset rail (BCH default — the
+existing flow byte-for-byte unchanged — | USDCx) and the USDCx panel: the
+balance line, the TESTNET badge (chipnet-pattern), the CONTEXTUAL gas
+banners (the same M3 pair as Receive — surfaced ON SEND per the owner's
+ruling), the aleo1 recipient + 2-decimal USDCx amount fields, and the
+STAGED progress rail ('scanning' → 'proving' → 'broadcasting' → 'sent')
+under the existing sending state + the txid on the done screen.
+
+**The store action `aleo/sendUsdcx`** (the submitPoolAction pattern):
+fresh `scanUsdcxRecords` EVERY send (the scanner is a PULL index — a
+cached plaintext would race a spend) → the LARGEST single covering
+record (the circuit takes ONE input; the change computes in-circuit;
+foreign/garbage plaintexts skipped, never a crash) → the gas pre-flight
+(a FRESH credits scan via the lib — no nested dispatch, so the shared
+busy flag never flickers; below ALEO_GAS_INSUFFICIENT_MICRO it FAILS
+CLOSED BEFORE the multi-minute prove; a FAILED credits scan only warns —
+the network's fee verification is the real guard) → `buildUsdcxTransfer`
+(mirror keys, `priorityFee: Number(ALEO_PRIORITY_FEE_MICRO)` = 3,000
+per weight) → `submitUsdcxTransaction` → displayNotification + rethrow
+house pattern. `onStage` drives the view rail.
+
+**The lib edges** (`account.js`): `parseUsdcx` (2-decimal input → micro
+BigInt — the parsePusd reject shape: garbage/>2 decimals/zero throw) +
+`ALEO_PRIORITY_FEE_MICRO = '3000'` (the §13.17 per-weight rule as a
+constant; a naive 50,000 ≈ 9 credits = broadcast-rejected).
+
+**`workers/prover/src/index.js`** also lands its pending pin pair in
+this tranche: `usdcx-transfer_public_to_private-testnet.{prover,verifier}`
+(the 76 MB conversion keys — the receive-side conversion surface's
+mirror, LIVE-deployed since the funded acceptance).
+
+**Tests (the gate)**: aleo-store +8 (the pipeline: happy path incl. the
+stage order + the largest-record selection; the no-cover fail-closed;
+the gas fail-closed BEFORE the prove; the failed-gas-scan PROCEEDS; the
+pre-account/validation throws; the build-failure house pattern; the busy
+flag), aleo-account +2 (parseUsdcx edges + the priority constant bound),
+send-assets.spec.js NEW (10: the rail order + BCH default, the USDCx
+panel + the account warm-up, the TESTNET badge + the INSUFFICIENT/LOW
+gas banners, the NO WALLET FOUND state, the three validation rejections,
+the staged send to done + the txid through the REAL store action, the
+failure reset). **THE FULL GATE: 126 files / 1205 tests ALL PASSED on
+the UNLOADED 8-core apecsdev-namecheap box, statements 89.67% / lines
+91.70% — above the 89 floor.**
+
+**THE BOX LESSON (recorded for future sessions):** the apecsdev VM was
+UNUSABLE as a gate this window — the parallel team's PQAI Rust prover
+(`pq-pool-prover pair`) held 174% CPU (load 8.1) and starved the
+timing-sensitive specs (a 324s known-answer siggen test, the 25s
+dashboard mount, the timer tests — 6 spurious failures, 47-min run).
+`apecsdev-namecheap` (the shared Namecheap VPS, 8 CPU/11 GB, root,
+pnpm 9.15.4 + node v22.23.5 — the warm store installs in 13s) is the
+clean gate: rsync the tree (minus .git/node_modules/scratch), frozen
+install, full suite in **83 seconds**. ALWAYS check `uptime` on the VM
+before trusting a suite run there. The one post-run noise on namecheap =
+the recorded environmental components-misc teardown flake (passes on
+CI; not app code).
+
+**REMAINING (the updated §13.18 queue):** the receive-side conversion
+surface (the 76 MB keys are mirrored + pinned — the lib wiring is next),
+the mainnet key pair mirror, the mainnet frozen-list acquisition, the
+receive-page redesign, ⭐ the DEX-watch.
