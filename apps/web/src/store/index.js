@@ -27,6 +27,7 @@ import { defineStore } from 'pinia'
 
 /* Import (local) module definitions. */
 import aleo from './modules/aleo'
+import cauldron from './modules/cauldron'
 import blockchain from './modules/blockchain'
 import cashaccount from './modules/cashaccount'
 import concierge from './modules/concierge'
@@ -44,6 +45,7 @@ const MODULES = {
     aleo,
     blockchain,
     cashaccount,
+    cauldron,
     concierge,
     ledger,
     metamask,
@@ -174,8 +176,12 @@ export const useStore = defineStore('main', {
            post-quantum vault SESSION: its keys re-derive deterministically
            from the persisted master seed on demand (2 SLH keygens at first
            panel open), so NOTHING key-shaped may ever persist, and the
-           chain state (utxos/totalSats) is one scan away at mount. */
-        omit: ['pool.notes', 'pool.multi6Scan', 'system.nm', 'system.em', 'metamask', 'aleo', 'ledger', 'quantumvault'],
+           chain state (utxos/totalSats) is one scan away at mount.
+           The whole `cauldron` module is the same class AGAIN — the DEX
+           engine's SESSION (the three-leg BCH abstraction): its swap
+           history is display-only + one notification away, and the master
+           gate re-syncs from the shipped constant at every boot. */
+        omit: ['pool.notes', 'pool.multi6Scan', 'system.nm', 'system.em', 'metamask', 'aleo', 'ledger', 'quantumvault', 'cauldron'],
     },
 })
 

@@ -81,6 +81,17 @@ const handleIncomingPayment = async (_dispatch, _rootGetters, _address) => {
         }
     }
 
+    /* THE CAULDRON RECEIPT LEG (LEG 2 of the BCH abstraction — the
+       owner's 2026-12-12 order: incoming BCH auto-swaps into the
+       stablecoin, default ON). Fire-and-forget: the engine's own gates
+       (the master flag, the mainnet-only rule, the profile `as` setting,
+       the dust threshold) no-op it everywhere the feature is off —
+       this seam stays inert until the acceptance flip. (Promise.resolve:
+       the dispatch returns the action's promise in the real facade, but
+       the blockchain spec's dispatch MOCK returns undefined.) */
+    Promise.resolve(_dispatch('cauldron/maybeSwapReceipt', { address: _address, satoshi }, { root: true }))
+        .catch(err => console.error(err)) // eslint-disable-line no-console
+
     /* Increment receiving wallet (index). */
     _dispatch('wallets/nextAccount', 'BCH', { root: true })
 

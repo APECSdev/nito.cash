@@ -127,6 +127,12 @@ export default {
                browser has no hardware transport. */
             this.$store.dispatch('ledger/init')
 
+            /* Initialize the Cauldron (DEX engine) session — the
+               three-leg BCH abstraction's gate sync. A pure local
+               no-op while the engine flag is code-disabled (the
+               mainnet-acceptance flip). */
+            this.$store.dispatch('cauldron/initCauldron')
+
             /* Set locale. */
             // FIXME: We need to do some browser detection here.
             this.$i18n.locale = 'en'

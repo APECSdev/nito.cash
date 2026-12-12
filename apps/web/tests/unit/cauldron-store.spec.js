@@ -1,0 +1,530 @@
+// apps/web/tests/unit/cauldron-store.spec.js
+//
+// The Cauldron DEX engine's session store (store/modules/cauldron.js):
+// the three-leg BCH abstraction — LEG 2 (the receipt auto-swap, default
+// ON with the `as` profile flag), LEG 3 (the send-shortfall quote +
+// swap), LEG 1 (the ensureGas seam) — every gate (the shipped master
+// flag, mainnet-only, the user flag, seedless, foreign address, busy,
+// dust), the funding/selection/key wiring at the lib boundary, the
+// session history + toasts, the persist.omit rule (SESSION-ONLY, the
+// metamask/aleo/ledger class), the initCauldron re-sync, and THE OPENCONN
+// SEAM (a live address.subscribe notification dispatches the receipt leg).
+//
+// The swap lib (@/lib/cauldron/swap.js) is mocked at its boundary (the
+// verify-before-sign gate + the signing have their own byte-exact suite —
+// cauldron-verify/cauldron-swap); the Fulcrum cluster is mocked at
+// getCluster. The KEY derivation asserts against the REAL crypto helpers
+// (the golden-seed path the send flow itself uses).
+
+import { createPinia, setActivePinia } from 'pinia'
+import { nextTick } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useStore, StoreCompatPlugin, ensureStoreFacade, getStoreFacade } from '@/store'
+import piniaPersist from 'pinia-plugin-persistedstate'
+
+/* ── The lib-boundary mocks (hoisted for the factories) ── */
+
+const { performSwap, quoteSwap } = vi.hoisted(() => ({
+    performSwap: vi.fn(),
+    quoteSwap: vi.fn(),
+}))
+
+vi.mock('@/lib/cauldron/swap.js', () => ({
+    performSwap: (...a) => performSwap(...a),
+    quoteSwap: (...a) => quoteSwap(...a),
+}))
+
+const { cluster, getClusterMock } = vi.hoisted(() => ({
+    cluster: {
+        getUtxosWithTokens: vi.fn(async () => []),
+        broadcast: vi.fn(async () => 'deadbeefcafe'),
+        subscribeAddresses: vi.fn(async () => {}),
+        getHistory: vi.fn(async () => []),
+        verboseGetTransaction: vi.fn(async () => ({ vout: [] })),
+    },
+    getClusterMock: vi.fn(async () => cluster),
+}))
+
+vi.mock('@/lib/bch/provider.js', () => ({ getCluster: (...a) => getClusterMock(...a) }))
+
+/* ── The REAL key-derivation helpers (the send flow's own path) ── */
+
+import { binToHex } from '@bitauth/libauth'
+import {
+    addressToLockingBytecode,
+    derivePath,
+    hdNodeFromEntropy,
+    toCashAddress,
+    toPrivateKeyBytes,
+    toPublicKeyBytes,
+} from '@/lib/bch/crypto.js'
+
+/* The shipped constants under test. */
+import {
+    CAULDRON_ENGINE_ENABLED,
+    CAULDRON_MIN_AUTO_SWAP_SATS,
+    CAULDRON_STABLE_CATEGORY,
+} from '@/store/modules/cauldron.js'
+
+/* ── The golden fixtures ── */
+
+/* A deterministic 32-byte entropy (test-only; no value). */
+const ENTROPY = 'ab'.repeat(32)
+
+/* The wallet's FIRST branch-0 account (the sendCrypto path convention). */
+const BCH_PATH = "m/44'/145'/0'/0/0"
+const hdNode = hdNodeFromEntropy(ENTROPY)
+const childNode = derivePath(hdNode, BCH_PATH)
+const ADDR = toCashAddress(childNode, 'mainnet')
+const LOCK_HEX = binToHex(addressToLockingBytecode(ADDR))
+const PRIV = toPrivateKeyBytes(childNode)
+const PUB = toPublicKeyBytes(childNode)
+
+/* A tokenless (plain BCH) receipt at the wallet address. */
+const RECEIPT_UTXO = { tx_hash: 'aa11', tx_pos: 0, value: 20000 }
+
+/* A PUSD coin at the same address (LEG 3's sellable stable). */
+const PUSD_UTXO = {
+    tx_hash: 'bb22',
+    tx_pos: 1,
+    value: 657,
+    token_data: { category: CAULDRON_STABLE_CATEGORY, amount: 100000 },
+}
+
+/* The LEG 2 quote reply shape (router.js routeQuote): selling 20,000 sats
+   buys 364 PUSD base units (3.64 PUSD at the live ~5,474 sats/unit peg). */
+const SELL_BCH_QUOTE = { input_amount: '20000', output_amount: '364' }
+
+/* The LEG 3/1 quote reply: buying 40,000 sats costs 73,000 PUSD base. */
+const BUY_BCH_QUOTE = { input_amount: '73000', output_amount: '40000' }
+
+/* The performSwap result shape (swap.js). */
+const SWAP_RESULT = {
+    txid: 'deadbeefcafe',
+    signedTxHex: '0100',
+    build: { expected_output: '364' },
+    minerFeeSats: 1200n,
+    routerFeeSats: 60n,
+    ourBchSats: 38800n,
+    ourTokenAmount: 364n,
+    expectedOutput: 364n,
+}
+
+describe('store/modules/cauldron — the three-leg engine session', () => {
+    beforeEach(() => {
+        vi.clearAllMocks()
+
+        window.localStorage.clear()
+        delete globalThis.__nito_store_facade__
+
+        const pinia = createPinia()
+
+        pinia._a = {}
+        pinia.use(StoreCompatPlugin)
+
+        /* Register the persist plugin too (the persistence test is real —
+           the ledger/aleo store pattern). */
+        pinia.use(piniaPersist)
+
+        setActivePinia(pinia)
+        ensureStoreFacade(useStore())
+
+        /* Seed the profile: a mainnet wallet with the golden entropy. */
+        facade().commit('profile/setMasterSeed', ENTROPY)
+        facade().commit('profile/setNetwork', 'mainnet')
+
+        /* Seed the accounts model: ONE active branch-0 BCH account. */
+        facade().commit('wallets/setAccounts', { BCH: { 0: { s: 'a', u: {} } } })
+
+        /* Flip the master gate ON for the enabled-path specs (the shipped
+           default is asserted separately — the mutation is test-only). */
+        facade().commit('cauldron/setEngineEnabled', true)
+
+        /* Default mocks per test (individual tests override). */
+        cluster.getUtxosWithTokens.mockResolvedValue([RECEIPT_UTXO])
+        quoteSwap.mockResolvedValue({ ...SELL_BCH_QUOTE })
+        performSwap.mockResolvedValue({ ...SWAP_RESULT })
+    })
+
+    const facade = () => getStoreFacade()
+
+    /* ── The shipped gate + init ── */
+
+    it('ships CODE-DISABLED (the T-D acceptance pin) + the default state', () => {
+        /* The one-constant flip is the ONLY way the engine goes live. */
+        expect(CAULDRON_ENGINE_ENABLED).toBe(false)
+
+        /* A fresh boot mirrors the constant (nothing else may write it).
+           The facade is CACHED on globalThis — drop it so the second boot
+           REALLY rebuilds over the new store (the metamask-suite
+           discipline). */
+        delete globalThis.__nito_store_facade__
+
+        const pinia = createPinia()
+        pinia._a = {}
+        pinia.use(StoreCompatPlugin)
+        setActivePinia(pinia)
+        ensureStoreFacade(useStore())
+
+        expect(facade().state.cauldron.engineEnabled).toBe(false)
+        expect(facade().state.cauldron.ready).toBe(false)
+        expect(facade().state.cauldron.busy).toBe(false)
+        expect(facade().state.cauldron.swaps).toEqual([])
+    })
+
+    it('initCauldron: ready + the constant re-sync (a test flip RESETS)', () => {
+        /* The beforeEach flipped the gate ON; init re-syncs it OFF. */
+        const result = facade().dispatch('cauldron/initCauldron')
+
+        expect(result).toEqual({ enabled: false, ready: true })
+        expect(facade().state.cauldron.ready).toBe(true)
+        expect(facade().state.cauldron.engineEnabled).toBe(false)
+    })
+
+    it('is SESSION-ONLY: the cauldron key is omitted from persistence', async () => {
+        await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR, satoshi: 20000 })
+
+        expect(performSwap).toHaveBeenCalled()
+
+        /* Pinia store subscriptions flush asynchronously. */
+        await nextTick()
+
+        const raw = window.localStorage.getItem('vuex')
+
+        expect(raw).toBeTruthy()
+
+        const persisted = JSON.parse(raw)
+
+        /* The whole module is omitted — the swap history is display-only
+           session state; nothing key-shaped lives here anyway. */
+        expect(persisted.cauldron).toBeUndefined()
+        expect(facade().state.cauldron.swaps.length).toBe(1)
+    })
+
+    /* ── LEG 2 — the receipt auto-swap's gates (fail-closed, each reasoned) ── */
+
+    it('LEG 2 no-ops while code-disabled (the shipped default)', async () => {
+        facade().commit('cauldron/setEngineEnabled', false)
+
+        const result = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })
+
+        expect(result).toEqual({ performed: false, reason: 'engine-disabled' })
+        expect(getClusterMock).not.toHaveBeenCalled()
+        expect(performSwap).not.toHaveBeenCalled()
+    })
+
+    it('LEG 2 no-ops on chipnet (the engine is mainnet-only in v1)', async () => {
+        facade().commit('profile/setNetwork', 'chipnet')
+
+        const result = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })
+
+        expect(result).toEqual({ performed: false, reason: 'network' })
+        expect(getClusterMock).not.toHaveBeenCalled()
+        expect(performSwap).not.toHaveBeenCalled()
+    })
+
+    it('LEG 2 no-ops when the user disabled the flag (as === false)', async () => {
+        facade().commit('profile/setFlags', { as: false })
+
+        const result = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })
+
+        expect(result).toEqual({ performed: false, reason: 'user-disabled' })
+        expect(getClusterMock).not.toHaveBeenCalled()
+        expect(performSwap).not.toHaveBeenCalled()
+    })
+
+    it('LEG 2 no-ops seedless (no master seed = no keys)', async () => {
+        facade().commit('profile/setMasterSeed', null)
+
+        const result = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })
+
+        expect(result).toEqual({ performed: false, reason: 'no-keys' })
+        expect(performSwap).not.toHaveBeenCalled()
+    })
+
+    it('LEG 2 no-ops for a FOREIGN address (never signs what is not ours)', async () => {
+        const result = await facade().dispatch('cauldron/maybeSwapReceipt', {
+            address: 'bitcoincash:qzf03ntr29p6vp5ar5u7gdph9gksc4uplgxfkjvh0g',
+        })
+
+        expect(result).toEqual({ performed: false, reason: 'not-our-address' })
+        expect(getClusterMock).not.toHaveBeenCalled()
+        expect(performSwap).not.toHaveBeenCalled()
+    })
+
+    it('LEG 2 no-ops while a swap is in flight (the single-flight guard)', async () => {
+        facade().commit('cauldron/setBusy', true)
+
+        const result = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })
+
+        expect(result).toEqual({ performed: false, reason: 'busy' })
+        expect(performSwap).not.toHaveBeenCalled()
+    })
+
+    it('LEG 2 dust guard: below the threshold the receipt stays BCH', async () => {
+        cluster.getUtxosWithTokens.mockResolvedValue([
+            { tx_hash: 'dd44', tx_pos: 0, value: 5000 },
+        ])
+
+        const result = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })
+
+        expect(result).toEqual({ performed: false, reason: 'dust', totalSats: 5000n })
+        expect(CAULDRON_MIN_AUTO_SWAP_SATS).toBe(10000n)
+        expect(quoteSwap).not.toHaveBeenCalled()
+        expect(performSwap).not.toHaveBeenCalled()
+    })
+
+    it('LEG 2 token-only receipt: no plain BCH to swap', async () => {
+        cluster.getUtxosWithTokens.mockResolvedValue([PUSD_UTXO])
+
+        const result = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })
+
+        expect(result).toEqual({ performed: false, reason: 'dust', totalSats: 0n })
+        expect(performSwap).not.toHaveBeenCalled()
+    })
+
+    /* ── LEG 2 — the happy path (the full wiring, byte-asserted) ── */
+
+    it('LEG 2 swaps the receipt: quote -> 3% slippage floor -> the exact swap call', async () => {
+        const result = await facade().dispatch('cauldron/maybeSwapReceipt', {
+            address: ADDR,
+            satoshi: 20000,
+        })
+
+        /* The quote: sell the BCH, buy the whitelisted stable. */
+        expect(quoteSwap).toHaveBeenCalledWith({
+            sell: 'bch',
+            buy: CAULDRON_STABLE_CATEGORY,
+            amount: 20000n,
+            side: 'sell',
+        })
+
+        /* The swap: the verified lib contract, byte-asserted. */
+        expect(performSwap).toHaveBeenCalledTimes(1)
+        const call = performSwap.mock.calls[0][0]
+
+        expect(call.sell).toBe('bch')
+        expect(call.buy).toBe(CAULDRON_STABLE_CATEGORY)
+        expect(call.side).toBe('sell')
+        expect(call.amount).toBe(20000n)
+
+        /* The 3% slippage floor: 364 * 9700 / 10000 = 353. */
+        expect(call.minOutput).toBe(353n)
+
+        /* The funding: the tokenless receipt, normalized + our lock. */
+        expect(call.funding).toEqual([
+            { txid: 'aa11', vout: 0, satoshis: 20000n, lockingBytecodeHex: LOCK_HEX },
+        ])
+
+        /* The stable + its change BOTH land at the receiving address. */
+        expect(call.receiveAddr).toBe(ADDR)
+        expect(call.changeAddr).toBe(ADDR)
+
+        /* THE KEYS: the account's REAL derived pair (the send flow's path). */
+        expect(call.privateKeyBytes).toEqual(PRIV)
+        expect(call.publicKeyBytes).toEqual(PUB)
+
+        /* The broadcast seam: our own Fulcrum cluster. */
+        await call.broadcast('rawhex')
+        expect(cluster.broadcast).toHaveBeenCalledWith('rawhex')
+
+        /* The result + the session record + the toast. */
+        expect(result.performed).toBe(true)
+        expect(facade().state.cauldron.swaps).toEqual([
+            expect.objectContaining({
+                leg: 'receipt',
+                txid: 'deadbeefcafe',
+                inSats: 20000n,
+                outStableBase: 364n,
+            }),
+        ])
+        expect(facade().state.cauldron.lastError).toBeNull()
+        expect(facade().state.system.nm).toContain('Auto-swapped 0.00020000 BCH')
+        expect(facade().state.cauldron.busy).toBe(false)
+    })
+
+    it('LEG 2 failure path: the toast, the lastError, the busy reset — no swap record', async () => {
+        performSwap.mockRejectedValueOnce(new Error('router down'))
+
+        const result = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })
+
+        expect(result.performed).toBe(false)
+        expect(result.reason).toBe('error')
+        expect(facade().state.cauldron.lastError).toBe('router down')
+        expect(facade().state.cauldron.swaps).toEqual([])
+        /* `em` carries the Error OBJECT (displayError takes Errors; `nm`
+           carries strings — the app's asymmetric convention). */
+        expect(facade().state.system.em.message).toContain('Cauldron auto-swap failed')
+        expect(facade().state.cauldron.busy).toBe(false)
+    })
+
+    it('LEG 2 quote failure: the same honest failure path', async () => {
+        quoteSwap.mockRejectedValueOnce(new Error('quote timeout'))
+
+        const result = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })
+
+        expect(result.performed).toBe(false)
+        expect(result.reason).toBe('error')
+        expect(performSwap).not.toHaveBeenCalled()
+        expect(facade().state.cauldron.lastError).toBe('quote timeout')
+        expect(facade().state.cauldron.busy).toBe(false)
+    })
+
+    /* ── LEG 3 — the send-shortfall quote + swap ── */
+
+    it('LEG 3 quote: a covered send quotes NOTHING', async () => {
+        const result = await facade().dispatch('cauldron/quoteSendAssist', {
+            neededSats: 1000,
+            availableSats: 5000,
+        })
+
+        expect(result).toEqual({ shortfallSats: 0n, reason: 'covered' })
+        expect(quoteSwap).not.toHaveBeenCalled()
+    })
+
+    it('LEG 3 quote: the shortfall quote (sell the stable, buy BCH)', async () => {
+        quoteSwap.mockResolvedValueOnce({ ...BUY_BCH_QUOTE })
+
+        const result = await facade().dispatch('cauldron/quoteSendAssist', {
+            neededSats: 41200,
+            availableSats: 1200,
+        })
+
+        expect(quoteSwap).toHaveBeenCalledWith({
+            sell: CAULDRON_STABLE_CATEGORY,
+            buy: 'bch',
+            amount: 40000n,
+            side: 'buy',
+        })
+        expect(result.shortfallSats).toBe(40000n)
+        expect(result.neededStableBase).toBe(73000n)
+    })
+
+    it('LEG 3 perform: swaps from the ONE biggest-PUSD address (the one-key rule)', async () => {
+        quoteSwap.mockResolvedValueOnce({ ...BUY_BCH_QUOTE })
+        cluster.getUtxosWithTokens.mockResolvedValue([PUSD_UTXO, RECEIPT_UTXO])
+
+        const result = await facade().dispatch('cauldron/performSendAssist', {
+            neededSats: 41200,
+            availableSats: 1200,
+        })
+
+        expect(performSwap).toHaveBeenCalledTimes(1)
+
+        const call = performSwap.mock.calls[0][0]
+
+        expect(call.sell).toBe(CAULDRON_STABLE_CATEGORY)
+        expect(call.buy).toBe('bch')
+        expect(call.side).toBe('buy')
+        expect(call.amount).toBe(40000n)
+
+        /* The funding: the sellable PUSD coin + the plain-BCH coins. */
+        expect(call.funding).toEqual([
+            {
+                txid: 'bb22',
+                vout: 1,
+                satoshis: 657n,
+                lockingBytecodeHex: LOCK_HEX,
+                token: { category: CAULDRON_STABLE_CATEGORY, amount: 100000n },
+            },
+            { txid: 'aa11', vout: 0, satoshis: 20000n, lockingBytecodeHex: LOCK_HEX },
+        ])
+
+        /* The bought BCH lands at the wallet's own address. */
+        expect(call.receiveAddr).toBe(ADDR)
+        expect(call.changeAddr).toBe(ADDR)
+
+        /* The REAL account keys. */
+        expect(call.privateKeyBytes).toEqual(PRIV)
+        expect(call.publicKeyBytes).toEqual(PUB)
+
+        /* The record + the toast. */
+        expect(result.performed).toBe(true)
+        expect(facade().state.cauldron.swaps).toEqual([
+            expect.objectContaining({
+                leg: 'send',
+                txid: 'deadbeefcafe',
+                inStableBase: 73000n,
+                outSats: 38800n,
+            }),
+        ])
+        expect(facade().state.system.nm).toContain('Swapped 730.00 PUSD')
+    })
+
+    it('LEG 3 insufficient stable at ONE address: the honest reason, no swap', async () => {
+        cluster.getUtxosWithTokens.mockResolvedValue([PUSD_UTXO])
+
+        /* The 100,000-base holdings vs the 200,000-base need. */
+        quoteSwap.mockResolvedValueOnce({ input_amount: '200000', output_amount: '100000' })
+
+        const result = await facade().dispatch('cauldron/performSendAssist', {
+            neededSats: 41200,
+            availableSats: 0,
+        })
+
+        expect(result.performed).toBe(false)
+        expect(result.reason).toBe('insufficient')
+        expect(result.neededStableBase).toBe(200000n)
+        expect(result.availableStableBase).toBe(100000n)
+        expect(performSwap).not.toHaveBeenCalled()
+        expect(facade().state.cauldron.busy).toBe(false)
+    })
+
+    it('LEG 3 no stables anywhere: the honest reason', async () => {
+        cluster.getUtxosWithTokens.mockResolvedValue([RECEIPT_UTXO])
+
+        const result = await facade().dispatch('cauldron/performSendAssist', {
+            neededSats: 41200,
+            availableSats: 0,
+        })
+
+        expect(result).toEqual({ performed: false, reason: 'no-stables' })
+        expect(performSwap).not.toHaveBeenCalled()
+    })
+
+    /* ── LEG 1 — the gas seam ── */
+
+    it('LEG 1 ensureGas: the shared core, recorded under the gas leg', async () => {
+        quoteSwap.mockResolvedValueOnce({ ...BUY_BCH_QUOTE })
+        cluster.getUtxosWithTokens.mockResolvedValue([PUSD_UTXO])
+
+        const result = await facade().dispatch('cauldron/ensureGas', { requiredSats: 40000 })
+
+        expect(performSwap).toHaveBeenCalledTimes(1)
+
+        const call = performSwap.mock.calls[0][0]
+
+        expect(call.side).toBe('buy')
+        expect(call.amount).toBe(40000n)
+
+        expect(result.performed).toBe(true)
+        expect(facade().state.cauldron.swaps[0].leg).toBe('gas')
+    })
+
+    /* ── THE OPENCONN SEAM (the live notification path) ── */
+
+    it('THE SEAM: a live address.subscribe notification dispatches the receipt leg', async () => {
+        /* The payment history + verbose tx (openConn's lookup path). */
+        cluster.getHistory.mockResolvedValue([{ tx_hash: 'ee55' }])
+        cluster.verboseGetTransaction.mockResolvedValue({
+            vout: [{ scriptPubKey: { addresses: [ADDR] }, value: 0.0002 }],
+        })
+
+        /* Open the connection (captures the subscription callback). */
+        await facade().dispatch('blockchain/openConn')
+
+        expect(cluster.subscribeAddresses).toHaveBeenCalled()
+
+        /* A payment lands at the watched address. */
+        const callback = cluster.subscribeAddresses.mock.calls[0][1]
+
+        callback(ADDR)
+
+        /* The notification path runs, then the receipt leg fires. */
+        await vi.waitFor(() => expect(performSwap).toHaveBeenCalledTimes(1))
+
+        expect(performSwap.mock.calls[0][0].amount).toBe(20000n)
+        expect(performSwap.mock.calls[0][0].receiveAddr).toBe(ADDR)
+    })
+})
