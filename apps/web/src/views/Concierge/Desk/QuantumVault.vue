@@ -465,7 +465,11 @@ export default {
             if (!this.depositAmount) {
                 return
             }
-            await this.createVault({ satoshis: this.depositAmount })
+            /* The store displays every action error (displayError + rethrow)
+               as a notification — swallow the rejection here so a failed
+               action does not ALSO surface as an unhandled promise
+               rejection in the console. */
+            await this.createVault({ satoshis: this.depositAmount }).catch(() => {})
         },
 
         /**
@@ -475,7 +479,8 @@ export default {
             if (!this.withdrawAmount || !this.withdrawTo) {
                 return
             }
-            await this.withdraw({ satoshis: this.withdrawAmount, recipientAddress: this.withdrawTo })
+            /* See handleCreate — the store already displayed the error. */
+            await this.withdraw({ satoshis: this.withdrawAmount, recipientAddress: this.withdrawTo }).catch(() => {})
         },
 
         /**
@@ -485,7 +490,8 @@ export default {
             if (!this.escapeTo) {
                 return
             }
-            await this.escape({ recipientAddress: this.escapeTo })
+            /* See handleCreate — the store already displayed the error. */
+            await this.escape({ recipientAddress: this.escapeTo }).catch(() => {})
         },
     },
     async mounted() {

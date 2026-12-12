@@ -1311,7 +1311,7 @@ stateless lane.
   the client-side signers (ACVP-vector-tested, not formally proven), the app layer, the
   delivery environment, and Fulcrum/BCMR — our review scope follows the same boundary.
 
-**THE BUILD ORDER (next session):**
+**THE BUILD ORDER (all 7 SHIPPED — the 2026-12-12 session record):**
 1. **Read before code:** `HYBRID_AUDIT.md` + `BIP32_DERIVATION.md` + `src/lib/vault/script.ts`
    + the escape branch + `bitauth_ide_v2_cashtokens.json` (the script bytes).
 2. **Clone pq-vault on the apecsdev VM + run their `npm install && npm test`** (their suite
@@ -1332,6 +1332,52 @@ stateless lane.
 6. **Mainnet vault** once review + chipnet pass (owner GO) — the profile is mainnet-enabled.
 7. **Surface:** the Concierge Door 01 (Quantumroot) becomes the real vault entry, or its own
    Vault panel — the "savings, not payments" framing on record.
+
+> **TRANCHE 1–6 LEDGER (all CI-green, the 2026-12-11/12 sessions):** `88d75de` the byte-oracle
+> (the three mainnet proof txs pinned as fixtures) → `51b9ade` the clean-room SLH-DSA-SHA2-128s
+> signer (NIST ACVP byte-exact + the live mainnet sigs as oracles) → `b5a8b9e` the docs →
+> `554551f` the script builders (the 317-B router + both unlock wires byte-exact vs the oracle
+> + the module registry pins) → `70ae9e0` the tx builders (the two-pass size-exact sign seam +
+> the pre-broadcast `verifyVaultSpend` VM gate) → `840c492` THE NAMING ORDER ("Quantum Vault"
+> everywhere; the upstream identifiers purged) → `ffce5cd` the derivation (`m/20561'/coin'/account'/100'/change'/index'/leg'`
+> hardened-only from the wallet seed; RAM-only) + the session-only store → `2f4ddba` the LIVE
+> Door-01 panel (the preview's spec deleted with its feature; the Lobby house rules made
+> honest) → the acceptance driver (this commit).
+
+> **THE CHIPNET ACCEPTANCE — PASSED LIVE 2026-12-12 (tranche 6, the full on-chain lifecycle,
+> every action a FRESH browser session with a graceful close — the owner's cross-session
+> ruling honored: the session-only store re-derived its keys + re-scanned the balance at every
+> boot):** wallet `bchtest:qppnsmftwm34yz3ddf3ntfltz3x0e22vsy4c2dcrqv` (fresh CSPRNG, restored
+> via the app's own 24-word flow; the record outside the repo at `/Workspace/apecsdev/.secrets/qv-acceptance-wallet.json`),
+> self-funded 250,000 sats from the chipnet faucet (tx `9991cb8f…` @ 370,864). DEPOSIT
+> `c7a70d4f1de553d20213473f7ab584ed98deae9ddc3ff04a0d828480677a259a` (217 B) @ 370,887 —
+> 100,000 sats into the P2SH20 lock `a914fc7cb083735be65791bee72e3a59eaf95de0df6f87`; the
+> fresh boot re-derived + scanned 100,000 ✓. WITHDRAW `ab3a2455abdf7f0228d38245a1a23b4e50487cd0053b72fcd47fabb2b7c03f40`
+> (**9,884 B** — the two-lock spend: the wallet Schnorr AND the 7,856-B SLH-DSA signature)
+> @ 370,889 — 20,000 out, 68,458 re-vaulted (100,000 − 20,000 − 11,542 EXACTLY); the fresh
+> boot scanned 68,458 ✓. ESCAPE `ad25d9a06019ae5c002a15be7ea6b9b934cfed52407420b47c961cad250a9417`
+> (**9,872 B** — the hidden escape key ALONE, zero classical checks) @ 370,890 — the sweep
+> 68,458 − 11,519 = 56,939. THE LEDGER CLOSES (every figure decoded from the on-chain txs): 250,000 in
+> − 23,287 total fees (226 fund + 11,542 withdraw + 11,519 escape) = 226,713 held = 149,774
+> change + 20,000 + 56,939 — the deposit's out0 is 100,000 sats to the P2SH20 lock
+> `a914fc…6f87` (23 B), out1 is 149,774 sats P2PKH change (fee 226 ≈ 1.04 sat/B), verified
+> via electrum. Driver: `apps/web/scripts/qv-browser-accept.mjs` (the m6 cross-session
+> pattern; the artifacts at `scripts/.qv-accept/` — gitignored, on the VM) — every spend was
+> pre-broadcast VM-gated by the store itself + chain-accepted + merkle-confirmed.
+
+> **THE DRIVER LANDMINES (measured live, all in the committed driver):** the faucet claim shape
+> is `{ ...challenge, nonce: String(nonce) }` — the `{ id, nonce }` shape draws "Invalid proof
+> format" (the standing faucet-claim note, now fixed in the second inline copy); the door is
+> the `<article>` — searching 'div,article' for a text-bearing element finds the page's outer
+> wrapper FIRST and the click is a silent no-op; CSS `text-transform: uppercase` IS reflected
+> in innerText (the standing landmine, re-hit: the waits must be case-insensitive — the
+> plaque reads 'LIVE · IN-WALLET'); `el.closest('div')` returns the element ITSELF (use
+> parentElement for the section); BigInt cannot cross the CDP evaluate boundary.
+
+> **REMAINING: MAINNET (owner GO required — the profile is mainnet-enabled + the mainnet
+> oracle txs are the byte-exact pins). Then v2 candidates:** CashToken vault holdings, the
+> 2-sha256-midstate signing optimization (sign ~15 s today), multi-account indexes, and the
+> vault migration path (re-keying an existing vault to fresh PQ keys).
 
 **OPEN ITEMS TO CONFIRM NEXT SESSION (no guessing):** the pq-vault repo LICENSE (before
 vendoring any code); the exact "scheme 100'" derivation (BIP32_DERIVATION.md); the escape's

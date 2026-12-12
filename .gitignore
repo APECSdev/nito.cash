@@ -42,3 +42,4 @@ apps/web/public/proving/pool.wasm
 # Phase D visual-regression baseline captures (regenerate locally via scripts/visual-baseline.mjs)
 apps/web/scripts/.baseline/
 apps/web/scripts/.m6-accept/
+apps/web/scripts/.qv-accept/
