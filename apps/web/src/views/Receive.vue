@@ -64,6 +64,54 @@
                         <template v-else>No USDCx scan yet this session.</template>
                     </div>
 
+                    <!-- THE SHIELD SURFACE (handoff §13.17 — the product gap the
+                         funded acceptance exposed): the Circle bridge delivers
+                         USDCx PUBLIC (the balances mapping); the private rail
+                         starts only after transfer_public_to_private mints the
+                         private record. Shown whenever the public balance is
+                         known — the SHIELD button appears when there is
+                         something to shield. -->
+                    <div class="rounded-[12px] bg-secondary-container text-on-secondary-container px-[16px] py-[14px] mt-[16px]">
+                        <div class="text-[14px] leading-[20px] font-medium">
+                            <template v-if="usdcxPublicBalance !== null">
+                                Public USDCx (from the bridge): {{usdcxPublicBalance}}
+                            </template>
+                            <template v-else>
+                                Public USDCx (from the bridge): checking…
+                            </template>
+                        </div>
+                        <div class="text-[12px] leading-[16px] font-normal mt-[6px]">
+                            Bridge deposits arrive PUBLIC on Aleo — visible to
+                            anyone. Shielding converts them into a private record
+                            only your wallet can see (a few minutes of proving;
+                            the flat fee is paid in ALEO credits).
+                        </div>
+
+                        <!-- The idle SHIELD button needs something to shield; the
+                             progress/failed rail must SURVIVE the shielded
+                             balance's drop to zero (the done rail + txid stay
+                             visible until the next shield attempt). -->
+                        <Button v-if="shieldStage === 'idle' && usdcxPublicShieldable" @click.native="shieldUsdcx" :disabled="isAleoBusy" label="Shield into the private rail" class="mt-[10px]" />
+
+                        <!-- The staged rail (the Send USDCx pattern) — the
+                             honest multi-minute progress. -->
+                        <div v-else-if="shieldStage !== 'idle'" class="text-[12px] leading-[16px] font-medium mt-[10px]">
+                            <template v-if="shieldStage === 'failed'">
+                                <span class="text-error">Shield failed — try again.</span>
+                            </template>
+                            <template v-else>
+                                {{usdcxShieldLabel}}
+                                <template v-if="shieldStage === 'sent' && shieldTxid">
+                                    <div class="break-all mt-[6px] font-normal text-fg-muted">{{shieldTxid}}</div>
+                                </template>
+                            </template>
+                        </div>
+
+                        <!-- The retry affordance once a shield finished or failed
+                             (only when something remains to shield). -->
+                        <Button v-if="(shieldStage === 'sent' || shieldStage === 'failed') && usdcxPublicShieldable" @click.native="shieldStage = 'idle'" :disabled="isAleoBusy" :label="shieldStage === 'failed' ? 'Retry shield' : 'Shield more'" class="mt-[10px]" />
+                    </div>
+
                     <!-- THE ALEO GAS NOTICE (the owner order 2026-12-11):
                          PERSISTENT while the state holds — NOT a toast. It
                          shows whenever the wallet's ALEO (credits) balance
@@ -154,6 +202,12 @@ export default {
             receiveAsset: 'PUSD',
             receiveAssets: ['PUSD', 'MUSD', 'USDCx'],
 
+            /* The SHIELD progress (the Send USDCx stage pattern):
+               'idle' | 'scanning' | 'proving' | 'broadcasting' | 'sent' |
+               'failed' — plus the broadcast txid on done. */
+            shieldStage: 'idle',
+            shieldTxid: null,
+
             address: null,
             amount: null,
             loading: false,
@@ -176,6 +230,8 @@ export default {
         ...mapGetters('aleo', [
             'getAleoAddress',
             'getUsdcxBalance',
+            'getUsdcxPublicBalance',
+            'getUsdcxPublicBalanceMicro',
             'isAleoReady',
             'isAleoBusy',
             'getGasState',
@@ -195,6 +251,40 @@ export default {
         /* The ALEO credits balance as a display string ('0.25'). */
         aleoCreditsDisplay() {
             return formatCredits(this.getCreditsTotalMicro || '0')
+        },
+
+        /* The PUBLIC (bridge-delivered) USDCx balance as a display string,
+           or null before the first fetch of the session. */
+        usdcxPublicBalance() {
+            return this.getUsdcxPublicBalance
+        },
+
+        /* Whether there is public USDCx to shield (> 0). */
+        usdcxPublicShieldable() {
+            return this.getUsdcxPublicBalanceMicro !== null
+                && BigInt(this.getUsdcxPublicBalanceMicro) > BigInt(0)
+        },
+
+        /* The shield progress rail (the Send usdcxStageLabel pattern):
+           idle/failed hide behind the button/failed line. */
+        usdcxShieldLabel() {
+            if (this.shieldStage === 'scanning') {
+                return 'Reading your public USDCx balance…'
+            }
+
+            if (this.shieldStage === 'proving') {
+                return 'Shielding — building your private record, this can take a few minutes…'
+            }
+
+            if (this.shieldStage === 'broadcasting') {
+                return 'Broadcasting to Aleo…'
+            }
+
+            if (this.shieldStage === 'sent') {
+                return 'Shield broadcast complete — the record appears in your balance after the next check.'
+            }
+
+            return null
         },
 
         /* The raw record count rides the store state (a count display, not
@@ -252,6 +342,8 @@ export default {
             'initAleo',
             'scanUsdcx',
             'fetchCredits',
+            'fetchUsdcxPublic',
+            'convertUsdcx',
         ]),
 
         /**
@@ -265,11 +357,13 @@ export default {
 
             await this.initAleo()
 
-            /* The gas check rides the account boot (the owner order
-               2026-12-11): fire-and-forget — a failed gas fetch never
-               blocks the receive surface (the store surfaced the error). */
+            /* The gas check + the PUBLIC USDCx balance ride the account boot
+               (the owner order 2026-12-11 + the §13.17 shield surface):
+               fire-and-forget — a failed fetch never blocks the receive
+               surface (the store surfaced the error). */
             if (this.isAleoReady) {
                 this.fetchCredits().catch(() => {})
+                this.fetchUsdcxPublic().catch(() => {})
             }
         },
 
@@ -297,9 +391,35 @@ export default {
                 /* displayError already informed the user. */
             }
 
-            /* Refresh the gas balance alongside (fire-and-forget — the
-               USDCx check must not fail because the gas fetch did). */
+            /* Refresh the gas balance + the PUBLIC USDCx balance alongside
+               (fire-and-forget — the USDCx check must not fail because an
+               aux fetch did). */
             this.fetchCredits().catch(() => {})
+            this.fetchUsdcxPublic().catch(() => {})
+        },
+
+        /**
+         * Shield the PUBLIC USDCx into the private rail
+         * (transfer_public_to_private — the §13.17 product gap): defaults
+         * to the FULL public balance (the bridge-delivery case). The store
+         * action drives the staged pipeline; errors already surface through
+         * displayError there — the failed rail line + the reset handle the
+         * view state.
+         */
+        async shieldUsdcx() {
+            this.shieldStage = 'scanning'
+            this.shieldTxid = null
+
+            try {
+                const result = await this.convertUsdcx({
+                    onStage: (stage) => { this.shieldStage = stage },
+                })
+
+                this.shieldTxid = result.txid
+            } catch (_error) {
+                /* displayError already informed the user. */
+                this.shieldStage = 'failed'
+            }
         },
 
         /**

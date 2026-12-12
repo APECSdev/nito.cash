@@ -1420,3 +1420,77 @@ CI; not app code).
 surface (the 76 MB keys are mirrored + pinned — the lib wiring is next),
 the mainnet key pair mirror, the mainnet frozen-list acquisition, the
 receive-page redesign, ⭐ the DEX-watch.
+
+
+### 13.20 THE RECEIVE-SIDE CONVERSION SURFACE — SHIPPED (2026-12-11, sixth session, second tranche)
+
+**The §13.17 product gap is CLOSED**: bridge deposits arrive PUBLIC and
+sat unusable on the private rail — the wallet now SHIELDS them in one
+button. The full wiring:
+
+· **`src/lib/aleo/convert.js`** (NEW): `fetchPublicUsdcxBalance` (the
+  explorer mapping route `GET {api}/program/{program}/mapping/balances/
+  {address}` — VERIFIED LIVE: a converted-to-zero key returns "0u128",
+  a never-funded key returns null → 0n under the on-chain get.or_use
+  semantics; garbage/HTTP fail closed) + `buildUsdcxConversion`
+  (transfer_public_to_private — the interface decoded from the LIVE AVM
+  bytecode: inputs [receiver address.private, amount u128.public];
+  finalize checks freeze_list[self.CALLER] (chain-side — NO freezelist
+  proof input) and burns balances[self.caller]; the SELF-SHIELD receiver
+  default = the signer; the caller's own public-balance pre-flight
+  FAIL-CLOSED — zero → the honest nothing-to-shield, exceeds → rejected,
+  BEFORE the multi-minute prove) + `USDCX_CONVERSION_KEY_MIRROR` (the
+  send.js pattern; testnet pins LIVE, mainnet pinned ahead of the
+  §13.18 synthesis — a mainnet fetch 404s → local-synthesis fallback)
+  + `loadUsdcxConversionKeys` (fetchRemoteKeys positional, the
+  function-scoped cache key). Shares send.js's ProgramManager cache +
+  submit edge (NO separate manager — the key cache rides it).
+· **The store**: `usdcxPublicMicro` state + the formatted/raw getters;
+  `fetchUsdcxPublic` (the fetchCredits AUX pattern — NO displayError, a
+  transient failure never clobbers a real toast); **`convertUsdcx`**
+  (the sendUsdcx pipeline shape): fresh public-balance read (the
+  pull-index discipline) → **the FULL-BALANCE default** (the
+  bridge-delivery case; explicit `amountMicro` = partial) → the gas
+  pre-flight **on the PUBLIC credits account specifically**
+  (privateFee:false burns PUBLIC credits — the send's gate checks
+  total; the shield's checks public; below 25k fails closed BEFORE the
+  prove, a failed scan only warns) → build (priority 3,000 per weight)
+  → submit → the shield line state updates to (public − amount) — the
+  fee burns CREDITS not USDCx → notification + rethrow house pattern.
+· **`Receive.vue`** — the SHIELD surface (below the balance line):
+  the persistent bridge-explainer card ("Public USDCx (from the
+  bridge): N" + the PUBLIC-visibility warning), the Shield button (only
+  when > 0), the staged rail (Reading → Shielding → Broadcasting →
+  Broadcast complete + txid), the FAILED rail line, and the
+  retry/shield-more affordance. **The rail SURVIVES the zeroed balance**
+  (a template v-if pitfall the spec caught: the done rail vanished the
+  instant the state hit 0.00 — the rail is now gated on the STAGE, the
+  button on the balance). The account boot + checkUsdcx both
+  fire-and-forget the public-balance fetch alongside the credits fetch.
+· **Tests +16 net (127 files / 1242, statements 89.82% / lines 91.85%
+  — the gate ran on apecsdev-namecheap, 80s)**: aleo-convert.spec.js
+  NEW (the mapping route + the live-verified parse edges, the mirror
+  pins, the validation gates, the exact two-input wiring, the
+  self-shield default, the mirror-outage fallback, keyMode: local);
+  the store convertUsdcx block (the full pipeline + the full-balance
+  default + partial passthrough, the zero/exceeds fail-closed, the
+  PUBLIC-credits gate, the failed-scan proceed, the initAleo gate, the
+  busy flag) + the fetchUsdcxPublic aux block; the receive-assets shield
+  surface (the bridge line + button visibility, the checking line, the
+  staged shield to the txid through the REAL store action, the failed
+  rail, the checkUsdcx public-balance refresh).
+· **Landmines**: formatUsdcx TRUNCATES to 2 decimals (12,345,600 →
+  '12.34' — never round in an expectation); a vi.fn() defaulting to
+  undefined POISONS the store commit path (String(undefined) → the
+  getter's BigInt('undefined') throws — the spec's beforeEach must
+  default the public-balance mock); the edit-tool literal-`\n` trap
+  (a two-char artifact inside a Vue template compiles as text — grep
+  after big template edits).
+
+**REMAINING (the §13.18 queue after this)**: the mainnet key pair
+mirror (executeFunctionOffline synthesis, release aleo-keys-mainnet-v1,
+Worker pins, both mirror tables' mainnet rows go live), the mainnet
+frozen-list acquisition (the non-empty root), the receive-page redesign
+(the owner's model: stablecoins default; BCH behind the Cauldron swap;
+credits contextual), ⭐ the DEX-watch (ALEO carriers on
+ChangeNOW/SimpleSwap/SideShift + Aleo-native swap programs).

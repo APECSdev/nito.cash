@@ -390,14 +390,22 @@ FIRST in any Aleo session.**
   `QueryOption.offlineQuery(new OfflineQuery(h, sr1…))`, prove=false + cache=true → `getKeys()`);
   the SDK docstring's `fetchKeys` does not exist (the real API is `fetchRemoteKeys(proverUrl,
   verifierUrl, cacheKey)`, POSITIONAL); the record plaintext REQUIRES `_nonce`.
-- **Remaining**: the receive-side conversion surface (the 76 MB conversion keys are already
-  mirrored + pinned on the Worker), the mainnet key pair mirror, the mainnet frozen-list
-  acquisition, and the receive-page redesign per the owner's model (stablecoins default; BCH
-  hidden behind the Cauldron swap; credits surfaced contextually). **THE SEND-PATH UI SHIPPED
-  (2026-12-11, §13.19): Send.vue's BCH|USDCx asset rail + the USDCx masked-transfer panel (the
-  staged progress, the contextual gas banners, the per-weight priority default) + the store
-  action `aleo/sendUsdcx` (fresh scan → largest covering record → gas fail-closed pre-flight →
-  mirror-key build → broadcast).**
+- **Remaining**: the mainnet key pair mirror (executeFunctionOffline synthesis → release
+  aleo-keys-mainnet-v1 → Worker pins — both mirror tables' mainnet rows go live), the mainnet
+  frozen-list acquisition (the non-empty root cannot be inverted), the receive-page redesign per
+  the owner's model (stablecoins default; BCH hidden behind the Cauldron swap; credits surfaced
+  contextually), and ⭐ the DEX-watch (re-check ALEO carriers on ChangeNOW/SimpleSwap/SideShift +
+  Aleo-native swap programs). **THE SEND-PATH UI SHIPPED (2026-12-11, §13.19): Send.vue's
+  BCH|USDCx asset rail + the USDCx masked-transfer panel (the staged progress, the contextual
+  gas banners, the per-weight priority default) + the store action `aleo/sendUsdcx` (fresh scan
+  → largest covering record → gas fail-closed pre-flight → mirror-key build → broadcast).
+  THE RECEIVE-SIDE CONVERSION SURFACE SHIPPED SAME SESSION (§13.20): `lib/aleo/convert.js`
+  (the explorer balances-mapping read + transfer_public_to_private — the interface decoded from
+  the live bytecode, the self-shield receiver default, the fail-closed public-balance pre-flight)
+  + the store actions `fetchUsdcxPublic` (the aux pattern) + `convertUsdcx` (the full-balance
+  default; the gas gate on the PUBLIC credits account specifically) + Receive.vue's SHIELD
+  card (the bridge explainer, the staged rail that SURVIVES the zeroed balance, the retry
+  affordance).**
 
 ## In-Flight: Responsive UI (Tablet + Desktop)
 

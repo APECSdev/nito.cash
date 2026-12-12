@@ -65,6 +65,12 @@ const state = {
     creditsPrivateMicro: null,
     creditsTotalMicro: null,
     lastCreditsScan: null,
+
+    /* The PUBLIC USDCx balance (micro base units, string — BigInt-safe):
+       what the Circle xReserve bridge delivered INTO the program's
+       balances mapping (handoff §13.17 — bridge deposits arrive PUBLIC).
+       Drives the SHIELD surface (the public→private conversion). */
+    usdcxPublicMicro: null,
 }
 
 /* Getters. */
@@ -120,6 +126,19 @@ const getters = {
      * null before the first fetch of the session.
      */
     getCreditsTotalMicro: (state) => state.creditsTotalMicro,
+
+    /**
+     * The formatted PUBLIC USDCx balance ('12.50' — the bridge-delivered,
+     * pre-shield amount) or null before the first fetch of the session.
+     */
+    getUsdcxPublicBalance: (state) => (
+        state.usdcxPublicMicro === null ? null : formatUsdcx(state.usdcxPublicMicro)
+    ),
+
+    /**
+     * The raw micro-unit PUBLIC USDCx balance (string) or null.
+     */
+    getUsdcxPublicBalanceMicro: (state) => state.usdcxPublicMicro,
 
     /**
      * The GAS STATE for the notices (the owner order 2026-12-11):
@@ -279,6 +298,185 @@ const actions = {
             console.error('ALEO gas check failed:', error) // eslint-disable-line no-console
 
             /* NO displayError — see the action's ERROR HANDLING note. */
+            throw error
+        } finally {
+            commit('setBusy', false)
+        }
+    },
+
+    /**
+     * Fetch the PUBLIC USDCx balance — the bridge-delivered amount sitting
+     * in the program's balances mapping (handoff §13.17: bridge deposits
+     * arrive PUBLIC; the private rail starts only after the shield).
+     * Drives the SHIELD surface on the receive view.
+     *
+     * ERROR HANDLING — the fetchCredits AUX pattern: NO displayError (a
+     * transient fetch failure means no shield line this round; a toast
+     * over the receive surface would be noise and would CLOBBER a real
+     * error toast). Logged + RETHROWN; the view fire-and-forgets.
+     */
+    async fetchUsdcxPublic({ commit, state, getters, dispatch }) {
+        if (!state.ready || !state.address) {
+            throw new Error('USDCx public balance: the Aleo account is not initialized')
+        }
+
+        commit('setBusy', true)
+
+        try {
+            const { fetchPublicUsdcxBalance } = await import('@/lib/aleo/convert.js')
+
+            const publicMicro = await fetchPublicUsdcxBalance({
+                networkKey: getters.getAleoNetwork,
+                address: state.address,
+            })
+
+            commit('setUsdcxPublic', String(publicMicro))
+
+            return publicMicro
+        } catch (error) {
+            console.error('USDCx public balance check failed:', error) // eslint-disable-line no-console
+
+            /* NO displayError — see the action's ERROR HANDLING note. */
+            throw error
+        } finally {
+            commit('setBusy', false)
+        }
+    },
+
+    /**
+     * SHIELD USDCx — the public→private conversion
+     * (transfer_public_to_private, the funded-acceptance path, handoff
+     * §13.17): converts the account's PUBLIC bridge-delivered balance into
+     * a private Token record ONLY the wallet's view key can see.
+     *
+     * DEFAULTS TO THE FULL PUBLIC BALANCE (the product case: the bridge
+     * delivered N — the user shields N). An explicit `amountMicro` opts
+     * into a partial shield.
+     *
+     * THE STAGES (the sendUsdcx pattern): 'scanning' | 'proving' |
+     * 'broadcasting' | 'sent' — the view drives its progress rail.
+     *
+     * THE GAS PRE-FLIGHT: the conversion burns the PUBLIC credits balance
+     * (privateFee: false — the fee account is PUBLIC credits specifically,
+     * unlike the send's total check): fail-closed below
+     * ALEO_GAS_INSUFFICIENT_MICRO BEFORE the multi-minute prove; a FAILED
+     * credits scan only warns — the network's fee verification is the real
+     * guard.
+     *
+     * THE FRESH BALANCE: the action reads the public balance ITSELF
+     * (lib-direct — the pull-index discipline; a cached value would race
+     * a spend) and re-commits it, so the receive surface's shield line is
+     * always the pre-shield truth.
+     */
+    async convertUsdcx({ commit, state, getters, dispatch }, { amountMicro, onStage } = {}) {
+        if (!state.ready || !state.privateKey || !state.address) {
+            throw new Error('USDCx shield: the Aleo account is not initialized')
+        }
+
+        if (amountMicro !== undefined && (typeof amountMicro !== 'bigint' || amountMicro <= 0n)) {
+            throw new Error('USDCx shield: the amount must be positive micro-USDCx base units')
+        }
+
+        commit('setBusy', true)
+
+        try {
+            /* ── stage 1: the fresh public-balance read (the amount source) ── */
+            onStage && onStage('scanning')
+
+            const network = getters.getAleoNetwork
+
+            const { fetchPublicUsdcxBalance, buildUsdcxConversion } = await import('@/lib/aleo/convert.js')
+            const { submitUsdcxTransaction } = await import('@/lib/aleo/send.js')
+
+            const publicMicro = await fetchPublicUsdcxBalance({
+                networkKey: network,
+                address: state.address,
+            })
+
+            commit('setUsdcxPublic', String(publicMicro))
+
+            if (publicMicro === BigInt(0)) {
+                throw new Error(
+                    'USDCx shield: no public USDCx to shield — the balance mapping reads zero (bridge deposits arrive as public USDCx first)',
+                )
+            }
+
+            /* The full-balance default (the bridge-delivery product case). */
+            const shieldAmount = amountMicro !== undefined ? amountMicro : publicMicro
+
+            if (shieldAmount > publicMicro) {
+                throw new Error(
+                    `USDCx shield: the amount (${shieldAmount}) exceeds the public balance (${publicMicro})`,
+                )
+            }
+
+            /* ── the gas pre-flight (the PUBLIC credits account — see the
+               action's header). Fresh, lib-direct, no nested dispatch. ── */
+            try {
+                const { scanAleoCredits } = await import('@/lib/aleo/scan.js')
+
+                const credits = await scanAleoCredits({
+                    viewKey: state.viewKey,
+                    address: state.address,
+                    network,
+                })
+
+                commit('setCreditsScan', {
+                    publicMicro: credits.publicMicro,
+                    privateMicro: credits.privateMicro,
+                    totalMicro: credits.totalMicro,
+                })
+
+                if (BigInt(credits.publicMicro) < BigInt(ALEO_GAS_INSUFFICIENT_MICRO)) {
+                    throw new Error(
+                        `USDCx shield: not enough ALEO credits for gas (${credits.publicMicro} public micro — shielding needs ALEO for the execution fee)`,
+                    )
+                }
+            } catch (gasError) {
+                /* The fail-closed path rethrows below (it IS the shield
+                   error); only a FAILED credits SCAN warns + proceeds — the
+                   network's fee verification still fail-closes at broadcast. */
+                if (gasError.message && gasError.message.startsWith('USDCx shield:')) {
+                    throw gasError
+                }
+
+                console.warn('USDCx shield: the gas pre-flight scan failed — proceeding:', gasError) // eslint-disable-line no-console
+            }
+
+            /* ── stage 2: the build (the mirror keys + the prove grind) ── */
+            onStage && onStage('proving')
+
+            const built = await buildUsdcxConversion({
+                networkKey: network,
+                privateKey: state.privateKey,
+                amountMicro: shieldAmount,
+                priorityFee: Number(ALEO_PRIORITY_FEE_MICRO),
+            })
+
+            /* ── stage 3: the broadcast ── */
+            onStage && onStage('broadcasting')
+
+            const response = await submitUsdcxTransaction({
+                networkKey: network,
+                transaction: built.transaction,
+            })
+
+            /* The state's shield line reflects the spend immediately (the
+               USDCx public balance drops by EXACTLY the amount — the fee
+               burns CREDITS, not USDCx). */
+            commit('setUsdcxPublic', String(publicMicro - shieldAmount))
+
+            onStage && onStage('sent')
+
+            dispatch('displayNotification', `USDCx shielded into the private rail (${built.txid})`, { root: true })
+
+            return { txid: built.txid, response }
+        } catch (error) {
+            console.error('USDCx shield failed:', error) // eslint-disable-line no-console
+
+            dispatch('displayError', `USDCx shield error: ${error.message || error}`, { root: true })
+
+            /* House pattern: displayError + rethrow on every path. */
             throw error
         } finally {
             commit('setBusy', false)
@@ -479,6 +677,10 @@ const mutations = {
         state.lastCreditsScan = Date.now()
     },
 
+    setUsdcxPublic(state, publicMicro) {
+        state.usdcxPublicMicro = publicMicro
+    },
+
     setReset(state) {
         state.address = null
         state.viewKey = null
@@ -492,6 +694,7 @@ const mutations = {
         state.creditsPrivateMicro = null
         state.creditsTotalMicro = null
         state.lastCreditsScan = null
+        state.usdcxPublicMicro = null
     },
 }
 

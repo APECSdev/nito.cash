@@ -51,10 +51,13 @@ const ALEO_ACCOUNT = {
     address: ALEO_ADDRESS,
 }
 
-const { deriveAleoMock, scanAleoMock, creditsAleoMock } = vi.hoisted(() => ({
+const { deriveAleoMock, scanAleoMock, creditsAleoMock, publicBalanceAleoMock, convertBuildAleoMock, submitAleoMock } = vi.hoisted(() => ({
     deriveAleoMock: vi.fn(),
     scanAleoMock: vi.fn(),
     creditsAleoMock: vi.fn(),
+    publicBalanceAleoMock: vi.fn(),
+    convertBuildAleoMock: vi.fn(),
+    submitAleoMock: vi.fn(),
 }))
 
 vi.mock('@/lib/aleo/account.js', async (importOriginal) => {
@@ -68,6 +71,16 @@ vi.mock('@/lib/aleo/scan.js', () => ({
     scanUsdcxRecords: scanAleoMock,
     scanAleoCredits: creditsAleoMock,
     parseTokenRecords: vi.fn(),
+}))
+
+vi.mock('@/lib/aleo/convert.js', () => ({
+    fetchPublicUsdcxBalance: publicBalanceAleoMock,
+    buildUsdcxConversion: convertBuildAleoMock,
+}))
+
+vi.mock('@/lib/aleo/send.js', () => ({
+    buildUsdcxTransfer: vi.fn(),
+    submitUsdcxTransaction: submitAleoMock,
 }))
 
 /* Shared handles for the USDCx-tab tests below. */
@@ -130,6 +143,12 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         deriveAleoMock.mockResolvedValue(ALEO_ACCOUNT)
         scanAleoMock.mockReset()
         creditsAleoMock.mockReset()
+        /* The public-balance default (the account boot fire-and-forgets the
+           fetch — an undefined return would poison the shield line). */
+        publicBalanceAleoMock.mockReset()
+        publicBalanceAleoMock.mockResolvedValue(0n)
+        convertBuildAleoMock.mockReset()
+        submitAleoMock.mockReset()
     })
 
     it('offers exactly PUSD, MUSD then USDCx — in the owner-specified order', () => {
@@ -312,6 +331,116 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         expect(wrapper.text()).toContain('NO WALLET FOUND')
         expect(wrapper.text()).toContain('create or restore a wallet first')
         expect(wrapper.find('.qr-stub').exists()).toBe(false)
+    })
+
+    it('shows the SHIELD surface with the bridge-delivered public balance (the §13.17 product gap)', async () => {
+        publicBalanceAleoMock.mockResolvedValue(10_000_000n)
+
+        const wrapper = mountReceive()
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+
+        /* The public-balance line + the SHIELD button (there IS something to
+           shield — the bridge delivered PUBLIC USDCx). */
+        expect(wrapper.text()).toContain('Public USDCx (from the bridge): 10.00')
+        expect(wrapper.text()).toContain('Shield into the private rail')
+        expect(wrapper.text()).toContain('visible to anyone')
+    })
+
+    it('hides the SHIELD button when the public balance is zero (nothing to shield)', async () => {
+        publicBalanceAleoMock.mockResolvedValue(0n)
+
+        const wrapper = mountReceive()
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+
+        /* The honest zero line — but NO button. */
+        expect(wrapper.text()).toContain('Public USDCx (from the bridge): 0.00')
+        expect(wrapper.text()).not.toContain('Shield into the private rail')
+    })
+
+    it('shows the checking line before the first public-balance fetch lands', async () => {
+        /* A pending fetch — the account boot fire-and-forgets it. */
+        publicBalanceAleoMock.mockReturnValue(new Promise(() => {}))
+
+        const wrapper = mountReceive()
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+
+        expect(wrapper.text()).toContain('Public USDCx (from the bridge): checking…')
+        expect(wrapper.text()).not.toContain('Shield into the private rail')
+    })
+
+    it('shields the FULL public balance through the REAL store action (the staged rail to the txid)', async () => {
+        publicBalanceAleoMock.mockResolvedValue(12_345_600n)
+        creditsAleoMock.mockResolvedValue({ publicMicro: '8997696', privateMicro: '0', totalMicro: '8997696' })
+        convertBuildAleoMock.mockResolvedValue({ transaction: { id: () => 'at1shielded' }, txid: 'at1shielded' })
+        submitAleoMock.mockResolvedValue({ id: 'at1shielded' })
+
+        const wrapper = mountReceive()
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+
+        /* Click SHIELD — the store action drives the mocked pipeline. */
+        const button = wrapper.findAll('button').find((b) => b.text() === 'Shield into the private rail')
+        expect(button).toBeTruthy()
+        await button.trigger('click')
+        await flushPromises()
+
+        /* The FULL balance was the default shield amount. */
+        expect(convertBuildAleoMock).toHaveBeenCalledWith({
+            networkKey: 'mainnet',
+            privateKey: ALEO_ACCOUNT.privateKey,
+            amountMicro: 12_345_600n,
+            priorityFee: 3000,
+        })
+        expect(submitAleoMock).toHaveBeenCalled()
+
+        /* The done rail + the txid. */
+        expect(wrapper.text()).toContain('Shield broadcast complete')
+        expect(wrapper.text()).toContain('at1shielded')
+
+        /* The shield line reflects the spend (12.35 → 0.00). */
+        expect(wrapper.text()).toContain('Public USDCx (from the bridge): 0.00')
+        expect(wrapper.text()).not.toContain('Shield into the private rail')
+    })
+
+    it('shows the failed rail when the shield pipeline errors (displayError carries the reason)', async () => {
+        publicBalanceAleoMock.mockResolvedValue(10_000_000n)
+        creditsAleoMock.mockResolvedValue({ publicMicro: '100', privateMicro: '0', totalMicro: '100' })
+
+        const wrapper = mountReceive()
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+
+        const button = wrapper.findAll('button').find((b) => b.text() === 'Shield into the private rail')
+        await button.trigger('click')
+        await flushPromises()
+
+        /* The gas gate failed the shield BEFORE the prove — the failed rail. */
+        expect(wrapper.text()).toContain('Shield failed — try again.')
+        expect(wrapper.vm.shieldStage).toBe('failed')
+        expect(wrapper.vm.$store.state.system.em).toContain('USDCx shield error')
+        expect(convertBuildAleoMock).not.toHaveBeenCalled()
+    })
+
+    it('checkUsdcx refreshes the PUBLIC balance alongside the record scan', async () => {
+        publicBalanceAleoMock.mockResolvedValue(5_000_000n)
+        scanAleoMock.mockResolvedValue({ balanceMicro: '0', recordCount: 0 })
+
+        const wrapper = mountReceive()
+        await tabButtons(wrapper)[2].trigger('click')
+        await flushPromises()
+
+        publicBalanceAleoMock.mockClear()
+        await wrapper.vm.checkUsdcx()
+        await flushPromises()
+
+        /* The check re-pulls the public balance (a shield may have moved it). */
+        expect(publicBalanceAleoMock).toHaveBeenCalledWith({
+            networkKey: 'mainnet',
+            address: ALEO_ADDRESS,
+        })
     })
 
     it('copyAddress still copies the full BCH shareable link', async () => {

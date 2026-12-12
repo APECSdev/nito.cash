@@ -10,12 +10,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 
-const { deriveMock, scanMock, creditsMock, buildMock, submitMock } = vi.hoisted(() => ({
+const { deriveMock, scanMock, creditsMock, buildMock, submitMock, publicBalanceMock, convertBuildMock } = vi.hoisted(() => ({
     deriveMock: vi.fn(),
     scanMock: vi.fn(),
     creditsMock: vi.fn(),
     buildMock: vi.fn(),
     submitMock: vi.fn(),
+    publicBalanceMock: vi.fn(),
+    convertBuildMock: vi.fn(),
 }))
 
 vi.mock('@/lib/aleo/account.js', async (importOriginal) => {
@@ -43,6 +45,18 @@ vi.mock('@/lib/aleo/scan.js', () => ({
     scanAleoCredits: creditsMock,
     parseTokenRecords: vi.fn(),
 }))
+
+vi.mock('@/lib/aleo/convert.js', async (importOriginal) => {
+    /* Keep the PURE edges real (the mirror URLs are pinned by the lib's
+       own spec); stub the network + wasm-backed edges. */
+    const actual = await importOriginal()
+
+    return {
+        ...actual,
+        fetchPublicUsdcxBalance: publicBalanceMock,
+        buildUsdcxConversion: convertBuildMock,
+    }
+})
 
 vi.mock('@/lib/bch/provider.js', () => ({
     getCluster: vi.fn(async () => ({})),
@@ -404,6 +418,174 @@ describe('store/modules/aleo — sendUsdcx (the masked transfer pipeline)', () =
         await inFlight
 
         expect(facade.getters['aleo/isAleoBusy']).toBe(false)
+    })
+})
+
+describe('store/modules/aleo — convertUsdcx (the public→private shield pipeline)', () => {
+    beforeEach(async () => {
+        store.profile.ms = ENTROPY
+        deriveMock.mockResolvedValue(ACCOUNT)
+        await facade.dispatch('aleo/initAleo')
+
+        scanMock.mockReset()
+        creditsMock.mockReset()
+        publicBalanceMock.mockReset()
+        convertBuildMock.mockReset()
+        submitMock.mockReset()
+    })
+
+    it('runs the full pipeline with the FULL-BALANCE default: read → gas → prove → broadcast → notify', async () => {
+        publicBalanceMock.mockResolvedValue(10_000_000n)
+        creditsMock.mockResolvedValue({ publicMicro: '8997696', privateMicro: '1000000', totalMicro: '9997696' })
+        convertBuildMock.mockResolvedValue({ transaction: { id: () => 'at1shield' }, txid: 'at1shield' })
+        submitMock.mockResolvedValue({ id: 'at1shield' })
+
+        const stages = []
+        const result = await facade.dispatch('aleo/convertUsdcx', {
+            onStage: (s) => stages.push(s),
+        })
+
+        /* The stages fired in order. */
+        expect(stages).toEqual(['scanning', 'proving', 'broadcasting', 'sent'])
+
+        /* The fresh public-balance read (the pull-index discipline). */
+        expect(publicBalanceMock).toHaveBeenCalledWith({
+            networkKey: 'mainnet',
+            address: ACCOUNT.address,
+        })
+
+        /* The FULL balance is the default shield amount (the bridge-delivery
+           case) + the per-weight priority default. */
+        expect(convertBuildMock).toHaveBeenCalledWith({
+            networkKey: 'mainnet',
+            privateKey: ACCOUNT.privateKey,
+            amountMicro: 10_000_000n,
+            priorityFee: 3000,
+        })
+
+        expect(submitMock).toHaveBeenCalledWith({ networkKey: 'mainnet', transaction: { id: expect.any(Function) } })
+        expect(result.txid).toBe('at1shield')
+
+        /* The success notification + the shield-line state refresh (the
+           public balance drops by EXACTLY the amount — the fee burns
+           credits, not USDCx). */
+        expect(facade.state.system.nm).toContain('at1shield')
+        expect(facade.state.aleo.usdcxPublicMicro).toBe('0')
+        expect(facade.getters['aleo/getUsdcxPublicBalance']).toBe('0.00')
+    })
+
+    it('passes an explicit partial amount through untouched', async () => {
+        publicBalanceMock.mockResolvedValue(10_000_000n)
+        creditsMock.mockResolvedValue({ publicMicro: '8997696', privateMicro: '0', totalMicro: '8997696' })
+        convertBuildMock.mockResolvedValue({ transaction: { id: () => 'at1partial' }, txid: 'at1partial' })
+        submitMock.mockResolvedValue({})
+
+        await facade.dispatch('aleo/convertUsdcx', { amountMicro: 2_500_000n })
+
+        expect(convertBuildMock).toHaveBeenCalledWith({
+            networkKey: 'mainnet',
+            privateKey: ACCOUNT.privateKey,
+            amountMicro: 2_500_000n,
+            priorityFee: 3000,
+        })
+
+        /* The state reflects the PARTIAL spend. */
+        expect(facade.state.aleo.usdcxPublicMicro).toBe('7500000')
+    })
+
+    it('fails closed on a ZERO public balance (the honest nothing-to-shield)', async () => {
+        publicBalanceMock.mockResolvedValue(0n)
+
+        await expect(facade.dispatch('aleo/convertUsdcx', {}))
+            .rejects.toThrow('no public USDCx to shield')
+
+        expect(convertBuildMock).not.toHaveBeenCalled()
+        expect(facade.state.system.em).toContain('USDCx shield error')
+    })
+
+    it('fails closed when the requested amount exceeds the public balance', async () => {
+        publicBalanceMock.mockResolvedValue(1_000_000n)
+
+        await expect(facade.dispatch('aleo/convertUsdcx', { amountMicro: 2_000_000n }))
+            .rejects.toThrow('exceeds the public balance')
+
+        expect(convertBuildMock).not.toHaveBeenCalled()
+    })
+
+    it('gates on the PUBLIC credits balance — fail-closed BEFORE the prove', async () => {
+        publicBalanceMock.mockResolvedValue(10_000_000n)
+        /* Public credits below the floor (total is fine — the PUBLIC
+           account pays the conversion fee specifically). */
+        creditsMock.mockResolvedValue({ publicMicro: '100', privateMicro: '9000000', totalMicro: '9000100' })
+
+        await expect(facade.dispatch('aleo/convertUsdcx', {}))
+            .rejects.toThrow('not enough ALEO credits for gas')
+
+        expect(convertBuildMock).not.toHaveBeenCalled()
+    })
+
+    it('proceeds on a FAILED credits scan (the network fee check is the real guard)', async () => {
+        publicBalanceMock.mockResolvedValue(10_000_000n)
+        creditsMock.mockRejectedValue(new Error('scanner outage'))
+        convertBuildMock.mockResolvedValue({ transaction: { id: () => 'at1gasblind' }, txid: 'at1gasblind' })
+        submitMock.mockResolvedValue({})
+
+        const result = await facade.dispatch('aleo/convertUsdcx', {})
+
+        expect(result.txid).toBe('at1gasblind')
+        expect(convertBuildMock).toHaveBeenCalled()
+    })
+
+    it('throws without the session account (the initAleo gate)', async () => {
+        await facade.dispatch('aleo/resetAleo')
+
+        await expect(facade.dispatch('aleo/convertUsdcx', {}))
+            .rejects.toThrow('not initialized')
+    })
+
+    it('rejects a non-positive amount before any network work', async () => {
+        await expect(facade.dispatch('aleo/convertUsdcx', { amountMicro: 0n }))
+            .rejects.toThrow('positive')
+
+        expect(publicBalanceMock).not.toHaveBeenCalled()
+    })
+})
+
+describe('store/modules/aleo — fetchUsdcxPublic (the aux public-balance fetch)', () => {
+    beforeEach(async () => {
+        store.profile.ms = ENTROPY
+        deriveMock.mockResolvedValue(ACCOUNT)
+        await facade.dispatch('aleo/initAleo')
+
+        publicBalanceMock.mockReset()
+    })
+
+    it('commits the public balance + exposes the formatted getter', async () => {
+        publicBalanceMock.mockResolvedValue(12_350_000n)
+
+        const micro = await facade.dispatch('aleo/fetchUsdcxPublic')
+
+        expect(micro).toBe(12_350_000n)
+        expect(facade.state.aleo.usdcxPublicMicro).toBe('12350000')
+        expect(facade.getters['aleo/getUsdcxPublicBalance']).toBe('12.35')
+        expect(facade.getters['aleo/getUsdcxPublicBalanceMicro']).toBe('12350000')
+    })
+
+    it('reads an absent/zero balance as 0 (never-funded accounts)', async () => {
+        publicBalanceMock.mockResolvedValue(0n)
+
+        await facade.dispatch('aleo/fetchUsdcxPublic')
+
+        expect(facade.getters['aleo/getUsdcxPublicBalance']).toBe('0.00')
+    })
+
+    it('throws WITHOUT displayError (the fetchCredits aux pattern)', async () => {
+        publicBalanceMock.mockRejectedValue(new Error('explorer down'))
+
+        await expect(facade.dispatch('aleo/fetchUsdcxPublic')).rejects.toThrow('explorer down')
+
+        /* NO toast — aux state never clobbers a real error toast. */
+        expect(facade.state.system.em).toBe(null)
     })
 })
 
