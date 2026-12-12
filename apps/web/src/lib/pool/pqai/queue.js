@@ -24,7 +24,12 @@ import { getCluster } from '../../bch/provider.js'
 import { getPqaiPools, PQAI_PARAMS } from './registry.js'
 
 const scripthashOf = (lockingHex) => {
-  const h = sha256(hexToBin(lockingHex))
+  /* NOTE (the review fix, 2026-12-14): libauth's `sha256` export is the
+     hash OBJECT (the repo's own callers — smt.js/seal.js/notes.js — all
+     use `sha256.hash(...)`), not a callable; the shipped `sha256(...)` call
+     threw `TypeError: sha256 is not a function` at first runtime (caught by
+     the pqai-queue spec; the Phase 1 commit shipped with no specs). */
+  const h = sha256.hash(hexToBin(lockingHex))
   return Array.from(h.slice().reverse()).map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
