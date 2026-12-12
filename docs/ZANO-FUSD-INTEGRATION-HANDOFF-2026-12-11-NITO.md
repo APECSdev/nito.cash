@@ -1306,7 +1306,13 @@ microcredits public (+ the old private credits records); account #1 =
 mint; repeatable at will).
 
 
-### 13.18 THE FINAL SESSION STATE (2026-12-11, fifth session end — READ FIRST next session)
+### 13.18 THE FINAL SESSION STATE (2026-12-11, fifth session end) — **SUPERSEDED: the queue below is EXECUTED — see §13.19–§13.22**
+
+**STATUS MARKER (added 2026-12-12):** every open item this section lists is DONE — the send-UI
+wiring (§13.19, commit `026fd01`), the receive-side conversion surface (§13.20, `026fd01`), the
+mainnet key pair mirror + the frozen-list discovery (§13.21, `1df4df5`), and the DEX-watch sweep
+(§13.22, `a1f94e5`; plus the Amount.vue CI-killer fix `4b3565f` between them). The standing
+disciplines + the landmine lists below REMAIN authoritative; the mission queue is history.
 
 **HEAD = `d8079e3` (pushed). This window's commits:** `5e51611` (the key
 mirror — send.js mirror mode + the 272 MB/76 MB testnet keys live on

@@ -209,6 +209,19 @@ pnpm run test:unit                                # unit tests must pass
 > rsynced from the dev host). It has node v24.18.1 + pnpm 11.21.0 and a warm `node_modules`.
 > It has a **portable (no-root) Chrome** for the visual gate since 2026-11-22 — see the
 > verification notes under Phase D / the Concierge sections.
+>
+> **THE CLEAN GATE BOX — `apecsdev-namecheap`** (ssh alias `apecsdev-namecheap`, root,
+> 153.79.252.163, 8 CPU / 11 GB, pnpm 9.15.4 + node v22.23.5; the shared APECS Namecheap VPS,
+> owner order 2026-12-03). USE IT when the VM is under parallel-team load: the 2026-12-11 window
+> had the PQAI Rust prover holding 174% CPU (load 8.1) on the VM — timing-sensitive specs starved
+> (6 spurious failures, a 47-min run) and its results were UNTRUSTABLE. The namecheap recipe:
+> rsync the tree (minus .git/node_modules/dist/coverage/NOTES/scratch) to /root/nito.cash →
+> `pnpm install --frozen-lockfile` (13s — the pnpm store is warm) → `node
+> node_modules/vitest/vitest.mjs run --coverage` from apps/web (**~83 s, 127 files / 1243 tests,
+> statements 89.8%**). ALWAYS `uptime` on the VM before trusting a suite run there; a post-run
+> components-misc teardown trace can appear on namecheap (the known environmental flake — passes
+> on CI). NOTE the two env deltas vs CI/VM: pnpm 9 (not 10/11) + node 22 (not 24) — both
+> accepted by the engines ranges, the lockfile resolves identically (verified 2026-12-11).
 
 CI runs `pnpm install --frozen-lockfile`; if `package.json` and `pnpm-lock.yaml` disagree,
 the build fails with "The lockfile would have been modified by this install." Always commit an
@@ -339,11 +352,12 @@ from a Ledger are UPSTREAM-BLOCKED; what shipped instead):**
   encoder — takes the category in DISPLAY order, reverses it on-chain; verified byte-exact vs
   the real 3221e712… out0). Keep it in mind for any future token-output construction.
 
-## The Aleo USDCx Rail (the 2nd privacy stablecoin — THE FUNDED ACCEPTANCE PASSED 2026-12-11)
+## The Aleo USDCx Rail (the 2nd privacy stablecoin — THE FULL PRODUCT RAIL IS LIVE: send + shield + the mainnet key mirror, 2026-12-12)
 
-**The complete state, verified live on Aleo testnet. The full session-by-session dossier is
-`docs/ZANO-FUSD-INTEGRATION-HANDOFF-2026-12-11-NITO.md` (§13.6–§13.17) — READ §13.17 + §13.16
-FIRST in any Aleo session.**
+**The complete state, verified live on Aleo testnet + the mainnet key/freezelist facts verified
+live. The full session-by-session dossier is
+`docs/ZANO-FUSD-INTEGRATION-HANDOFF-2026-12-11-NITO.md` (§13.6–§13.22) — READ §13.20–§13.22 +
+§13.17 FIRST in any Aleo session (§13.18 is the superseded mission queue — its items are DONE).**
 
 - **Architecture**: same client-side-SPA discipline as the rest of the app — the Aleo keys derive
   LOCALLY from the wallet entropy (domain `nito-aleo/v1/account`, account index — `src/lib/aleo/account.js`),
@@ -354,34 +368,45 @@ FIRST in any Aleo session.**
 - **Programs (pinned)**: testnet `test_usdcx_stablecoin.aleo` (+ `test_usdcx_freezelist.aleo`,
   `test_usdcx_multisig_core.aleo`, `merkle_tree.aleo`) / mainnet `usdcx_stablecoin.aleo` —
   USDCx is Circle-issued via xReserve (the mint authority is their multisig; NOBODY else can mint).
-  6 decimals. The testnet freezelist root is the EMPTY tree (everyone permitted; provable from the
-  root alone); mainnet's frozen-list ACQUISITION remains the open mainnet work item.
-- **THE KEY MIRROR (the perf design)**: the USDCx proving keys are NOT on Circle's CDN — the wallet
-  FETCHES our pre-synthesized pairs from `prover.nito.cash/assets/` (release `aleo-keys-testnet-v1`;
-  the BCH zkey pattern): `transfer_private` 272 MB (sha256 3c2f8dc9…) + `transfer_public_to_private`
-  76 MB (188e44aa…). One-time download, persisted in the keyProvider store; sends then skip the
-  ~20-min in-wasm synthesis. `src/lib/aleo/send.js` (`USDCX_KEY_MIRROR` + `loadUsdcxKeys` +
-  `keyMode: 'mirror'|'local'`, mirror default, outage → in-wasm fallback). The credits.aleo +
-  inclusion keys come from Provable's official CDN (parameters.provable.com — the SDK fetches
-  them natively in the browser).
+  6 decimals. **BOTH networks' freezelist roots are the EMPTY tree (everyone permitted; provable
+  from the root alone — the live MAINNET root == the SDK empty-tree fold == the testnet root,
+  §13.21); `buildUsdcxFreezelistProofs` works on mainnet TODAY. The acquisition work item re-opens
+  only when Circle freezes the first address (the chain's block_height_window + [2u8] rotation
+  slot is the mitigation window).**
+- **THE KEY MIRROR (the perf design — BOTH networks live)**: the USDCx proving keys are NOT on
+  Circle's CDN — the wallet FETCHES our pre-synthesized pairs from `prover.nito.cash/assets/`
+  (releases `aleo-keys-testnet-v1` + **`aleo-keys-mainnet-v1`**; the BCH zkey pattern):
+  testnet `transfer_private` 272 MB (3c2f8dc9…) + conversion 76 MB (188e44aa…); **mainnet
+  `transfer_private` 271,594,300 B (3333240f…) + conversion 76,368,364 B (5d31ccea…), both
+  verifiers 673 B** — synthesized OFFLINE (executeFunctionOffline + OfflineQuery) and served
+  byte-exact by Worker `e7cf5d30`. One-time download, persisted in the keyProvider store; sends
+  then skip the ~20-min in-wasm synthesis. `src/lib/aleo/send.js` (`USDCX_KEY_MIRROR` +
+  `loadUsdcxKeys` + `keyMode: 'mirror'|'local'`, mirror default, outage → in-wasm fallback) +
+  `src/lib/aleo/convert.js` (`USDCX_CONVERSION_KEY_MIRROR` + `loadUsdcxConversionKeys`, same
+  pattern). The credits.aleo + inclusion keys come from Provable's official CDN
+  (parameters.provable.com — the SDK fetches them natively in the browser).
 - **THE ACCEPTANCE (all on-chain, §13.17)**: the owner bridged 10 test-USDCx via the CURRENT
   Circle flow → **public balance** → `transfer_public_to_private` (our 76 MB key) → **private Token
   record** → the production `buildUsdcxTransfer` (the 272 MB key + the freezelist proofs) → **3 USDCx
   delivered MASKED cross-account** (7 change back) → the recipient's production scan DECRYPTED its
   record. Fees: conversion ~2,304 · USDCx transfer_private **4,611 micro** (≈ $0.00008) — flat.
-- **The shipped lib surface** (`src/lib/aleo/`): `account.js` (derivation + `formatCredits` + the gas
-  constants), `scan.js` (`scanAleoCredits` + `scanUsdcxRecords` — the RecordScanner, both verified
-  live), `freezelist.js` (the root-pinned proof gate), `send.js` (`parseTokenRecord`,
-  `buildUsdcxTransfer`, `submitUsdcxTransaction`, the per-network ProgramManager on the UNSCOPED
-  `apiBase`). Store: the `aleo` module (`fetchCredits`, `getGasState` — thresholds 25k/250k) + the
-  persistent M3 gas banners on Receive (the owner order: never toasts).
+- **The shipped lib surface** (`src/lib/aleo/`): `account.js` (derivation + `formatCredits` +
+  `formatUsdcx`/`parseUsdcx` + the gas constants + `ALEO_PRIORITY_FEE_MICRO` = 3000 per weight),
+  `scan.js` (`scanAleoCredits` + `scanUsdcxRecords` — the RecordScanner, both verified live),
+  `freezelist.js` (the root-pinned proof gate), `send.js` (`parseTokenRecord`,
+  `buildUsdcxTransfer`, `submitUsdcxTransaction`, the shared per-network ProgramManager on the
+  UNSCOPED `apiBase`), **`convert.js` (`fetchPublicUsdcxBalance` — the explorer balances-mapping
+  route + `buildUsdcxConversion` — transfer_public_to_private, the self-shield default, the
+  fail-closed public-balance pre-flight)**. Store: the `aleo` module (`initAleo`, `scanUsdcx`,
+  `fetchCredits`, `sendUsdcx`, `fetchUsdcxPublic`, `convertUsdcx`, `getGasState` — thresholds
+  25k/250k) + the persistent M3 gas banners (the owner order: never toasts).
 - **The golden testnet account**: `aleo1ja4vpq9q4wjws3tkwdwxcd0hvudyaake978lr5lg99lfzv3d5g8qwg9e9v`
   (entropy `ab`×32) — ~8.99M microcredits public + 7 USDCx private; the account-#1 sibling
   `aleo1psuefm…` holds 3 USDCx. Acquisition is SOLVED + repeatable: faucet.circle.com → the
   xReserve bridge (usdcx.aleo.org / developers.circle.com/xreserve — **xreserve.xyz is an EXPIRED
   parked domain**) → ~15-min automatic mint. The bridge delivers PUBLIC — the conversion is part of
   the product surface.
-- **The landmines (§13.15–13.17)**: Aleo's priority fee is **PER WEIGHT UNIT** (a naive 50,000 on
+- **The landmines (§13.15–13.22)**: Aleo's priority fee is **PER WEIGHT UNIT** (a naive 50,000 on
   the heavy transfer = 9 credits = broadcast-REJECTED "insufficient balance"; sized 1,000–5,000
   it is ~0.2–0.9 credits and dominant — the send UI must size it per-weight); zero-priority heavy txs
   can starve ~2h on mostly-empty testnet blocks; a fresh view key's records take ~10 min to surface
@@ -389,28 +414,37 @@ FIRST in any Aleo session.**
   confirmation oracle); `synthesizeKeyPair` runs the full trace (use `executeFunctionOffline` +
   `QueryOption.offlineQuery(new OfflineQuery(h, sr1…))`, prove=false + cache=true → `getKeys()`);
   the SDK docstring's `fetchKeys` does not exist (the real API is `fetchRemoteKeys(proverUrl,
-  verifierUrl, cacheKey)`, POSITIONAL); the record plaintext REQUIRES `_nonce`.
+  verifierUrl, cacheKey)`, POSITIONAL); the record plaintext REQUIRES `_nonce` — and the wasm's
+  record parser **REJECTS small non-zero group literals** (`999987group` fails; `0group` + the
+  big-nonce form parse); `formatUsdcx` TRUNCATES to 2 decimals (never round in an expectation); the
+  explorer's program-source route is `GET …/program/{name}?source=true` returning a JSON-QUOTED
+  body (LEO headers + AVM-instruction bodies — `Program.fromString` accepts it); the app libs' '@/'
+  ALIAS imports do NOT resolve in plain node (inline the logic in scratch probes); a vi.fn() defaulting
+  to undefined POISONS a store commit (String(undefined) → the getter's BigInt('undefined') throws
+  — default the public-balance mock in the specs' beforeEach).
+- **THE PRODUCT SURFACES (all shipped 2026-12-11/12, commits `026fd01` → `4b3565f` → `1df4df5` →
+  `a1f94e5`, all CI-green)**:
+  · **Send (§13.19)**: Send.vue's BCH|USDCx asset rail (BCH default, its flow unchanged) + the
+    USDCx masked-transfer panel (the staged progress rail, the CONTEXTUAL gas banners, the aleo1
+    recipient + 2-decimal fields) + the store action `aleo/sendUsdcx` (fresh scan → the LARGEST
+    single covering record → gas fail-closed pre-flight → the mirror-key build → broadcast).
+  · **SHIELD (§13.20)**: the receive-side conversion — `lib/aleo/convert.js` + the store actions
+    `fetchUsdcxPublic` (the fetchCredits aux pattern) + `convertUsdcx` (the FULL-BALANCE default;
+    the gas gate on the PUBLIC credits account specifically) + Receive.vue's SHIELD card (the
+    bridge explainer, the staged rail that SURVIVES the zeroed balance, the retry affordance).
+  · **The mainnet key mirror (§13.21)**: both pairs synthesized OFFLINE on the apecsdev-namecheap
+    box (333s + 115s), released `aleo-keys-mainnet-v1`, Worker `e7cf5d30` serving all four
+    byte-exact — the lib mirror tables' mainnet rows went LIVE with no app-code change.
+  · **The Amount.vue CI-killer fix (commit `4b3565f`)**: the created-hook getTicker await had NO
+    catch — on a CoinGecko rate-limited CI run, 1244/1244 tests passed but 2 unhandled rejections
+    failed the job + the Pages deploy never ran (vitest fails the run on ANY unhandled rejection).
+    The History.vue pattern applied; getBalance already caught internally — Amount was the last
+    leak; components-misc.spec.js pins zero node-level unhandled rejections.
 - **Remaining**: the receive-page redesign per the owner's model (stablecoins default; BCH hidden
-  behind the Cauldron swap; credits surfaced contextually), ⭐ the DEX-watch (re-check ALEO carriers
-  on ChangeNOW/SimpleSwap/SideShift + Aleo-native swap programs), and the first REAL mainnet
-  send/shield (needs mainnet ALEO credits + the USDCx bridge). **THE SEND-PATH UI SHIPPED
-  (2026-12-11, §13.19): Send.vue's BCH|USDCx asset rail + the USDCx masked-transfer panel (the
-  staged progress, the contextual gas banners, the per-weight priority default) + the store
-  action `aleo/sendUsdcx` (fresh scan → largest covering record → gas fail-closed pre-flight →
-  mirror-key build → broadcast). THE RECEIVE-SIDE CONVERSION SURFACE SHIPPED SAME SESSION (§13.20):
-  `lib/aleo/convert.js` (the explorer balances-mapping read + transfer_public_to_private — the
-  interface decoded from the live bytecode, the self-shield receiver default, the fail-closed
-  public-balance pre-flight) + the store actions `fetchUsdcxPublic` (the aux pattern) +
-  `convertUsdcx` (the full-balance default; the gas gate on the PUBLIC credits account specifically)
-  + Receive.vue's SHIELD card (the bridge explainer, the staged rail that SURVIVES the zeroed
-  balance, the retry affordance). THE MAINNET KEY MIRROR COMPLETED THE SAME SESSION (§13.21):
-  both mainnet pairs synthesized OFFLINE on the apecsdev-namecheap box (transfer_private
-  271,594,300 B, 333s; conversion 76,368,364 B, 115s — the record-nonce landmine recorded),
-  released as `aleo-keys-mainnet-v1`, Worker `e7cf5d30` serves all four byte-exact at
-  prover.nito.cash/assets/. THE MAINNET FREEZELIST IS EMPTY, PROVEN FROM THE ROOT ALONE (the
-  live mainnet root == the SDK empty-tree fold == the testnet root — buildUsdcxFreezelistProofs
-  works on mainnet TODAY; the acquisition work item re-opens only when Circle freezes the first
-  address).**
+  behind the Cauldron swap; credits surfaced contextually), the first REAL mainnet send/shield
+  (needs mainnet ALEO credits + the USDCx bridge deposit), and the standing DEX-watch re-check
+  (the 2026-12-12 sweep found **NO ALEO carrier on ChangeNOW/SimpleSwap/SideShift** — §13.22;
+  the Aleo-native swap-program leg remains unexplored).
 
 ## In-Flight: Responsive UI (Tablet + Desktop)
 
@@ -2623,7 +2657,13 @@ Desk = 02 · Earn = 01a + 05 · Spend = 03 + 04.
   isolation, on CI, and in the full VM run.
 - The `EnvironmentTeardownError: [vitest-worker]: Closing rpc while "onUserConsoleLog" was
   pending` (from `components-misc.spec.js`, one occurrence) remains **environmental** — not
-  app code, passes in isolation and on CI; do not chase it in app sources.
+  app code, passes in isolation and on CI; do not chase it in app sources. **CORRECTION
+  2026-12-12 (commit `4b3565f`)**: the RELATED trace in the same window — `Amount.vue:165
+  Proxy.created` + `getTicker.js:29` rejections — was a REAL app leak (the created-hook ticker
+  await with no catch) that became a CI-killer when it fired while the run was open: 1244/1244
+  tests green + 2 unhandled rejections → the job red, the Pages deploy skipped. Fixed with the
+  History.vue try/catch pattern + a zero-unhandled-rejections regression pin; an unhandled
+  rejection fails the whole vitest run no matter the test count.
 - `pool-carrier.spec.js` (3 failures on one 2026-11-22 VM sync, passed on CI at `60c92ca`)
   did **NOT recur**: 16/16 in isolation + in the full VM suite on the current tree.
 - CI-only flake (2026-11-22, resolved): the pool-builder's 5-fixture byte-exact sweep (5 × ~4-8 s

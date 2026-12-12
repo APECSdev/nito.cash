@@ -55,10 +55,11 @@ the **sovereign BCH-native** path (no foreign-chain bridge, keeps value on BCH).
 They are complementary: USDCx for mainstream private-USD, the BCH pool for
 BCH-native privacy. Both fit the 4-wallet model as "Privacy" rail options.
 
-## Integration status — ALL MILESTONES SHIPPED + THE FUNDED ACCEPTANCE PASSED (2026-12-11)
+## Integration status — ALL MILESTONES SHIPPED + THE PRODUCT SURFACES LIVE + THE MAINNET KEY MIRROR (2026-12-12)
 
-Every item below from "Integration implications" is DONE and proven live on-chain —
-full dossier in `docs/ZANO-FUSD-INTEGRATION-HANDOFF-2026-12-11-NITO.md` (§13.6–§13.17):
+Every item below from "Integration implications" is DONE and proven live on-chain, and the
+wallet now SHIPS the full product rail — send, shield, and both networks' proving keys —
+full dossier in `docs/ZANO-FUSD-INTEGRATION-HANDOFF-2026-12-11-NITO.md` (§13.6–§13.22):
 
 - **Aleo account support**: local key derivation from the wallet entropy, view keys,
   the record model — `src/lib/aleo/account.js` + the production RecordScanner scan
@@ -77,6 +78,30 @@ full dossier in `docs/ZANO-FUSD-INTEGRATION-HANDOFF-2026-12-11-NITO.md` (§13.6�
   `buildUsdcxTransfer` → **3 USDCx delivered MASKED cross-account** → the recipient's
   production scan decrypted its record. Fees flat: conversion ~2,304 · transfer_private
   **4,611 micro** ≈ $0.00008.
+- **THE SEND UI (live in the app, 2026-12-11)**: Send view's BCH|USDCx asset rail + the masked
+  transfer panel — the staged progress rail (scanning → proving → broadcasting → sent), the
+  CONTEXTUAL gas banners (credits surface on send, never standing chrome), the per-weight
+  priority-fee default (3000/weight — a naive large number is broadcast-rejected on the heavy
+  circuit), and the largest-single-record input selection with in-circuit change.
+- **THE SHIELD SURFACE (live in the app, 2026-12-12)**: the receive view's conversion card —
+  the bridge delivers PUBLIC USDCx; one button shields the full balance into the private rail
+  (`transfer_public_to_private`, the fail-closed public-balance + PUBLIC-credits-gas
+  pre-flights BEFORE the multi-minute prove, the staged rail, the txid on done).
+- **THE MAINNET KEY MIRROR (2026-12-12)**: both mainnet pairs synthesized OFFLINE
+  (executeFunctionOffline + OfflineQuery — no network witness), released as
+  `aleo-keys-mainnet-v1` and served byte-exact from `prover.nito.cash/assets/` (Worker
+  `e7cf5d30`): `transfer_private` 271,594,300 B + `transfer_public_to_private` 76,368,364 B,
+  both verifiers 673 B. The wallet's mainnet mirror rows went live with no app-code change.
+- **THE MAINNET FREEZELIST IS EMPTY, PROVEN FROM THE ROOT ALONE**: the live mainnet
+  `freeze_list_root[1u8]` equals the SDK's empty-tree fold (the same value as testnet's) — the
+  wallet's freezelist proofs work on mainnet today; the acquisition work item re-opens only
+  when Circle freezes a first address (the on-chain rotation window is the mitigation).
+- **Acquisition note (the 2026-12-12 DEX sweep)**: NO instant-swap carrier lists ALEO
+  (ChangeNOW, SimpleSwap, SideShift all checked live — none). ALEO credits come from the
+  exchanges (Gate.io, MEXC) or the testnet faucet; there is no swap rail yet.
+- **Next milestones**: the receive-page redesign (the owner's model: stablecoins default; BCH
+  behind the Cauldron swap; credits contextual) + the first funded MAINNET send/shield
+  (mainnet ALEO credits + the USDCx bridge deposit).
 
 ## Sources
 
