@@ -1073,7 +1073,7 @@ POOL-V2 / FOLLOW-UP-SESSION text below, which is history):**
 - **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
   dedicated `bch-infra` VPS — never on the dev host.
 
-## CURRENT MISSION (2026-12-12b, session end) — THE QUANTUM VAULT IS COMPLETE: ALL SIX TRANCHES SHIPPED CI-GREEN + THE CHIPNET ACCEPTANCE PASSED LIVE (deposit -> hybrid withdraw -> Q-Day escape, every action its own fresh browser session); AWAITING THE OWNER'S MAINNET GO
+## CURRENT MISSION (2026-12-12b, session end — UPDATED same night: MAINNET LIVE) — THE QUANTUM VAULT IS COMPLETE + PRODUCTION-LIVE: ALL SIX TRANCHES SHIPPED CI-GREEN, THE CHIPNET ACCEPTANCE PASSED, AND — ON THE OWNER'S MAINNET GO — THE FULL LIFECYCLE IS CONFIRMED ON MAINNET IN BLOCK 981,367
 
 **The state:** the first post-quantum vault — our clean-room scheme-100' `Schnorr + SLH-DSA
 (with Q-Day Escape)` product — is BUILT, UI-LIVE at Concierge Door 01, and PROVEN on chain.
@@ -1102,11 +1102,36 @@ store re-derived its keys + re-scanned the correct balance at every fresh boot.
   (sub-modes: `genwallet`, `status`, `deposit|withdraw|escape`). The acceptance artifacts
   + the driver landmines live in `scripts/.qv-accept/` (gitignored) + the driver's
   comments. The acceptance wallet record: `/Workspace/apecsdev/.secrets/qv-acceptance-wallet.json`.
-- **WHAT REMAINS — MAINNET, on the owner's GO** (the profile is mainnet-enabled; the
-  mainnet oracle txs — `efe37f6a…` fund, `aebd17ed…` hybrid, `265b690d…` escape — are our
-  byte-exact pins; the same driver runs mainnet with real sats). **Then the v2 queue:**
-  CashToken vault holdings, the 2-sha256-midstate signing optimization (sign ~15 s today),
-  multi-account indexes, vault re-keying.
+- **THE MAINNET ACCEPTANCE — PASSED LIVE THE SAME NIGHT (the owner's GO + their funding):
+  ALL THREE TXS CONFIRMED IN BLOCK 981,367.** Wallet
+  `bitcoincash:qr9ayewlsdrehrwm2frkst0yj8w3hhyy4cd5g3g9s9` (fresh CSPRNG; the record at
+  `/Workspace/apecsdev/.secrets/qv-acceptance-wallet-mainnet.json`), owner-funded 250,000
+  sats (tx `fccd338e…`, mempool-chained). DEPOSIT `0481f3bb8aa2afa1e5211d945d295f820465d543a84d3ae615e35fde518e4dda`
+  (217 B) — out0 100,000 sats to the P2SH20 lock `a914dfc3c2ff9b3e75cf92a7066b432481db55b2127e87`
+  (23 B), out1 149,774 P2PKH change (fee 226 ≈ 1.04 sat/B) — decoded from the on-chain tx.
+  WITHDRAW `18181cd4e6de33cb7ff8c6071b0b6b104f293ebcc8f3f84a09ee9019c8e0b78e`
+  (**9,884 B** — the two-lock spend: the wallet's Schnorr AND the 7,856-B stateless SLH-DSA
+  signature) — 20,000 out, 68,458 re-vaulted (100,000 − 20,000 − 11,542 exactly; the fresh
+  boot scanned 68,458 ✓). ESCAPE `8aca2a48a6dc2f1bc6af9f5e7d05cf53623ba8cb874232fb2a74e80ba0d7cc32`
+  (**9,872 B** — the hidden escape key ALONE) — the sweep 68,458 − 11,519 = 56,939.
+  **The ledger closes IDENTICALLY to chipnet, to the sats** (149,774 + 20,000 + 56,939 =
+  226,713 held; the byte sizes 9,884/9,872 identical across networks — the builders are
+  byte-deterministic). The funding hunt first proved the v4h operator, the APECS treasury
+  BCH chain, and the x402 receiving wallet ALL hold 0 spendable mainnet sats — the owner
+  funded the acceptance wallet personally.
+- **THE DRIVER (mainnet mode, shipped in the wrap-up commit):** `QV_NETWORK=mainnet` —
+  per-network electrum (`bch.imaginary.cash:50004`), a FRESH per-network chrome profile
+  (mainnet boots on the DEFAULT network — the chipnet toggle never fires), per-network
+  acceptance record (`acceptance-mainnet.json`), no faucet (a pre-funded wallet is
+  required), and 40-min confirm budgets (mainnet's ~10-min blocks). **A TDZ LANDMINE
+  (measured live):** the cross-parent at the top of the driver calls the hoisted
+  `readRecord()` DURING MODULE EVALUATION — any `const` it references that is declared
+  mid-file is TDZ-dead there, the ReferenceError is swallowed by readRecord's catch, and
+  the between-session confirm blocks SILENTLY SKIP (the first mainnet run: all three
+  sessions on mempool state, no heights — harmless here because the scans read mempool and
+  the whole chain settled in one block, but the shape is a trap). RECORD_FILE now declares
+  at the top. **Then the v2 queue:** CashToken vault holdings, the 2-sha256-midstate
+  signing optimization (sign ~15 s today), multi-account indexes, vault re-keying.
 - **THE DOCS:** `docs/SESSION-HANDOFF-2026-12-11-PQVAULT-CLEANROOM.md` (the deep recipes +
   the binding decisions; the completion addendum appended 2026-12-12). The tranche-by-tranche
   build record + the acceptance ledger live in the 2026-12-11c section below.

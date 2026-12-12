@@ -224,3 +224,31 @@ wallet seed + re-scanned the balance at every boot — the RAM-only design prove
 txs are our byte-exact pins; the same driver runs mainnet with real sats. Then the v2
 queue: CashToken vault holdings, the 2-sha256-midstate signing optimization (sign ~15 s
 today), multi-account indexes, vault re-keying.
+
+---
+
+# MAINNET ADDENDUM — 2026-12-12 (late night) — THE OWNER'S GO: THE FULL LIFECYCLE IS CONFIRMED ON MAINNET IN BLOCK 981,367
+
+The chipnet acceptance below passed earlier the same day; the owner said GO on mainnet and
+personally funded the acceptance wallet (the funding hunt proved the v4h operator, the APECS
+treasury BCH chain, and the x402 receiving wallet all hold 0 spendable mainnet sats).
+
+Wallet `bitcoincash:qr9ayewlsdrehrwm2frkst0yj8w3hhyy4cd5g3g9s9` (fresh CSPRNG; the record at
+`/Workspace/apecsdev/.secrets/qv-acceptance-wallet-mainnet.json`), funded 250,000 sats
+(tx `fccd338e…`). The same driver, the same cross-session pattern (fresh boot → re-derive →
+scan → action → graceful close), the same VM-gated store actions:
+
+| Action | txid | Size | Result |
+| --- | --- | --- | --- |
+| DEPOSIT | `0481f3bb8aa2afa1e5211d945d295f820465d543a84d3ae615e35fde518e4dda` | 217 B | 100,000 sats into the P2SH20 lock `a914dfc3c2ff9b3e75cf92a7066b432481db55b2127e87` (out0, 23 B); change 149,774 (fee 226 ≈ 1.04 sat/B) |
+| WITHDRAW | `18181cd4e6de33cb7ff8c6071b0b6b104f293ebcc8f3f84a09ee9019c8e0b78e` | **9,884 B** | the two-lock spend (Schnorr AND SLH-DSA): 20,000 out, 68,458 re-vaulted; the fresh boot scanned 68,458 |
+| ESCAPE | `8aca2a48a6dc2f1bc6af9f5e7d05cf53623ba8cb874232fb2a74e80ba0d7cc32` | **9,872 B** | the hidden escape key ALONE: the sweep 56,939 |
+
+All three confirmed in **block 981,367** (the whole mempool chain settled together). The
+ledger closes identically to chipnet, to the sats: 250,000 − 23,287 fees (226 + 11,542 +
+11,519) = 226,713 held (149,774 change + 20,000 + 56,939) — and the byte sizes 9,884/9,872
+are identical across networks: the builders are byte-deterministic.
+
+**The Quantum Vault is now a production feature on nito.cash.** The v2 queue (next session):
+CashToken vault holdings, the 2-sha256-midstate signing optimization, multi-account
+indexes, vault re-keying.

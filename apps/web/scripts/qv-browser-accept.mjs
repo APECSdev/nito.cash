@@ -51,6 +51,13 @@ import path from 'path'
 const ROOT = path.resolve(process.cwd(), 'dist-vite')
 const OUT = path.resolve(process.cwd(), 'scripts/.qv-accept')
 const PORT = Number(process.env.QV_PORT || 5471)
+/* The per-network acceptance record (chipnet's ledger stays intact). Declared
+ * HERE: the cross-parent at the top of this file calls the hoisted
+ * readRecord() during module evaluation — a mid-file const would be TDZ-dead
+ * there, its ReferenceError swallowed by readRecord's catch, and the between-
+ * session confirm blocks silently skip (measured live on the mainnet run:
+ * three sessions on mempool state, no heights written). */
+const RECORD_FILE = path.join(OUT, process.env.QV_NETWORK && process.env.QV_NETWORK.toLowerCase() === 'mainnet' ? 'acceptance-mainnet.json' : 'acceptance.json')
 const BASE = process.env.QV_BASE || `http://127.0.0.1:${PORT}`
 
 const WALLET_FILE = process.env.QV_WALLET || '/Workspace/apecsdev/.secrets/qv-acceptance-wallet.json'
@@ -65,9 +72,13 @@ const ESCAPE_FEE = 11519n
 
 const FAUCET_SATS = 250000n /* the chipnet faucet's per-claim cap */
 
-const ELECTRUM_HOST = 'chipnet.bch.ninja'
+/* QV_NETWORK selects the chain: 'chipnet' (default) or 'mainnet' (the
+ * mainnet cut — no faucet; the wallet must be pre-funded; the confirms poll
+ * at mainnet's ~10 min blocks). */
+const QV_NETWORK = (process.env.QV_NETWORK || 'chipnet').toLowerCase()
+const ELECTRUM_HOST = { chipnet: 'chipnet.bch.ninja', mainnet: 'bch.imaginary.cash' }[QV_NETWORK]
 const ELECTRUM_PORT = 50004
-const CONFIRM_TIMEOUT_MS = 480000 /* chipnet blocks ~2.5 min; allow three */
+const CONFIRM_TIMEOUT_MS = { chipnet: 480000, mainnet: 2400000 }[QV_NETWORK] /* chipnet ~2.5 min blocks (allow 3); mainnet ~10 min (allow 4) */
 
 const ACTION = (process.argv[2] || 'all').toLowerCase()
 const EXPECTED_BALANCE = { deposit: 0n, withdraw: DEPOSIT_SATS, escape: DEPOSIT_SATS - WITHDRAW_SATS - WITHDRAW_FEE }
@@ -84,8 +95,9 @@ if (ACTION === 'genwallet') {
     const mnemonic = entropyToMnemonic(entropy, wordlist)
     const seed = mnemonicToSeedSync(mnemonic)
     const node = HDKey.fromMasterSeed(seed).derive("m/44'/145'/0'/0/0")
-    const { address } = publicKeyToP2pkhCashAddress({ publicKey: node.publicKey, prefix: 'bchtest' })
-    const wallet = { label: 'the Quantum Vault chipnet acceptance wallet', entropyHex: entropy.toString('hex'), mnemonic, address }
+    const prefix = { chipnet: 'bchtest', mainnet: 'bitcoincash' }[QV_NETWORK]
+    const { address } = publicKeyToP2pkhCashAddress({ publicKey: node.publicKey, prefix })
+    const wallet = { label: `the Quantum Vault ${QV_NETWORK} acceptance wallet`, network: QV_NETWORK, entropyHex: entropy.toString('hex'), mnemonic, address }
     fs.mkdirSync(path.dirname(WALLET_FILE), { recursive: true })
     fs.writeFileSync(WALLET_FILE, JSON.stringify(wallet, null, 2))
     console.log('acceptance wallet →', WALLET_FILE)
@@ -174,6 +186,9 @@ if (ACTION === 'all' || ACTION === 'cross') {
     const utxos = await electrum((c) => utxosOf(c))
     const total = utxos.reduce((a, u) => a + BigInt(u.value), 0n)
     if (total < DEPOSIT_SATS + 20000n) {
+        if (QV_NETWORK !== 'chipnet') {
+            throw new Error(`mainnet run: the acceptance wallet holds only ${total} sats — there is NO mainnet faucet; fund ${ADDRESS} first`)
+        }
         const claimTxid = await faucetClaim(FAUCET_SATS)
         if (claimTxid) {
             console.log('faucet tx', claimTxid, '— waiting for the confirmation…')
@@ -245,7 +260,10 @@ fs.mkdirSync(OUT, { recursive: true })
 const browser = await puppeteer.launch({
     executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome',
     headless: 'new',
-    userDataDir: path.join(OUT, 'chrome-profile'),
+    /* Per-network profiles: the chipnet profile persists ON CHIPNET (the
+     * toggle only fires for chipnet runs); a mainnet run needs the boot
+     * default (mainnet), so it gets its own fresh profile dir. */
+    userDataDir: path.join(OUT, QV_NETWORK === 'mainnet' ? 'chrome-profile-mainnet' : 'chrome-profile'),
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
 })
 
@@ -301,7 +319,7 @@ async function restoreOn(pg) {
         const facade = window.__nito_store_facade__
         return facade ? facade.getters['profile/getNetwork'] : null
     })
-    if (net !== 'chipnet') {
+    if (QV_NETWORK === 'chipnet' && net !== 'chipnet') {
         const switched = await pg.evaluate(() => {
             const label = [...document.querySelectorAll('label')].find((l) => l.textContent.includes('Chipnet (testnet)'))
             if (!label) return false
@@ -318,7 +336,7 @@ async function restoreOn(pg) {
         const facade = window.__nito_store_facade__
         return facade ? facade.getters['profile/getNetwork'] : null
     })
-    if (network !== 'chipnet') throw new Error('network switch did not land on chipnet: ' + network)
+    if (network !== QV_NETWORK) throw new Error(`network mismatch: expected ${QV_NETWORK}, app is on ${network} (mainnet is the boot default — the chipnet toggle only exists for chipnet runs)`)
     await gotoHash('/restore', pg)
     await pg.waitForSelector('textarea', { timeout: 30000 })
     await pg.type('textarea', MNEMONIC)
@@ -401,13 +419,13 @@ const panelTxid = async (pg) => {
 
 function readRecord() {
     try {
-        return JSON.parse(fs.readFileSync(path.join(OUT, 'acceptance.json'), 'utf8'))
+        return JSON.parse(fs.readFileSync(RECORD_FILE, 'utf8'))
     } catch {
-        return { network: 'chipnet', wallet: { address: ADDRESS }, amounts: { deposit: String(DEPOSIT_SATS), withdraw: String(WITHDRAW_SATS) }, fees: { withdraw: String(WITHDRAW_FEE), escape: String(ESCAPE_FEE) }, sessions: [] }
+        return { network: QV_NETWORK, wallet: { address: ADDRESS }, amounts: { deposit: String(DEPOSIT_SATS), withdraw: String(WITHDRAW_SATS) }, fees: { withdraw: String(WITHDRAW_FEE), escape: String(ESCAPE_FEE) }, sessions: [] }
     }
 }
 function writeRecord(rec) {
-    fs.writeFileSync(path.join(OUT, 'acceptance.json'), JSON.stringify(rec, null, 2))
+    fs.writeFileSync(RECORD_FILE, JSON.stringify(rec, null, 2))
 }
 
 /* ── the session flow ── */
@@ -430,7 +448,7 @@ try {
         throw new Error(`balance mismatch — the prior session's vault state did not resume: got ${balanceBefore}, expected ${EXPECTED_BALANCE[ACTION]}`)
     }
     const net = await pg.evaluate(() => window.__nito_store_facade__.getters['profile/getNetwork'])
-    if (net !== 'chipnet') throw new Error('not on chipnet: ' + net)
+    if (net !== QV_NETWORK) throw new Error(`not on ${QV_NETWORK}: ${net}`)
 
     /* The action. */
     if (ACTION === 'deposit') {
