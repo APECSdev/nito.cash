@@ -1138,8 +1138,29 @@ store re-derived its keys + re-scanned the correct balance at every fresh boot.
   the between-session confirm blocks SILENTLY SKIP (the first mainnet run: all three
   sessions on mempool state, no heights — harmless here because the scans read mempool and
   the whole chain settled in one block, but the shape is a trap). RECORD_FILE now declares
-  at the top. **Then the v2 queue:** CashToken vault holdings, the 2-sha256-midstate
-  signing optimization (sign ~15 s today), multi-account indexes, vault re-keying.
+  at the top. **Then the v2 queue:** CashToken vault holdings, multi-account indexes,
+  vault re-keying — the signing-speedup item is CLOSED in the bullet below.
+- **v2 ITEM 1 CLOSED — THE 2-SHA-256-MIDSTATE SPEEDUP IS SHIPPED, WITH THE MEASURED
+  LANDMINE THAT ALMOST SANK IT:** every F/H/PRF preimage begins with 80 key-constant bytes
+  (PK.seed ‖ 0*48 — one complete SHA-256 block + 16 buffered zeros), so the signer now
+  computes that block's compression state ONCE per key (noble `create().update(prefix)`)
+  and clones it per call — each hot hash costs exactly ONE compression instead of two.
+  **THE LANDMINE (do not re-learn):** this ONLY wins with the hash state in JS memory.
+  libauth's sha256 is a WASM instance — its `init/update/final` marshals the ~108-B raw
+  state across the wasm boundary THREE times per call, which costs MORE than the saved
+  compression: the wasm-midstate variant measured ~10% SLOWER end-to-end (namecheap idle,
+  interleaved A/B: 7,451 ms one-shot vs 8,192 ms wasm-midstate median). The shipped variant
+  uses `@noble/hashes/sha2.js` — an EXISTING DIRECT DEP (notes-multi6.js already imports
+  it; no dependency change) — measured **1.19x: 7,717 ms → 6,493 ms median** (noble 2.4.0,
+  the lockfile's pin, tight samples, idle 8-CPU box; browser in-practice ~10-20 s → ~8-16 s).
+  BYTE-EXACT: the ACVP tcId=1 + live-mainnet-oracle specs all flow through the midstate
+  path unchanged + a NEW spec pin (the 80/38 split == one-shot hash, clone-isolation
+  stability). Full suite 127 files / 1,244 tests green on the clean box (64.6 s). THE BENCH
+  METHOD (recorded for the next optimization): NEVER trust a micro-probe built with JS
+  spread-array construction (`[...pk, ...zeros, ...tail]` per call inflates the baseline —
+  the first probe's "2.67x" was measuring the bench bug, not the optimization); A/B the REAL
+  sign path, interleaved, same process, same load; the VM under fusion-daemon load (7+) is
+  untrustable for timing — the namecheap box is the clean-gate box for exactly this.
 - **THE DOCS:** `docs/SESSION-HANDOFF-2026-12-11-PQVAULT-CLEANROOM.md` (the deep recipes +
   the binding decisions; the completion addendum appended 2026-12-12). The tranche-by-tranche
   build record + the acceptance ledger live in the 2026-12-11c section below.

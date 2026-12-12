@@ -25,6 +25,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
+import { sha256 as libauthSha256 } from '@bitauth/libauth'
+import { sha256 as nobleSha256 } from '@noble/hashes/sha2.js'
 import {
   SLHDSA_A,
   SLHDSA_D,
@@ -185,6 +187,38 @@ describe('slhdsa128s — the live upstream mainnet oracle (real on-chain signatu
     },
     60000
   )
+
+  it('pins the 2-SHA-256 midstate technique: the 80/38 split is byte-identical to the one-shot hash and the cached prefix state is reuse-stable', () => {
+    /* The F/PRF preimage is PK.seed(16) ‖ 0*48 ‖ ADRS_c(22) ‖ M(16) — the first
+     * 80 bytes are the key-constant prefix (one complete SHA-256 block + 16
+     * buffered zeros), the 38-byte tail varies per call. The signer caches the
+     * prefix state (noble create/update once) and clones it per call; this pins
+     * that the split == one-shot for random inputs and that the SAME cached
+     * object yields identical results across repeated calls (clone isolation). */
+    for (let t = 0; t < 20; t++) {
+      const pkSeed = new Uint8Array(16)
+      const tail = new Uint8Array(38)
+      for (let i = 0; i < 16; i++) pkSeed[i] = (Math.random() * 256) | 0
+      for (let i = 0; i < 38; i++) tail[i] = (Math.random() * 256) | 0
+      const prefix = new Uint8Array(80)
+      prefix.set(pkSeed, 0)
+      const full = new Uint8Array(118)
+      full.set(prefix)
+      full.set(tail, 80)
+      const oneShot = libauthSha256.hash(full)
+      const cached = nobleSha256.create().update(prefix)
+      const run = (t2) => {
+        const h = cached.clone()
+        h.update(t2)
+        return h.digest()
+      }
+      expect(Buffer.from(run(tail))).toEqual(Buffer.from(oneShot))
+      /* reuse stability: the same cached state must keep producing identical
+       * digests (clone() must not mutate the source). */
+      expect(Buffer.from(run(tail))).toEqual(Buffer.from(oneShot))
+      expect(Buffer.from(run(tail))).toEqual(Buffer.from(oneShot))
+    }
+  })
 
   it('rejects tampered signatures, messages, and public keys', () => {
     const slhSig = hybridCompoundSig.subarray(65, 7921)

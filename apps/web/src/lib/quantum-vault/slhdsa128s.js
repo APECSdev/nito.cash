@@ -35,6 +35,7 @@
  */
 
 import { sha256, hmacSha256 } from '@bitauth/libauth'
+import { sha256 as nobleSha256 } from '@noble/hashes/sha2.js'
 
 /* ── Parameters (FIPS 205 Table 2) ─────────────────────────────────────────── */
 
@@ -200,18 +201,50 @@ class Adrs {
 
 const ZEROS_48 = new Uint8Array(48) // toByte(0, 64 - n), n = 16
 
-function hashTrunc16(preimage) {
-  return sha256.hash(preimage).subarray(0, SLHDSA_N)
+/* The 2-SHA-256 midstate (v2 signing speedup, MEASURED before shipping):
+ * every F/H/PRF preimage begins with the 80 bytes PK.seed ‖ 0*48 — the first 64
+ * form a complete SHA-256 block that is CONSTANT for the whole key, so its
+ * compression state is computed once per key (the remaining 16 zero bytes stay
+ * in the incremental hash's pending buffer); each call then costs exactly ONE
+ * compression — the 38-byte tail ADRS_c ‖ M plus final padding — instead of two.
+ *
+ * THE BACKEND LANDMINE (measured live, 2026-12-12): this only wins when the hash
+ * state stays in JS memory. libauth's sha256 is a WASM instance — its
+ * init/update/final API marshals the ~108-B raw state across the wasm boundary
+ * on EVERY call (update + final = 3 crossings), which costs MORE than the saved
+ * compression: the wasm-midstate variant measured ~10% SLOWER end-to-end
+ * (namecheap idle box, interleaved A/B: 7,451 ms one-shot vs 8,192 ms wasm-
+ * midstate median). noble's pure-JS sha256 (create/clone/update/digest, an
+ * existing direct dep — notes-multi6.js already imports it) keeps the midstate
+ * in JS: 7,750 ms one-shot vs 6,388 ms noble-midstate median = 1.21x. Output is
+ * byte-identical (the compression function is deterministic) — pinned by the
+ * ACVP + live-oracle specs plus the incremental-equivalence spec. */
+let noblePrefixRef = null
+let noblePrefixHash = null
+
+function noblePrefix(pkSeed) {
+  if (noblePrefixRef === null || noblePrefixRef.length !== pkSeed.length
+    || !noblePrefixRef.every((b, i) => b === pkSeed[i])) {
+    noblePrefixRef = pkSeed.slice()
+    noblePrefixHash = nobleSha256.create().update(concatBytes([pkSeed, ZEROS_48]))
+  }
+  return noblePrefixHash
 }
 
 /* F = H = T_len = Trunc_n(SHA-256(PK.seed ‖ 0*48 ‖ ADRS_c ‖ M))  (§11.2.1) */
 function hashF(pkSeed, adrs, message) {
-  return hashTrunc16(concatBytes([pkSeed, ZEROS_48, adrs.compressed(), message]))
+  const h = noblePrefix(pkSeed).clone()
+  h.update(adrs.compressed())
+  h.update(message)
+  return h.digest().subarray(0, SLHDSA_N)
 }
 
 /* PRF = Trunc_n(SHA-256(PK.seed ‖ 0*48 ‖ ADRS_c ‖ SK.seed))  (§11.2.1) */
 function prf(pkSeed, skSeed, adrs) {
-  return hashTrunc16(concatBytes([pkSeed, ZEROS_48, adrs.compressed(), skSeed]))
+  const h = noblePrefix(pkSeed).clone()
+  h.update(adrs.compressed())
+  h.update(skSeed)
+  return h.digest().subarray(0, SLHDSA_N)
 }
 
 /* PRF_msg = Trunc_n(HMAC-SHA-256(SK.prf, opt_rand ‖ M))  (§11.2.1) */
