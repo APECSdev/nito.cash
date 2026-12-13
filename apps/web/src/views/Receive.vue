@@ -1,10 +1,90 @@
 <template>
     <Modal :label="$t('receive-view.title')" :help="true">
-        <!-- RECEIVE ASSET PICKER (owner order 2026-12-11): PUSD, then MUSD,
-             then USDCx — the M3 segmented rail. PUSD + MUSD are BCH
-             CashTokens and ride the SAME BCH address; USDCx lives on Aleo
-             (its receive surface lands with the Aleo account build). -->
-        <Tabs :tab="receiveAsset" :tabs="receiveAssets" @tab-change="receiveAsset = $event" />
+        <!-- ── THE DEFAULT: SHIELDED PUSD (owner ruling 2026-12-13) ──
+             "Receive a Payment" defaults to the SHIELDED pool delivery
+             point in OUR NEW FORMAT — the hush1…/hushtest1… bech32m code
+             (lib/pool/receive-code.js), NOT the transparent BCH address.
+             The transparent + Aleo surfaces moved behind the opt-in
+             "Additional assets" reveal below the address. -->
+        <template v-if="!showAdditionalAssets">
+            <div class="flex-1 flex flex-col pt-[40px] px-[20px] pb-0">
+                <template v-if="deliveryPointCode">
+                    <div class="rounded-full bg-primary text-primary-fg text-[12px] leading-[16px] font-medium tracking-[0.5px] px-[12px] py-[4px] mx-auto mb-[12px]">
+                        SHIELDED PUSD
+                    </div>
+
+                    <QR :value="deliveryPointCode" />
+
+                    <div class="text-[13px] leading-[18px] font-medium text-fg text-center mt-[40px] break-all px-[8px]">
+                        {{deliveryPointCode}}
+                    </div>
+
+                    <div class="mt-[10px] text-center">
+                        <Button v-if="deliveryPointCode" @click.native="copyDeliveryPoint"
+                            :label="deliveryPointCopied ? 'Copied \u2713' : 'Copy'" />
+                    </div>
+
+                    <div class="mt-[10px] text-[12px] font-semibold text-fg-muted text-center">
+                        {{ $t('wallet.shielded-receiving-address') }}
+                    </div>
+
+                    <div class="mt-[6px] text-[11px] font-medium text-fg-muted leading-[16px] text-center px-[24px]">
+                        {{ $t('wallet.receiving-address-note') }}
+                    </div>
+
+                    <!-- The honest rail explainer: this code is for SHIELDED
+                         pool transfers (the envelope rail) — the transparent
+                         rails live in "Additional assets". -->
+                    <div class="mt-[14px] text-[12px] leading-[16px] font-normal text-fg-muted text-center px-[24px]">
+                        Sender, recipient and amount are all masked on-chain.
+                        Other Nito Cash wallets paste this code into a pool
+                        transfer — incoming PUSD lands in Wallet → Nito Cash.
+                    </div>
+
+                    <!-- The manual incoming check (the Wallet panel's exact
+                         pattern): re-runs the passive pool scan on demand. -->
+                    <div v-if="multi6Pool" class="mt-[16px] text-center">
+                        <Button :label="scanBusy ? 'Checking…' : 'Check for incoming PUSD'" :disabled="scanBusy" @click.native="checkIncoming" />
+                        <div v-if="scanReport" class="mt-[6px] text-[11px] font-medium text-fg-muted">{{scanReport}}</div>
+                    </div>
+                </template>
+
+                <!-- The honest not-yet state (the BCH/USDCx tabs' pattern):
+                     no wallet seed → no shielded address. -->
+                <div v-else class="flex-1 flex flex-col items-center justify-center gap-[16px] pt-[48px] px-[24px] pb-[40px]">
+                    <div class="rounded-full bg-secondary text-secondary-fg text-[12px] leading-[16px] font-medium tracking-[0.5px] px-[12px] py-[4px]">
+                        NO WALLET FOUND
+                    </div>
+                    <div class="text-[14px] leading-[20px] font-normal text-fg-muted text-center">
+                        Your shielded receiving address derives from your
+                        wallet — create or restore a wallet first.
+                    </div>
+                </div>
+            </div>
+
+            <!-- THE ADDITIONAL-ASSETS AFFORDANCE (the owner's ruling: "an
+                 option BELOW the address") — the Footer sits under the
+                 address card; collapsed by default, one click reveals the
+                 transparent + Aleo receive surfaces. -->
+            <Footer>
+                <Button @click.native="showAdditionalAssets = true" label="Additional assets ▾" />
+            </Footer>
+        </template>
+
+        <!-- ── THE REVEAL: the additional asset surfaces ── -->
+        <template v-else>
+            <!-- Back to the shielded default (the toggle). -->
+            <div class="pt-[12px] px-[20px] text-center">
+                <button type="button" class="text-[12px] leading-[16px] font-medium text-primary underline" @click="showAdditionalAssets = false">
+                    ▴ Back to shielded PUSD
+                </button>
+            </div>
+
+            <!-- RECEIVE ASSET PICKER (owner order 2026-12-11): PUSD, then MUSD,
+                 then USDCx — the M3 segmented rail. PUSD + MUSD are BCH
+                 CashTokens and ride the SAME BCH address; USDCx lives on Aleo
+                 (its receive surface lands with the Aleo account build). -->
+            <Tabs :tab="receiveAsset" :tabs="receiveAssets" @tab-change="receiveAsset = $event" />
 
         <template v-if="receiveAsset !== 'USDCx'">
             <div class="flex-1 pt-[40px] px-[20px] pb-0">
@@ -216,6 +296,10 @@
                 <Button @click.native="checkUsdcx" :disabled="isAleoBusy" :label="isAleoBusy ? 'Checking…' : 'Check for incoming USDCx'" class="double" />
             </Footer>
         </template>
+        <!-- (closes the USDCx template above; the next one closes the
+             ADDITIONAL-ASSETS reveal wrapper — kept un-indented to spare a
+             ~200-line re-indent diff.) -->
+        </template>
     </Modal>
 </template>
 
@@ -228,6 +312,17 @@ import { Button, Footer, Modal, QR, Tabs } from '@/components'
 
 /* The credits formatter for the gas notice (lib — pure, no wasm). */
 import { formatCredits } from '@/lib/aleo/account.js'
+
+/* THE SHIELDED DEFAULT (owner ruling 2026-12-13): the pool delivery point
+   (the Wallet panel's exact seam) encoded in OUR format — the bech32m
+   hush1…/hushtest1… receive code. Plus the pool registry read (the
+   multi6 gate for the manual incoming check). */
+import { deriveSpendKey } from '@/lib/pool/notes'
+import { deriveDeliveryPoint } from '@/lib/pool/carrier'
+import { encodeReceiveCode } from '@/lib/pool/receive-code'
+import { getPools } from '@/lib/pool/registry.js'
+import { bytesToHex, hexToBytes } from '@/lib/bch/crypto'
+import { formatPusd } from '@/lib/pusd'
 
 export default {
     components: {
@@ -254,6 +349,15 @@ export default {
             shieldStage: 'idle',
             shieldTxid: null,
 
+            /* THE SHIELDED DEFAULT: the reveal toggle (collapsed — the
+               shielded card IS the receive page) + the delivery point +
+               the manual incoming check (the Wallet panel's state). */
+            showAdditionalAssets: false,
+            deliveryPointHex: '',
+            deliveryPointCopied: false,
+            scanBusy: false,
+            scanReport: null,
+
             address: null,
             amount: null,
             loading: false,
@@ -273,6 +377,15 @@ export default {
             'getAddress',
         ]),
 
+        ...mapGetters('profile', [
+            'getMasterSeed',
+            'getNetwork',
+        ]),
+
+        ...mapGetters('pool', [
+            'getShieldedBalance',
+        ]),
+
         ...mapGetters('aleo', [
             'getAleoAddress',
             'getUsdcxBalance',
@@ -283,6 +396,26 @@ export default {
             'getGasState',
             'getCreditsTotalMicro',
         ]),
+
+        /* The SHIELDED receiving address — the delivery point encoded as a
+           network-tagged bech32m code (v1, shielded-only). The Wallet
+           panel's exact computed. HEX IS TERMINATED: only the code renders. */
+        deliveryPointCode() {
+            if (!this.deliveryPointHex) return ''
+
+            try {
+                return encodeReceiveCode(hexToBytes(this.deliveryPointHex), this.getNetwork)
+            } catch (err) {
+                console.error('receive-code encode failed:', err) // eslint-disable-line no-console
+                return ''
+            }
+        },
+
+        /* The multi6 pool on the active network (the manual incoming check
+           is pool-gated — the Wallet panel's exact gate). */
+        multi6Pool() {
+            return getPools(this.getNetwork).filter((pool) => pool.variant === 'bls12381-multi6')[0] || null
+        },
 
         /* The test-mode badge (mainnet shows no badge). */
         isAleoTestnet() {
@@ -505,6 +638,50 @@ export default {
         },
 
         /**
+         * Copy the shielded receiving address (the Wallet panel's exact
+         * method — the SeedVault copy idiom).
+         */
+        copyDeliveryPoint() {
+            if (!this.deliveryPointCode) return
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(this.deliveryPointCode).catch(() => {})
+            }
+
+            this.deliveryPointCopied = true
+
+            setTimeout(() => { this.deliveryPointCopied = false }, 2000)
+        },
+
+        /**
+         * The manual incoming-note check (the Wallet panel's exact method):
+         * re-runs the passive pool scan so a recipient sitting on the
+         * receive page sees a landed transfer. The store surfaces any
+         * error; the report line is the success feedback.
+         */
+        async checkIncoming() {
+            if (this.scanBusy || !this.multi6Pool) return
+
+            this.scanBusy = true
+            this.scanReport = null
+
+            try {
+                const res = await this.$store.dispatch('pool/scanPool', { poolId: this.multi6Pool.id })
+
+                if (res && typeof res === 'object') {
+                    this.scanReport = res.received > 0
+                        ? `${res.received} new note${res.received === 1 ? '' : 's'} received — balance ${formatPusd(this.getShieldedBalance)} PUSD`
+                        : `Up to date — no new notes (${res.actions} pool action${res.actions === 1 ? '' : 's'} scanned)`
+                }
+            } catch (err) {
+                /* The scan error was displayed by the store (displayError). */
+                console.error('Incoming check failed:', err) // eslint-disable-line no-console
+            } finally {
+                this.scanBusy = false
+            }
+        },
+
+        /**
          * Copy Address
          */
         copyAddress() {
@@ -517,9 +694,25 @@ export default {
             this.displayNotification('Link copied to clipboard')
         },
     },
-    created: function () {
+    created: async function () {
         /* Open a real-time blockchain connection. */
         this.openConn()
+
+        /* Derive the pool DELIVERY POINT (the shielded receiving address —
+           lib/pool/carrier.js) from the SAME domain-separated pool key the
+           scan + action flows use (the Wallet panel's exact guarded block).
+           Guarded independently — a derivation failure never blocks the
+           receive surface (the honest empty state renders instead). */
+        if (this.getMasterSeed) {
+            try {
+                const spendKey = deriveSpendKey(hexToBytes(this.getMasterSeed))
+
+                this.deliveryPointHex = bytesToHex(await deriveDeliveryPoint(spendKey))
+            } catch (err) {
+                console.error('Delivery point derivation failed:', err) // eslint-disable-line no-console
+                this.deliveryPointHex = ''
+            }
+        }
     },
     mounted: function () {
         /* The USDCx tab derives the Aleo account on demand (never at boot —

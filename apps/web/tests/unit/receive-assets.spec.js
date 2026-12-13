@@ -1,10 +1,11 @@
 // apps/web/tests/unit/receive-assets.spec.js
 //
-// The Receive view's asset picker (owner order 2026-12-11): PUSD, then MUSD,
-// then USDCx. PUSD + MUSD are BCH CashTokens and ride the SAME BCH address
-// (QR + address + copy unchanged); USDCx shows the honest not-yet state
-// (Aleo account support is the next Aleo build) with NO address surfaces.
-// Same real-facade mount pattern as metamask-settings.spec.js.
+// The Receive view (owner rulings 2026-12-11 + 2026-12-13): the page
+// DEFAULTS to the SHIELDED PUSD card — the pool delivery point in OUR new
+// hush1…/hushtest1… bech32m format (NOT the transparent BCH address); the
+// transparent PUSD/MUSD + Aleo USDCx surfaces live behind the opt-in
+// "Additional assets" reveal below the address. Same real-facade mount
+// pattern as metamask-settings.spec.js.
 
 import { shallowMount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -31,6 +32,7 @@ vi.mock('@/lib/bch/provider.js', () => ({
 }))
 
 import { useStore, getStoreFacade, StoreCompatPlugin, ensureStoreFacade } from '@/store'
+import { decodeReceiveCode } from '@/lib/pool/receive-code'
 import Receive from '@/views/Receive.vue'
 
 const ENTROPY = 'ab'.repeat(32)
@@ -114,6 +116,17 @@ const mountReceive = () => shallowMount(Receive, {
 
 const tabButtons = (wrapper) => wrapper.findAll('nav button')
 
+/* THE ADDITIONAL-ASSETS REVEAL (owner ruling 2026-12-13): the tabs + the
+   transparent card render ONLY after the affordance below the shielded
+   address is clicked. */
+const openAdditional = async (wrapper) => {
+    if (wrapper.vm.showAdditionalAssets) return
+
+    const btn = wrapper.findAll('button').find((b) => b.text().includes('Additional assets'))
+    expect(btn).toBeTruthy()
+    await btn.trigger('click')
+}
+
 /* D1 (owner-ruled 2026-12-12): the collapsed line is STABLECOIN-ONLY —
    the BCH facts live in the opt-in "Also want to accept BCH?" reveal. */
 const collapsedNote = (wrapper) => wrapper.findAll('div')
@@ -152,20 +165,71 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         submitAleoMock.mockReset()
     })
 
-    it('offers exactly PUSD, MUSD then USDCx — in the owner-specified order', () => {
+    it('offers exactly PUSD, MUSD then USDCx behind the additional-assets reveal', async () => {
         const wrapper = mountReceive()
+
+        /* Collapsed by default — the shielded card IS the receive page. */
+        expect(tabButtons(wrapper).length).toBe(0)
+
+        await openAdditional(wrapper)
 
         /* The owner order 2026-12-11: PUSD, MUSD, then USDCx. */
         expect(tabButtons(wrapper).map((b) => b.text())).toEqual(['PUSD', 'MUSD', 'USDCx'])
+
+        /* The back toggle returns to the shielded default. */
+        const back = wrapper.findAll('button').find((b) => b.text().includes('Back to shielded PUSD'))
+        expect(back).toBeTruthy()
+        await back.trigger('click')
+
+        expect(wrapper.vm.showAdditionalAssets).toBe(false)
+        expect(tabButtons(wrapper).length).toBe(0)
     })
 
-    it('defaults to PUSD and shows the BCH address + QR + the stablecoin-only line', () => {
+    it('DEFAULTS to SHIELDED PUSD — the hush code + QR, NO transparent address, NO tabs (owner ruling 2026-12-13)', async () => {
         const wrapper = mountReceive()
 
-        /* Default selection. */
-        expect(wrapper.vm.receiveAsset).toBe('PUSD')
+        /* created() derives the delivery point with REAL crypto (SHA-256 +
+           BabyJub) — poll until it lands (a single flush drain is not
+           enough; the 2s bound matches the suite's waitFor pattern). */
+        const deadline = Date.now() + 2000
+        while (!wrapper.vm.deliveryPointCode && Date.now() < deadline) {
+            await flushPromises()
+        }
 
-        /* The QR + the full BCH address are rendered. */
+        const code = wrapper.vm.deliveryPointCode
+        expect(code).toBeTruthy()
+        expect(code.startsWith('hush1')).toBe(true)
+
+        /* OUR new format round-trips through the REAL codec. */
+        const decoded = decodeReceiveCode(code)
+        expect(decoded.network).toBe(wrapper.vm.getNetwork)
+
+        /* The QR + the ruled verbiage render on the shielded card. */
+        expect(wrapper.find('.qr-stub').exists()).toBe(true)
+        expect(wrapper.text()).toContain('SHIELDED PUSD')
+        expect(wrapper.text()).toContain('wallet.shielded-receiving-address') /* $t identity mock */
+        expect(wrapper.text()).toContain('Sender, recipient and amount are all masked')
+
+        /* NO transparent surface, NO tabs — the transparent BCH address is
+           NOT the default anymore. */
+        expect(wrapper.findAll('div').map((d) => d.text()).some((t) => t.startsWith('bitcoincash:'))).toBe(false)
+        expect(tabButtons(wrapper).length).toBe(0)
+
+        /* The affordance below the address. */
+        const affordance = wrapper.findAll('button').find((b) => b.text().includes('Additional assets'))
+        expect(affordance).toBeTruthy()
+
+        /* Copy flips the label (the Wallet panel idiom). */
+        wrapper.vm.copyDeliveryPoint()
+        expect(wrapper.vm.deliveryPointCopied).toBe(true)
+    })
+
+    it('after the reveal: the transparent PUSD card — BCH address + QR + the stablecoin-only line', async () => {
+        const wrapper = mountReceive()
+        await openAdditional(wrapper)
+
+        /* The (unchanged) transparent PUSD default within the reveal. */
+        expect(wrapper.vm.receiveAsset).toBe('PUSD')
         expect(wrapper.find('.qr-stub').exists()).toBe(true)
 
         const address = wrapper.findAll('div')
@@ -182,6 +246,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
 
     it('D1: the "Also want to accept BCH?" reveal carries the BCH facts, opt-in', async () => {
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
 
         /* The affordance renders collapsed. */
         const affordance = acceptBchButton(wrapper)
@@ -210,6 +275,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
 
     it('MUSD rides the SAME BCH address — the honest v2-coming-soon line (the D2 deferral)', async () => {
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
 
         const pusdAddress = wrapper.findAll('div')
             .map((d) => d.text())
@@ -239,6 +305,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
 
     it('USDCx derives the REAL Aleo account — QR + address + copy + balance check', async () => {
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
 
         /* Opening the USDCx tab triggers initAleo (derivation mocked at the
            lib boundary — the real wasm golden path is aleo-account.spec.js). */
@@ -266,6 +333,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
 
     it('USDCx checkUsdcx surfaces the scanned balance (the Record Scanner pull)', async () => {
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
 
         await tabButtons(wrapper)[2].trigger('click')
         await flushPromises()
@@ -286,6 +354,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         creditsAleoMock.mockResolvedValue({ publicMicro: '10000', privateMicro: '0', recordCount: 0, totalMicro: '10000' })
 
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
         await tabButtons(wrapper)[2].trigger('click')
         await flushPromises()
 
@@ -299,6 +368,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         creditsAleoMock.mockResolvedValue({ publicMicro: '100000', privateMicro: '0', recordCount: 0, totalMicro: '100000' })
 
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
         await tabButtons(wrapper)[2].trigger('click')
         await flushPromises()
 
@@ -313,6 +383,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         creditsAleoMock.mockResolvedValue({ publicMicro: '8997696', privateMicro: '1000000', recordCount: 1, totalMicro: '9997696' })
 
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
         await tabButtons(wrapper)[2].trigger('click')
         await flushPromises()
 
@@ -322,6 +393,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         /* Not-yet-fetched (unknown) also renders no notice. */
         creditsAleoMock.mockResolvedValue(null)
         const wrapper2 = mountReceive()
+        await openAdditional(wrapper2)
         await tabButtons(wrapper2)[2].trigger('click')
         await flushPromises()
 
@@ -331,6 +403,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
 
     it('USDCx scan failures keep the view usable (displayError carries the message)', async () => {
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
 
         await tabButtons(wrapper)[2].trigger('click')
         await flushPromises()
@@ -348,12 +421,14 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
     it('USDCx badges ALEO TESTNET when the app runs on chipnet (the chipnet pattern)', async () => {
         /* Mainnet BCH (profile.net unset) shows NO badge. */
         let wrapper = mountReceive()
+        await openAdditional(wrapper)
         await tabButtons(wrapper)[2].trigger('click')
         await flushPromises()
         expect(wrapper.text()).not.toContain('ALEO TESTNET')
 
         /* Chipnet BCH ⇒ Aleo testnet — the honest test-mode badge. */
         wrapper = mountReceive()
+        await openAdditional(wrapper)
         wrapper.vm.$store.state.profile.net = 'chipnet'
         await tabButtons(wrapper)[2].trigger('click')
         await flushPromises()
@@ -363,6 +438,12 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
 
     it('USDCx without a wallet seed shows the honest NO WALLET FOUND state', async () => {
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
+
+        /* Null the seed AFTER the reveal opens (the transparent card must
+           not render seedless — getAddress would crash; production masks
+           this via the setup gate) but BEFORE the USDCx click so initAleo
+           honestly finds no wallet. */
         wrapper.vm.$store.state.profile.ms = null
 
         await tabButtons(wrapper)[2].trigger('click')
@@ -378,6 +459,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         publicBalanceAleoMock.mockResolvedValue(10_000_000n)
 
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
         await tabButtons(wrapper)[2].trigger('click')
         await flushPromises()
 
@@ -392,6 +474,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         publicBalanceAleoMock.mockResolvedValue(0n)
 
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
         await tabButtons(wrapper)[2].trigger('click')
         await flushPromises()
 
@@ -405,6 +488,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         publicBalanceAleoMock.mockReturnValue(new Promise(() => {}))
 
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
         await tabButtons(wrapper)[2].trigger('click')
         await flushPromises()
 
@@ -419,6 +503,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         submitAleoMock.mockResolvedValue({ id: 'at1shielded' })
 
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
         await tabButtons(wrapper)[2].trigger('click')
         await flushPromises()
 
@@ -451,6 +536,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         creditsAleoMock.mockResolvedValue({ publicMicro: '100', privateMicro: '0', totalMicro: '100' })
 
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
         await tabButtons(wrapper)[2].trigger('click')
         await flushPromises()
 
@@ -470,6 +556,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         scanAleoMock.mockResolvedValue({ balanceMicro: '0', recordCount: 0 })
 
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
         await tabButtons(wrapper)[2].trigger('click')
         await flushPromises()
 
@@ -486,6 +573,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
 
     it('copyAddress still copies the full BCH shareable link', async () => {
         const wrapper = mountReceive()
+        await openAdditional(wrapper)
 
         const address = wrapper.findAll('div')
             .map((d) => d.text())

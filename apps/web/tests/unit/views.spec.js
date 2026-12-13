@@ -485,8 +485,25 @@ describe('views/Receive', () => {
         expect(document.querySelectorAll('textarea').length).toBe(0)
     })
 
-    it('carries the stablecoin-only line + the opt-in BCH reveal (the D1 ruling)', async () => {
+    it('carries the stablecoin-only line + the opt-in BCH reveal (the D1 ruling, inside the additional-assets reveal)', async () => {
         const wrapper = mountView(Receive)
+
+        /* THE SHIELDED DEFAULT (owner ruling 2026-12-13): the receive page
+           opens on the SHIELDED PUSD card — the transparent surfaces render
+           only after the "Additional assets" affordance is clicked. */
+        await waitFor(() => !!wrapper.vm.deliveryPointCode)
+        expect(wrapper.vm.showAdditionalAssets).toBe(false)
+        expect(wrapper.vm.deliveryPointCode.startsWith('hush1')).toBe(true)
+        expect(wrapper.text()).toContain('SHIELDED PUSD')
+        expect(wrapper.text()).not.toContain('there is no separate PUSD address')
+
+        /* Open the additional-assets reveal — the transparent PUSD card
+           with the D1 stablecoin-only line renders inside it. */
+        const reveal = wrapper.findAll('button')
+            .find((b) => b.text().includes('Additional assets'))
+        expect(reveal).toBeTruthy()
+        await reveal.trigger('click')
+
         await waitFor(() => !!wrapper.vm.getAddress('BCH'))
 
         /* The first-time visitor's #1 question: "where is my PUSD
