@@ -51,15 +51,32 @@
                     small amounts of crypto(currency).
                 </p>
 
+                <!-- The three onboarding promises, carrying the shared
+                     inline-SVG icon family (makeover T1 — the emoji era ends):
+                     shield-lock for KEYS, the brand masquerade mark for
+                     PRIVACY, the bolt for ZK speed. -->
                 <ul class="mt-[16px] grid grid-cols-1 sm:grid-cols-3 gap-[10px]">
-                    <li class="rounded-[16px] bg-primary/12 px-[13px] py-[12px] text-[13px] leading-[18px] text-on-primary-container/90">
-                        🔐 Your keys stay on this device — encrypted, never uploaded
+                    <li class="flex items-start gap-[8px] rounded-[16px] bg-primary/12 px-[13px] py-[12px] text-[13px] leading-[18px] text-on-primary-container/90">
+                        <svg class="shrink-0 mt-[1px]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 3l7 2.8v5.4c0 4.3-2.9 7.3-7 8.8-4.1-1.5-7-4.5-7-8.8V5.8L12 3Z" />
+                            <circle cx="12" cy="10" r="1.6" />
+                            <path d="M12 11.6v2.6" />
+                        </svg>
+                        <span>Your keys stay on this device — encrypted, never uploaded</span>
                     </li>
-                    <li class="rounded-[16px] bg-primary/12 px-[13px] py-[12px] text-[13px] leading-[18px] text-on-primary-container/90">
-                        🕶️ Shield stablecoins in the private pool — sender, receiver &amp; amount hidden
+                    <li class="flex items-start gap-[8px] rounded-[16px] bg-primary/12 px-[13px] py-[12px] text-[13px] leading-[18px] text-on-primary-container/90">
+                        <svg class="shrink-0 mt-[1px]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 4C7 4 3.5 6.5 3.5 9.5c0 3 1.5 6 3.5 6.7 2 .7 3-2.2 5-2.2s3 2.9 5 2.2c2-.7 3.5-3.7 3.5-6.7C20.5 6.5 17 4 12 4Z" />
+                            <circle cx="8.8" cy="9.6" r="1.1" fill="currentColor" stroke="none" />
+                            <circle cx="15.2" cy="9.6" r="1.1" fill="currentColor" stroke="none" />
+                        </svg>
+                        <span>Shield stablecoins in the private pool — sender, receiver &amp; amount hidden</span>
                     </li>
-                    <li class="rounded-[16px] bg-primary/12 px-[13px] py-[12px] text-[13px] leading-[18px] text-on-primary-container/90">
-                        ⚡ Payments verify with zero-knowledge proofs, right in your browser
+                    <li class="flex items-start gap-[8px] rounded-[16px] bg-primary/12 px-[13px] py-[12px] text-[13px] leading-[18px] text-on-primary-container/90">
+                        <svg class="shrink-0 mt-[1px]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M13 2 4.5 13.5H10l-1 8.5 8.5-11.5H12l1-8.5Z" />
+                        </svg>
+                        <span>Payments verify with zero-knowledge proofs, right in your browser</span>
                     </li>
                 </ul>
 

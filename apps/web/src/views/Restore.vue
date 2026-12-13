@@ -5,7 +5,14 @@
         <div class="w-full max-w-[560px] md:max-w-[720px] flex-1 flex flex-col items-center justify-center px-[12px] py-[28px] md:px-[24px]">
             <div class="w-full rounded-[28px] bg-primary-container border-0 shadow-[0_3px_14px_rgba(0,0,0,0.18)] p-[22px] md:p-[36px] animate-rise">
                 <div class="flex items-center gap-[12px]">
-                    <span class="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full bg-secondary text-secondary-fg text-[20px] font-medium shrink-0">🔑</span>
+                    <!-- The shared inline-SVG family (makeover T1): the key
+                         glyph replaces the emoji. -->
+                    <span class="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full bg-secondary text-secondary-fg shrink-0">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="7.5" cy="15.5" r="3.8" />
+                            <path d="M10.3 12.7 19 4l1.5 1.5-1.8 1.8 1.5 1.5-2 2-1.5-1.5-2.4 2.4" />
+                        </svg>
+                    </span>
                     <h2 class="text-[22px] md:text-[28px] font-medium text-on-primary-container">Connect with Seed Phrase</h2>
                 </div>
 
@@ -15,10 +22,15 @@
                     wallets are both supported.
                 </p>
 
-                <p class="text-[13px] leading-[18px] mt-[10px] text-warning-text">
-                    ⚠️ Connecting replaces the wallet currently in this app — its balances,
+                <p class="flex items-start gap-[6px] text-[13px] leading-[18px] mt-[10px] text-warning-text">
+                    <svg class="shrink-0 mt-[1px]" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 4 21.5 20H2.5L12 4Z" stroke-linejoin="round" />
+                        <path d="M12 10v4.5" />
+                        <circle cx="12" cy="17.2" r="0.4" fill="currentColor" stroke="none" />
+                    </svg>
+                    <span>Connecting replaces the wallet currently in this app — its balances,
                     history and pool notes are cleared. Back it up first
-                    (Settings → Wallet → Create SeedVault).
+                    (Settings → Wallet → Create SeedVault).</span>
                 </p>
 
                 <textarea
