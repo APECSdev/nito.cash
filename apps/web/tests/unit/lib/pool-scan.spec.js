@@ -605,15 +605,21 @@ describe('pool scan edge + guard paths', () => {
         expect(() => decodePoolAction(binToHex(encodeTransactionBCH(tx)))).toThrow('no verifier genesis input')
     })
 
-    it('registry: getPools/getDefaultPool lookups + malformed pool throws', () => {
+    it('registry: getPools/getDefaultPool lookups + the ARCHIVED role-2 filter + malformed pool throws', () => {
         /* the mainnet list: the legacy demo pool + the v4h Preview v0 pool +
-           the multi6 generation-4 (READ-ONLY — walletProverCompatible false,
-           so the v4h REMAINS the default). */
+           the multi6 generation-4. The role-2 generation is ARCHIVED (the
+           owner's ruling, 2026-12-14) — deprecated entries stay ON RECORD
+           (getPools still lists them) but are INVISIBLE to the defaults:
+           getDefaultPool returns the first NON-deprecated pool (the multi6
+           read-only entry on mainnet). */
         expect(getPools('mainnet').length).toEqual(3)
         expect(getPools('mainnet').some((p) => p.id === 'mainnet-multi6' && p.walletProverCompatible === false)).toBe(true)
-        expect(getDefaultPool('mainnet').id).toEqual('mainnet-role2-pool4-v4h')
+        expect(getDefaultPool('mainnet').id).toEqual('mainnet-multi6')
         expect(getPools('nonexistent-network')).toEqual([])
         expect(getDefaultPool('nonexistent-network')).toBeNull()
+        /* the ARCHIVE filter: every role-2-family entry is deprecated. */
+        expect(getPools('mainnet').filter((p) => (p.id || '').includes('role2') || p.id === 'mainnet-pusd-pool').every((p) => p.deprecated)).toBe(true)
+        expect(getPools('chipnet').filter((p) => (p.shape || '').startsWith('role2') || (p.id || '').startsWith('chipnet-pusd-role2')).every((p) => p.deprecated)).toBe(true)
 
         expect(() => poolAddress({ id: 'bogus', lockingBytecode: 'deadbeef' }, 'chipnet'))
             .toThrow('cannot encode')

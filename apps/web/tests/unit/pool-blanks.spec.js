@@ -115,19 +115,23 @@ describe('lib/pool/registry — the role-2 tagged pool', () => {
         expect(role2.bootstrapNotes).toHaveLength(2)
     })
 
-    it('is LIVE after the Hush proving assets + the web-platform acceptance', () => {
-        /* The browser SHIELD -> TRANSFER -> UNSHIELD passed on chipnet
-           (1ca58773... -> 50644d00... -> f52008f4...) — the flag flips.
-           getProverPool returns the FIRST compatible pool — the registry's
-           head — which is now the chipnet v4h TESTBED (the order-(b) mainnet
-           twin, added 2026-11-29: instant blocks, the rehearsal path); the
-           pool4 v3 + the 2-out tagged original remain compatible behind it. */
+    it('is ARCHIVED (the owner\'s ruling, 2026-12-14) — deprecated + invisible to the enumerations', () => {
+        /* The role-2 generation is 100% superseded by multi6 (the owner,
+           2026-12-14: "immediately remove all mentions of pool/role-2 from
+           our UI/UX"). The pools stay ON RECORD (walletProverCompatible true,
+           status live — their acceptances happened) but carry deprecated:
+           true, which excludes them from EVERY enumeration entry point —
+           getProverPool/getDefaultPool/the Wallet selector. The multi6 pool
+           is the default + the prover pool on both networks. */
         expect(role2.walletProverCompatible).toBe(true)
         expect(role2.status).toBe('live')
-        expect(getProverPool('chipnet').id).toBe('chipnet-role2-pool4-v4h')
-        /* M2 (2026-11-28): the mainnet v4h Preview v0 pool is the mainnet
-           prover pool — the POST-MPC trio mirrored + the store wiring done. */
-        expect(getProverPool('mainnet').id).toBe('mainnet-role2-pool4-v4h')
+        expect(role2.deprecated).toBe(true)
+        expect(getProverPool('chipnet').id).toBe('chipnet-multi6')
+        /* Mainnet: the multi6 pool is READ-ONLY (walletProverCompatible
+           false — the per-pool program constants + the owner-gated
+           acceptance are pending) + the role-2 v4h is archived — so there
+           is NO writable prover pool on mainnet. */
+        expect(getProverPool('mainnet')).toBeNull()
     })
 
     it('the 3-out v3 demo pool is LIVE after its browser acceptance', () => {

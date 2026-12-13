@@ -79,6 +79,9 @@ const POOLS = {
     mainnet: [
         {
             id: 'mainnet-role2-pool4-v4h',
+            /* ARCHIVED (the owner's ruling, 2026-12-14): the role-2 generation is
+               100% superseded by multi6 — never a work item, never a UI surface. */
+            deprecated: true,
             name: 'ParyonUSD shielded pool — Preview v0 (the holdings architecture)',
             network: 'mainnet',
             variant: 'v4h',
@@ -150,6 +153,9 @@ const POOLS = {
         },
         {
             id: 'mainnet-pusd-pool',
+            /* ARCHIVED (the owner's ruling, 2026-12-14): the role-2 generation is
+               100% superseded by multi6 — never a work item, never a UI surface. */
+            deprecated: true,
             name: 'Mainnet PUSD pool (demo)',
             lockingBytecode: 'aa20a8d375c44dfa07ab5b3a7773e69e608fc307d188be00f5308813ef80989a47b987',
             assetCategory: '2469acc5afa4b10cb5b5c04afb89c3a3ffd61c5da9c01e26d00951cae2a02544',
@@ -201,6 +207,9 @@ const POOLS = {
     chipnet: [
         {
             id: 'chipnet-role2-pool4-v4h',
+            /* ARCHIVED (the owner's ruling, 2026-12-14): the role-2 generation is
+               100% superseded by multi6 — never a work item, never a UI surface. */
+            deprecated: true,
             name: 'Chipnet PUSD pool — v4h (the C-architecture TESTBED that matches the mainnet product)',
             network: 'chipnet',
             variant: 'v4h',
@@ -261,6 +270,9 @@ const POOLS = {
         },
         {
             id: 'chipnet-role2-pool4-v3',
+            /* ARCHIVED (the owner's ruling, 2026-12-14): the role-2 generation is
+               100% superseded by multi6 — never a work item, never a UI surface. */
+            deprecated: true,
             name: 'Chipnet PUSD pool — role-2 v3 (pool4: the nullifier SMT + the deposit path)',
             network: 'chipnet',
             variant: 'v3',
@@ -351,6 +363,9 @@ const POOLS = {
         },
         {
             id: 'chipnet-pusd-role2',
+            /* ARCHIVED (the owner's ruling, 2026-12-14): the role-2 generation is
+               100% superseded by multi6 — never a work item, never a UI surface. */
+            deprecated: true,
             name: 'Chipnet PUSD pool — role-2 tagged (permissionless blanks)',
             network: 'chipnet',
             lockingBytecode: 'aa203e40b64cff154d4b3305e8c8cc4e3174bc595ad74342a8445a9a7798b7be3a2987',
@@ -399,6 +414,9 @@ const POOLS = {
         },
         {
             id: 'chipnet-pusd-role2-3out',
+            /* ARCHIVED (the owner's ruling, 2026-12-14): the role-2 generation is
+               100% superseded by multi6 — never a work item, never a UI surface. */
+            deprecated: true,
             name: 'Chipnet PUSD pool — role-2 3-out v3 (notes management demo)',
             network: 'chipnet',
             lockingBytecode: 'aa204a6ce339fb62b7b2ebb502c9bf642d3221620e6f5ded619ce8a39110e35182ea87',
@@ -579,6 +597,9 @@ const POOLS = {
         },
         {
             id: 'chipnet-pusd-role2-bls12381',
+            /* ARCHIVED (the owner's ruling, 2026-12-14): the role-2 generation is
+               100% superseded by multi6 — never a work item, never a UI surface. */
+            deprecated: true,
             name: 'Chipnet PUSD pool — BLS12-381 role-2 six-input (the BN254 migration target)',
             network: 'chipnet',
             variant: 'bls12381',
@@ -705,7 +726,7 @@ export function getNoteMailbox(networkId) {
 
 /* The DEFAULT pool for a network (first entry; the wallet's scan target). */
 export function getDefaultPool(networkId) {
-    return (POOLS[networkId] || [])[0] || null
+    return (POOLS[networkId] || []).find((pool) => !pool.deprecated) || null
 }
 
 /*
@@ -720,8 +741,11 @@ export function getDefaultPool(networkId) {
  * THIS, never on getPools() — a pool flips its entry's flag and the flows
  * light up with no further code change.
  */
+/* The deprecated filter is enforced at EVERY enumeration entry point (the
+   owner's archive ruling, 2026-12-14): archived pools are invisible to the
+   UI selectors, the scan defaults, and the prover gate. */
 export function getProverPool(networkId) {
-    return (POOLS[networkId] || []).find((pool) => pool.walletProverCompatible === true) || null
+    return (POOLS[networkId] || []).find((pool) => pool.walletProverCompatible === true && !pool.deprecated) || null
 }
 
 /* A pool's full covenant locking bytecode as bytes. */

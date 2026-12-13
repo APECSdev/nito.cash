@@ -872,19 +872,20 @@ describe('views/Wallet', () => {
         expect(wrapper.text()).toContain('your regular BCH address')
     })
 
-    it('B3 — the SHIELDED wallet runs a PASSIVE pool scan on mount (the receive leg)', async () => {
-        /* The registry mock has NO mailbox (getNoteMailbox -> null) — the
-           scan runs the mailbox-less path against the REAL scan engine +
-           the mocked cluster (empty history -> zero actions). */
+    it('B3 — the SHIELDED wallet runs NO passive role-2 scan on mount (the ARCHIVED generation is invisible)', async () => {
+        /* The role-2 generation is ARCHIVED (the owner's ruling, 2026-12-14:
+           "immediately remove all mentions of pool/role-2 from our UI/UX") —
+           the REAL registry (this mount does not mock getPools) has every
+           role-2-family pool deprecated, so role2Pools is EMPTY, the
+           selector lands on NO pool, and the mount-time passive scan (the
+           role-2 receive leg) never dispatches. The multi6 panel warms its
+           own scan separately. */
         const wrapper = mountView(Wallet)
+        await new Promise((r) => setTimeout(r, 150))
 
-        /* The scan checkpoint appears: the passive scan COMPLETED. */
-        const ok = await waitFor(() => {
-            const scan = getStoreFacade().state.pool.scan
-            return scan && scan.actionCount === 0
-        }, 15000)
-
-        expect(ok).toBe(true)
+        expect(wrapper.vm.role2Pools).toEqual([])
+        expect(wrapper.vm.role2PoolId).toBeNull()
+        expect(getStoreFacade().state.pool.scan).toBe(null) /* no passive scan fired */
     })
 
     it('SHIELD-first on the v4h (Preview v0) pool ALSO dispatches the DEPOSIT plumbing', async () => {

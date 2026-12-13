@@ -364,7 +364,7 @@
         <!-- ONE product verb everywhere: SHIELD is what first users look for.
              The v3 pools dispatch the technical 'deposit' action under the
              hood (the empty-genesis onboarding); the label stays 'Shield'. -->
-        <Footer v-if="wallet.id === 'nito-cash'">
+        <Footer v-if="wallet.id === 'nito-cash' && role2Pool">
             <Button @click.native="toggleAction('Shield')" label="Shield" />
             <Button @click.native="toggleAction('Transfer')" label="Transfer" />
             <Button @click.native="toggleAction('Unshield')" label="Unshield" />
@@ -535,12 +535,13 @@ export default {
             return getProverPool(this.getNetwork)
         },
 
-        /* Every role-2 tagged pool on the active network (the pool
-           selector's options — the 2-out accepted pool and the 3-out v3
-           notes-management demo): tagged by its shape, or by the role-2 id
-           family for entries predating the shape field. */
+        /* Every role-2 tagged pool on the active network — ARCHIVED
+           (the owner's ruling, 2026-12-14: the role-2 generation is 100%
+           superseded by multi6): the deprecated filter empties this list,
+           which collapses EVERY role-2 section below (they all guard on
+           role2Pool). The multi6 panel is the pool surface now. */
         role2Pools() {
-            return getPools(this.getNetwork).filter((pool) => (pool.shape || '').startsWith('role2') || (pool.id || '').startsWith('chipnet-pusd-role2'))
+            return getPools(this.getNetwork).filter((pool) => !pool.deprecated && ((pool.shape || '').startsWith('role2') || (pool.id || '').startsWith('chipnet-pusd-role2')))
         },
 
         /* The SELECTED role-2 pool — drives the blank inventory, the vending
