@@ -503,7 +503,7 @@ Items on the **immediate roadmap** (informed by a feature-parity review of the S
   AFTER the ETH send flow (eth_sendTransaction — the natural v2 of the MetaMask integration).
 
 
-## CURRENT MISSION (2026-12-15, overnight — LIVE) — THE MULTI6 ENVELOPE: TRANCHES 1+1b+2+3 ALL GREEN + PUSHED; TRANCHE 4 (THE CHIPNET DEPLOY) IN FLIGHT — the deploy script is written + scp'd, the funding wallet verified (502,477 plain sats ≥ the ~310k need); next: deploy → generate the client constants → the registry entry → the live five-class matrix → the DESTRUCTIVE-RESTORE acceptance → notify Hush AFTER with receipts
+## CURRENT MISSION (2026-12-15, the overnight run — COMPLETE: THE ENVELOPE IS LIVE END-TO-END) — THE MULTI6 ENV POOL IS DEPLOYED + THE EIGHT-LEG ACCEPTANCE PASSED ON CHAIN + THE REGISTRY FLIP IS COMMITTED (115504c): every action its own Chrome session; the five-class matrix DS/DE/T/E/U all confirmed (blocks 372,651-372,665), breceive (B recovers BY SCAN from the on-chain envelope), THE DESTRUCTIVE-RESTORE (seed-only, EVERY note back, exact oracle), bcheck (B resumes across sessions). THE WALLET'S CHIPNET POOL IS NOW THE ENVELOPE POOL. Remaining: the Hush notification AFTER the owner reviews (the receipt doc is DRAFTED, not pushed), the mainnet env pool (owner GO), the queued tranches.
 
 **THE ENVELOPE RULING — FINAL (the owner, 2026-12-14: "YES! THIS IS THE ONLY
 PATH WE WILL PURSUE — FORGET ABOUT EVERYTHING ELSE"):** THE COVENANT-REVISION
@@ -597,20 +597,51 @@ over BYTE-IDENTICAL.
    our-multi6.fixtures.json node pool-deploy-multi6-env.mjs --network chipnet
    --float 300000` (writes bls-pool-multi6-env-state.json +
    pool-build-multi6-env-<category>.json).
+6. **TRANCHE 4 EXECUTED (2026-12-15):** the deploy DRY-RAN green then
+   BROADCAST + CONFIRMED — anchor/category
+   `a7c68a3ced4e78bb62a847b1a26099e4b596f64f7b25574a8be6338b7c24c26b`,
+   mint `2878b8678384b348c42ff048b2aaf363f7f4bdaabcb1c1f70b98e72adec4bddd`,
+   deploy `a606d2be06bc371aeb7e0faec308d0550ebd0e73eafbc09162ce68b631a7ca34`
+   (733 B) — ALL THREE IN BLOCK 372,625. The funding wallet spent 2 UTXOs
+   (372,216 sats), the float landed 300,000 at deploy:6.
+7. **TRANCHE 4b — the acceptance driver (`21debdf`):**
+   `scripts/env-browser-accept.mjs` (the m6 driver's envelope fork) + the
+   two live-run fixes that rode the flip commit (`115504c`): the restore's
+   detached-Frame retry (the app reload races the waitForFunction) + the
+   static server's decodeURIComponent URIError fallback (a raw-'%' request
+   URL killed the first breceive attempt).
+8. **THE EIGHT-LEG ACCEPTANCE — ALL GREEN ON CHAIN (the cross matrix, every
+   leg its own Chrome session, funding self-serve: the mint key's tPUSD
+   sends + the faucet):** DS `b7ac09c4…` @372,651 · DE `5e37bb89…` @372,654 ·
+   T `6c678998…` @372,657 · E `1233c076…` @372,661 · U `b01f96ef…` @372,665
+   (300 FT paid publicly) · **breceive: B restored seed-only in a FRESH
+   session and RECEIVED BY SCAN — the panel's scanPool trial-decrypts the E's
+   packet from the CONFIRMED action tx (1 note, 300 FT, sealed present; no
+   recordNote, no out-of-band path)** · **wipe: THE DESTRUCTIVE-RESTORE —
+   'vuex' wiped whole (14,111 B → 0), a REAL reload, seed-only restore, the
+   scan returned EVERY note (14 notes, values + spend-state EXACT vs the
+   pre-wipe oracle; in-pool BCH 9,000; sealed re-formed)** · bcheck: B's
+   received note resumed across the session break (1 note, 1 unspent). THE
+   E's m6Outbox stayed EMPTY ✓ (delivery ATOMIC — the retirement pin held
+   live). The envelope byte-verified ON-CHAIN: the DS's input-6 scriptSig is
+   exactly 653 B, head `4d5d02` (pushdata2 605), magic `NE02`, ver `01`,
+   three packets, the H-redeem embedding the deployed category's LE form.
+   The full record: scripts/.env-accept/acceptance.json (VM) — 8 results.
+9. **THE FLIP (`115504c`, gated 139 files / 1,379 tests green, statements
+   89.89% / lines 91.79% on namecheap-idle):** the chipnet-multi6-env entry
+   is FIRST + walletProverCompatible: true + status: 'live' — the panel's
+   pool, getDefaultPool + getProverPool. The specs retargeted: the U
+   end-to-end test seeds OWN-OWNER notes (the packet builder refuses foreign
+   owners — the honest contract), the gate test flips the env pool in-test,
+   the envelope + blanks specs pin the LIVE state.
 
-**AFTER THE DEPLOY (the remaining order):** (a) copy the build record to the
-dev host → `node scripts/gen-multi6-env-program.mjs <record> <category>` →
-commit the generated `multi6/program-env.js`; (b) the registry entry
-`chipnet-multi6-env` (variant bls12381-multi6, `program: 'multi6-env'`,
-`envelope: true`, `walletProverCompatible: true`, depCategory per the test
-asset, poolScripthash + genesisStateCommitment from the state file) — the
-Wallet panel's pool selector picks it up; (c) THE LIVE FIVE-CLASS MATRIX
-(DS → DE → T → E → U cross-wallet) through the wallet UI, every txid recorded
-— the m6-browser-accept driver pattern (restore → submit → prove ~20 s →
-confirm poll; the NODE-POLL loop per action, never one long waitForFunction);
-(d) THE DESTRUCTIVE-RESTORE ACCEPTANCE: fund → shield → transfer cross-wallet →
-WIPE ALL STORAGE → seed-only restore → scan → EVERY note back (sent AND
-received) → spend; (e) notify Hush AFTER, with receipts.
+**AFTER THE DEPLOY — ALL DONE (a-e above all executed + green, tranches 6-9).**
+The remaining order: (1) the Hush notification — the receipt doc is DRAFTED
+in the hushyourmoney checkout but NOT pushed (the owner reviews first: "notify
+Hush AFTER with receipts" is satisfied by having the receipts ready); (2) the
+MAINNET env pool — a fresh category deploy + the same acceptance, OWNER GO
+required; (3) the queued tranches (the PQAI fleet surface, the Aleo receive-page
+redesign, the responsive pass, T-D when the owner has BCH).
 
 **THE ENVELOPE LANDMINES (all measured, do not re-learn):**
 - `Array.prototype.flat` does NOT flatten TypedArrays (the payload came out 8 B
@@ -638,6 +669,18 @@ received) → spend; (e) notify Hush AFTER, with receipts.
 - The deployed-generation oracles stay byte-pinned (the original
   pool-{build,test,sweep,redteam,deploy}-multi6.mjs are never edited — the env
   variants are separate files).
+- **The three overnight live-run landmines:** (1) a puppeteer waitForFunction
+  bound across the restore's app-RELOAD throws 'detached Frame' — retry the
+  wait (it re-binds to the new main frame); (2) decodeURIComponent on a raw-'%'
+  request URL throws URIError — the static server must fall back raw; (3) an
+  rsync --delete of the tree WIPES the VM's ~/apps/nito.cash/.secrets (it is
+  INSIDE the synced path but lives outside the dev-host repo) — the exclude
+  '--exclude .secrets' is mandatory + re-copy the files after any miss.
+- The funding recipe (all self-serve): the mint key
+  (.secrets/pusd-shielded-pool-chipnet-mint.json — ~59.97M tPUSD left) needs a
+  faucet claim before the token sends (it was down to 9.8k plain sats);
+  send-tpusd.mjs --amount 1000/500 --token-sats 80000 --bch 0 lands the exact
+  DS/DE shapes; the T's ≥191k plain UTXO at A came from the old faucet claims.
 
 **Heavy compute** (circuit compile, Groth16 setup, proving, benchmarks) runs ONLY on the
 dedicated `bch-infra` VPS — never the dev host.
