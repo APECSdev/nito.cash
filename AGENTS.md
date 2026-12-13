@@ -503,6 +503,64 @@ Items on the **immediate roadmap** (informed by a feature-parity review of the S
   AFTER the ETH send flow (eth_sendTransaction — the natural v2 of the MetaMask integration).
 
 
+## CURRENT MISSION (2026-12-15b, session end — THE UI/UX MAKEOVER LANE) — the owner's 9-ruling makeover is LIVE ON nito.cash THROUGH CYCLE 8 + THE HUSH SHIELDED RECEIVING ADDRESS (v1) IS SHIPPED (`15dc44b`); the role-2 UI retirement is COMPLETE (`1200a9f`); the language selector is LIVE (`5492950`); NEXT: the i18n tranches, the D1–D5 receive rulings, the PQAI fleet surface
+
+FULL HANDOFF: read `docs/SESSION-HANDOFF-2026-12-15-UIUX-MAKEOVER-HUSH-ADDRESS.md` FIRST in
+any session touching the web UI, the pool receive UX, or i18n. It carries the commit chain,
+the Hush address format spec (sender-facing), the role-2 retirement record, the i18n wiring
+pattern, the Cashonize "two formats" answer, the v2 unified design + its three owed rulings,
+and the next-session queue.
+
+- **THE 9 RULINGS** (the owner): original SVG art (rocketman retired); 11px text floor;
+  persistent nav; full i18n x5; all colors tokenized; Wallet.vue to the multi6 design
+  ("BLANKS DO NOT EXIST ANYMORE"); commit+push per cycle for LIVE review; Wallet.vue safe;
+  the script freeze is LIFTED (the envelope lane's work is COMPLETE — their registry flip
+  `115504c`, mainnet DEFERRED FOR FUNDS per their `f893579`). All UI/UX is THIS lane's now.
+  The chain (all CI-green): `eb5e171` nav -> `9b1252c` masquerade hero + brand tokens ->
+  `c9de8bd` 11px floor -> `e3a791f` History M3 -> `edbcf92`/`3dd4f4a` Dashboard hero ->
+  `a44855a`/`2d213f1` SVG icon families -> `2007cf7` the Concierge flex-scroll fix (the
+  App.vue page wrapper MUST BE `flex flex-col` — `flex-1` alone reverts children to block
+  layout and clips) -> `8ea7d3d`/`a216e0a` the motion layer (dialogIn via ONE CSS rule
+  keyed off `.popup.active`; rise+stagger, reduced-motion safe).
+- **THE HUSH SHIELDED RECEIVING ADDRESS (v1, `15dc44b`)**: the raw 64-hex delivery point is
+  RETIRED everywhere (hex TERMINATED by owner order — the E-class send rejects it with a
+  named error; the display + Copy show ONLY the code). Format: **bech32m (BIP-350)**, HRP
+  **`hush` (mainnet) / `hushtest` (chipnet)** — the network tag (the dp bytes are
+  network-agnostic; a wrong-network code fails with a NAMED error), **version byte 0x01**
+  (unknown versions fail LOUDLY; **v2 unified ships as 0x02 under the SAME HRP — additive**),
+  TLV `[01][02][20]dp(32B)` — type 0x01 reserved for the v2 transparent leg. Codec:
+  `apps/web/src/lib/pool/receive-code.js` (ZERO new deps; encode/decode/verifyBech32m);
+  bytes in the core — carrier/envelope/store seam UNTOUCHED (the store still takes hex dp).
+  Label (ruled verbiage, i18n x5): "Your shielded receiving address". Golden vector:
+  `hush1qypzp88dv0nn9cqfyr2new7ar52y79l8n99kykd89ppzcusr4a386aurr3z3sh` (+ the hushtest
+  twin) pinned to the real acceptance dp. Spec: all 7 official BIP-350 valid + all 14
+  invalid vectors. Suite at ship: **140 files / 1,382 tests; 89.91% statements / 91.82%
+  lines** (above the ratchet). LANDMINE: the `$t` spec mock is identity (assert KEYS); the
+  curly apostrophe U+2019 in copy; BIP-350 vectors must be byte-exact (a hand-typed extra
+  'l' fails conformance).
+- **ROLE-2 UI RETIREMENT COMPLETE (`1200a9f`, -669 lines)**: the pool selector, blank
+  inventory, vending, prover gate, Shield/Transfer/Unshield flow + the nito-cash footer are
+  GONE from template AND script. **`checkIncoming` SURVIVES — re-gated to the live multi6
+  pool** (it is the envelope RECEIVE mechanism: the breceive acceptance recovered B's notes
+  BY SCAN). `created()` runs ONE passive scan of the live pool. 11 dead spec tests retired;
+  coverage ROSE.
+- **i18n TRANCHE 1 LIVE (`5492950`)**: Settings -> Language is a LIVE Dropdown (en/de/fr/
+  zh-CN/zh-HK) riding the profile module's pre-existing `l` key + setLocale mutation (the
+  seam the original devs built but never wired); App.vue re-applies the persisted locale at
+  boot. First strings wired x5 (Dashboard quick actions, Settings Basic rows). REMAINING:
+  Send/Receive/History bodies, the popups, the Concierge wing (template + script data).
+- **THE "TWO FORMATS" ANSWER (verified from Cashonize source + libauth + a live encode)**:
+  the BCH wallet q/z pair is ONE address, ONE BIT — CashAddress version-byte type bits
+  `p2pkh` (`q...`) vs `p2pkhWithTokens` (`z...`, libauth type 0010): same hash160, a
+  sender-side "recipient is token-aware" signal with ZERO consensus meaning (Cashonize's
+  receive page `mode: 'bch'|'token'` + `toTokenAddress`). The v2 unified transparent leg
+  SHOULD carry the `z...` form (we are token-aware).
+- **THE v2 UNIFIED ADDRESS** (transparent P2PKH — covers BCH AND CashTokens — + shielded
+  dp, ~103 chars): DEFERRED to the receive-redesign cycle pending the owner's THREE rulings
+  (transparent-leg pinning vs rotation; send-side receiver selection per flow; the z-form)
+  + the **D1-D5 receive-page rulings** (S13.24 of the Zano handoff) — one NEW D-question:
+  transparent token-receive QR in plain `q...` or token-aware `z...` form (rec: `z...`).
+
 ## CURRENT MISSION (2026-12-15, the overnight run — COMPLETE: THE ENVELOPE IS LIVE END-TO-END) — THE MULTI6 ENV POOL IS DEPLOYED + THE EIGHT-LEG ACCEPTANCE PASSED ON CHAIN + THE REGISTRY FLIP IS COMMITTED (115504c): every action its own Chrome session; the five-class matrix DS/DE/T/E/U all confirmed (blocks 372,651-372,665), breceive (B recovers BY SCAN from the on-chain envelope), THE DESTRUCTIVE-RESTORE (seed-only, EVERY note back, exact oracle), bcheck (B resumes across sessions). THE WALLET'S CHIPNET POOL IS NOW THE ENVELOPE POOL. Remaining: the Hush notification AFTER the owner reviews (the receipt doc is DRAFTED, not pushed), the mainnet env pool (owner GO), the queued tranches.
 
 **THE ENVELOPE RULING — FINAL (the owner, 2026-12-14: "YES! THIS IS THE ONLY
