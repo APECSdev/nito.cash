@@ -1,4 +1,4 @@
-# SESSION HANDOFF — 2026-12-15
+# SESSION HANDOFF — 2026-12-13
 # The UI/UX Makeover (the owner's 9 rulings) + THE HUSH SHIELDED RECEIVING ADDRESS (v1)
 
 **READ THIS FIRST in every session that touches the web UI, the pool receive UX, or i18n.**
@@ -9,7 +9,7 @@ design + the rulings it owes, and the next-session queue.
 
 ---
 
-## 1. The mission — the owner's 9 rulings (2026-12-15)
+## 1. The mission — the owner's 9 rulings (2026-12-13)
 
 1. Replace the inherited `rocketman` motif with ORIGINAL SVG art.
 2. Ban ALL sub-10px text (11px floor).
@@ -23,7 +23,7 @@ design + the rulings it owes, and the next-session queue.
    (their work is COMPLETE: the envelope mission + the registry flip `115504c` + the
    mainnet deferral `f893579`).
 
-The "UI/UX is handed off to the other team" line from 2026-12-15's `f893579` is SUPERSEDED:
+The "UI/UX is handed off to the other team" line from 2026-12-13's `f893579` is SUPERSEDED:
 after their completion, ALL UI/UX is THIS lane's again.
 
 ## 2. The commit chain (all CI-green, all live on nito.cash)

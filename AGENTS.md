@@ -503,9 +503,9 @@ Items on the **immediate roadmap** (informed by a feature-parity review of the S
   AFTER the ETH send flow (eth_sendTransaction — the natural v2 of the MetaMask integration).
 
 
-## CURRENT MISSION (2026-12-15b, session end — THE UI/UX MAKEOVER LANE) — the owner's 9-ruling makeover is LIVE ON nito.cash THROUGH CYCLE 8 + THE HUSH SHIELDED RECEIVING ADDRESS (v1) IS SHIPPED (`15dc44b`); the role-2 UI retirement is COMPLETE (`1200a9f`); the language selector is LIVE (`5492950`); NEXT: the i18n tranches, the D1–D5 receive rulings, the PQAI fleet surface
+## CURRENT MISSION (2026-12-13c, session end — THE UI/UX MAKEOVER LANE) — the owner's 9-ruling makeover is LIVE ON nito.cash THROUGH CYCLE 8 + THE HUSH SHIELDED RECEIVING ADDRESS (v1) IS SHIPPED (`15dc44b`); the role-2 UI retirement is COMPLETE (`1200a9f`); the language selector is LIVE (`5492950`); NEXT: the i18n tranches, the D1–D5 receive rulings, the PQAI fleet surface
 
-FULL HANDOFF: read `docs/SESSION-HANDOFF-2026-12-15-UIUX-MAKEOVER-HUSH-ADDRESS.md` FIRST in
+FULL HANDOFF: read `docs/SESSION-HANDOFF-2026-12-13-UIUX-MAKEOVER-HUSH-ADDRESS.md` FIRST in
 any session touching the web UI, the pool receive UX, or i18n. It carries the commit chain,
 the Hush address format spec (sender-facing), the role-2 retirement record, the i18n wiring
 pattern, the Cashonize "two formats" answer, the v2 unified design + its three owed rulings,
