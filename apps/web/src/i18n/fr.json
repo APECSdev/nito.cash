@@ -22,5 +22,10 @@
     },
     "dashboard": {
         "connect": "Connecter un portefeuille tiers"
+    },
+    "wallet": {
+        "shielded-receiving-address": "Votre adresse de réception protégée",
+        "receiving-address-note": "Ceci est votre adresse de réception PROTÉGÉE — partagez-la avec l'expéditeur pour recevoir du PUSD privé. Ce n'est PAS votre adresse BCH (utilisez Réception pour cela).",
+        "recipient-address-label": "Adresse de réception protégée du destinataire"
     }
 }

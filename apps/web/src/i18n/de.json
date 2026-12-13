@@ -22,5 +22,10 @@
     },
     "dashboard": {
         "connect": "Wallet eines Drittanbieters verbinden"
+    },
+    "wallet": {
+        "shielded-receiving-address": "Deine geschützte Empfangsadresse",
+        "receiving-address-note": "Dies ist deine geschützte (Shielded-)Empfangsadresse — teile sie mit dem Sender, um private PUSD zu empfangen. Es ist NICHT deine BCH-Adresse (dafür „Empfangen“ verwenden).",
+        "recipient-address-label": "Geschützte Empfangsadresse des Empfängers"
     }
 }

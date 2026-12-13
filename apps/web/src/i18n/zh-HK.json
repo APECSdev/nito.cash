@@ -22,5 +22,10 @@
     },
     "dashboard": {
         "connect": "連接第三方錢包"
+    },
+    "wallet": {
+        "shielded-receiving-address": "您的私隱保護收款地址",
+        "receiving-address-note": "這是您的私隱保護（Shielded）收款地址——與付款方分享即可接收私隱 PUSD。它不是您的 BCH 地址（請使用「收款」頁面取得）。",
+        "recipient-address-label": "收款方的私隱保護收款地址"
     }
 }

@@ -60,6 +60,7 @@ import { shallowMount } from '@vue/test-utils'
 import { getPools } from '@/lib/pool/registry.js'
 import { categoryLimbs, noteCommitmentMulti6, nullifierMulti6 } from '@/lib/pool/notes-multi6.js'
 import { deriveSpendKey } from '@/lib/pool/notes.js'
+import { encodeReceiveCode } from '@/lib/pool/receive-code.js'
 import {
     ownerPubFromDeliveryPoint, parseDeliveryPoint, deriveDeliveryPoint,
     encryptNoteMulti6, decryptPacketMulti6,
@@ -212,11 +213,24 @@ describe('the multi6 wallet panel', () => {
         await wrapper.vm.submitMulti6()
         expect(wrapper.vm.multi6Error).toContain('raw token amount')
 
-        /* E without a delivery point → the dp error. */
+        /* E without a recipient → the receiving-address error. */
         wrapper.vm.multi6Class = 'E'
         wrapper.vm.multi6Amount = '500'
         await wrapper.vm.submitMulti6()
-        expect(wrapper.vm.multi6Error).toContain("recipient's 64-hex-character delivery point")
+        expect(wrapper.vm.multi6Error).toContain("recipient\u2019s shielded receiving address")
+
+        /* HEX IS TERMINATED (owner's order 2026-12-15): a RAW 64-hex
+           delivery point is no longer a valid recipient — the E-class field
+           accepts ONLY the checksummed bech32m code. */
+        wrapper.vm.multi6TransferTo = '9ced63e732e00920d53cbbdd1d144f17e7994b6259a728422c7203af627d7783'
+        await wrapper.vm.submitMulti6()
+        expect(wrapper.vm.multi6Error).toContain("recipient\u2019s shielded receiving address")
+
+        /* A WRONG-NETWORK code (a mainnet hush1… while this mount is on
+           chipnet) is rejected by the network tag with a NAMED error. */
+        wrapper.vm.multi6TransferTo = encodeReceiveCode(hexToBin('9ced63e732e00920d53cbbdd1d144f17e7994b6259a728422c7203af627d7783'), 'mainnet')
+        await wrapper.vm.submitMulti6()
+        expect(wrapper.vm.multi6Error).toContain('mainnet shielded receiving address')
     })
 
     it('hides the submit behind the registry gate (the honest read-only copy, audit 2026-12-14)', async () => {
@@ -357,7 +371,6 @@ describe('THE ENVELOPE (design v2 — the float-scriptSig carrier)', () => {
         const ownOwner = await ownerPubFromDeliveryPoint(ownDp)
         const recipientSk = 31337n
         const recipientDp = await deriveDeliveryPoint(recipientSk)
-        const recipientDpHex = Array.from(recipientDp, (b) => b.toString(16).padStart(2, '0')).join('')
 
         /* the scan's leaves must match the OWN-OWNER seeded notes (the
            beforeEach default seeds 444-owned cms — the witness checks the
@@ -381,7 +394,7 @@ describe('THE ENVELOPE (design v2 — the float-scriptSig carrier)', () => {
         })
         wrapper.vm.multi6Class = 'E'
         wrapper.vm.multi6Amount = '500'
-        wrapper.vm.multi6TransferTo = recipientDpHex
+        wrapper.vm.multi6TransferTo = encodeReceiveCode(recipientDp, 'chipnet')
         await wrapper.vm.submitMulti6()
 
         expect(wrapper.vm.multi6Error).toBeNull()

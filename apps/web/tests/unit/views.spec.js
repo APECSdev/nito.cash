@@ -741,9 +741,13 @@ describe('views/Wallet', () => {
         const ok = await waitFor(() => wrapper.vm.deliveryPointHex.length === 64, 10000)
 
         expect(ok).toBe(true)
-        expect(wrapper.text()).toContain('Your Nito Cash address')
-        /* The first-time-visitor explanation: WHAT the 64-hex string is. */
-        expect(wrapper.text()).toContain('your SHIELDED payment address')
+        /* The ruled verbiage rides i18n now (the $t mock renders the KEY),
+           and the display is the CHECKSUMMED bech32m HUSH code — the
+           mainnet HRP must appear in the rendered text (HEX TERMINATED). */
+        expect(wrapper.text()).toContain('wallet.shielded-receiving-address')
+        expect(wrapper.text()).toContain('hush1')
+        /* The first-time-visitor explanation (i18n key). */
+        expect(wrapper.text()).toContain('wallet.receiving-address-note')
     })
 
     it('B3 — the SHIELDED wallet runs NO passive role-2 scan on mount (the ARCHIVED generation is invisible)', async () => {

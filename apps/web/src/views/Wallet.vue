@@ -45,27 +45,29 @@
                     the pool below is the live surface.
                 </div>
 
-                <!-- Your shielded payment address — the DELIVERY POINT the
-                     receive-side note detection decrypts against (lib/pool/
-                     carrier.js). Share it out-of-band; the PoC has no
-                     on-chain registry yet. -->
+                <!-- Your shielded receiving address — the delivery point
+                     (lib/pool/carrier.js) encoded as a bech32m HUSH code
+                     (lib/pool/receive-code.js): checksummed, network-tagged
+                     (hush1… on mainnet / hushtest1… on chipnet), and
+                     versioned for the future unified format. Share it
+                     out-of-band; the PoC has no on-chain registry yet.
+                     HEX IS TERMINATED (owner's order 2026-12-15): this is
+                     the ONLY form shown and the ONLY form accepted. -->
                 <div class="mt-[16px]">
                     <div class="text-[12px] font-semibold text-fg-muted">
-                        Your Nito Cash address (delivery point)
+                        {{ $t('wallet.shielded-receiving-address') }}
                     </div>
                     <div class="flex items-center justify-between gap-[8px] mt-[4px]">
                         <div class="text-[12px] font-medium text-fg-muted break-all px-[8px]">
-                            {{deliveryPointHex || '—'}}
+                            {{deliveryPointCode || '—'}}
                         </div>
-                        <Button v-if="deliveryPointHex" @click.native="copyDeliveryPoint"
+                        <Button v-if="deliveryPointCode" @click.native="copyDeliveryPoint"
                             :label="deliveryPointCopied ? 'Copied \u2713' : 'Copy'" />
                     </div>
-                    <!-- What this string IS (first-time visitors have no
-                         idea what a "delivery point" is — make the send/`receive
-                         roles explicit). -->
+                    <!-- What this string IS (the ruled verbiage — the
+                         shielded/BCH receive roles made explicit). -->
                     <div class="mt-[6px] text-[11px] font-medium text-fg-muted leading-[16px]">
-                        This is your SHIELDED payment address — share it with the sender to receive
-                        private PUSD. It is NOT your BCH address (use Receive for that).
+                        {{ $t('wallet.receiving-address-note') }}
                     </div>
                     <!-- The manual incoming check: re-runs the passive scan (the
                          chain walk + the mailbox fetch) on demand — the
@@ -143,11 +145,11 @@
 
                 <template v-if="multi6Class === 'E'">
                     <label class="block mt-[12px] text-[12px] font-semibold text-fg-muted">
-                        Recipient Nito Cash address (their delivery point)
+                        {{ $t('wallet.recipient-address-label') }}
                     </label>
                     <input v-model="multi6TransferTo" type="text" spellcheck="false"
                         :disabled="multi6Busy"
-                        placeholder="64 hex characters"
+                        placeholder="hush1… / hushtest1…"
                         class="mt-[4px] w-full rounded-[8px] border border-input-border bg-input-bg px-[10px] py-[8px] text-[12px] font-semibold text-fg break-all" />
                 </template>
 
@@ -262,6 +264,7 @@ import { getPools, getProverPool } from '@/lib/pool/registry.js'
 import { getCluster } from '@/lib/bch/provider'
 import { deriveSpendKey } from '@/lib/pool/notes'
 import { deriveDeliveryPoint } from '@/lib/pool/carrier'
+import { encodeReceiveCode, decodeReceiveCode } from '@/lib/pool/receive-code'
 import { bytesToHex, hexToBytes } from '@/lib/bch/crypto'
 import { formatPusd } from '@/lib/pusd'
 
@@ -389,6 +392,20 @@ export default {
 
         /* Every multi6 pool on the active network (chipnet: the acceptance
            target; mainnet: read-only until its own acceptance). */
+        /* The shielded receiving address — the delivery point encoded as a
+           network-tagged bech32m code (v1, shielded-only). HEX IS TERMINATED:
+           the raw 64-hex form is no longer displayed anywhere. */
+        deliveryPointCode() {
+            if (!this.deliveryPointHex) return ''
+
+            try {
+                return encodeReceiveCode(hexToBytes(this.deliveryPointHex), this.getNetwork)
+            } catch (err) {
+                console.error('receive-code encode failed:', err) // eslint-disable-line no-console
+                return ''
+            }
+        },
+
         multi6Pools() {
             return getPools(this.getNetwork).filter((pool) => pool.variant === 'bls12381-multi6')
         },
@@ -476,11 +493,29 @@ export default {
                 return
             }
 
-            if (this.multi6Class === 'E' &&
-                !/^[0-9a-fA-F]{64}$/.test(String(this.multi6TransferTo || '').trim().replace(/^0x/, ''))) {
-                this.multi6Error = "Enter the recipient's 64-hex-character delivery point."
+            /* The E-class recipient: ONLY the checksummed shielded receiving
+               address (bech32m — lib/pool/receive-code.js). HEX IS TERMINATED
+               (owner's order 2026-12-15): raw 64-hex strings are rejected
+               here, and the decode enforces the NETWORK TAG — a hushtest1…
+               code pasted on mainnet (or the reverse) fails with a
+               named-network error instead of a silent wrong-chain send. */
+            let recipientDpHex = null
+            if (this.multi6Class === 'E') {
+                try {
+                    const decoded = decodeReceiveCode(String(this.multi6TransferTo || ''))
 
-                return
+                    if (decoded.network !== this.getNetwork) {
+                        this.multi6Error = `That is a ${decoded.network} shielded receiving address — you are on ${this.getNetwork}.`
+
+                        return
+                    }
+
+                    recipientDpHex = bytesToHex(decoded.deliveryPoint)
+                } catch (err) {
+                    this.multi6Error = 'Enter the recipient\u2019s shielded receiving address (a hush1\u2026 code).'
+
+                    return
+                }
             }
 
             /* The registry gate — the local validation above is user
@@ -498,7 +533,7 @@ export default {
                     /* T's input is BCH; every other class's is token units. */
                     amount: this.multi6Class === 'T' ? 0n : parsed,
                     bchAmount: this.multi6Class === 'T' ? parsed : 0n,
-                    recipientDeliveryPoint: this.multi6Class === 'E' ? this.multi6TransferTo.trim() : undefined,
+                    recipientDeliveryPoint: this.multi6Class === 'E' ? recipientDpHex : undefined,
                     depCategoryHex: this.multi6Pool.depCategory,
                     onStage: (name, extra) => {
                         this.multi6Stage = extra && extra.actionTxid
@@ -544,12 +579,12 @@ export default {
             }
         },
 
-        /* Copy the delivery point (the SeedVault copy idiom). */
+        /* Copy the shielded receiving address (the SeedVault copy idiom). */
         copyDeliveryPoint() {
-            if (!this.deliveryPointHex) return
+            if (!this.deliveryPointCode) return
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(this.deliveryPointHex).catch(() => {})
+                navigator.clipboard.writeText(this.deliveryPointCode).catch(() => {})
             }
 
             this.deliveryPointCopied = true
