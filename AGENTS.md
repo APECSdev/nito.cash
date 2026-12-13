@@ -1251,8 +1251,21 @@ program 7,671 B `b05052ef…` (+108 B for the Me block); the 4 original tamper g
 6-gate envelope battery verified (push-removed/magic-flipped/version-flipped/redeem-tail/
 oversized ALL REJECTED; the content-swap ACCEPTED — the opacity proof). Build record:
 bench-multi6/pool-build-multi6-env.json. NEW LANDMINE: Array.prototype.flat does NOT
-flatten TypedArrays. NEXT: the full class matrix (the pool-test env variant: DS2/DE/T +
-multi2) + the sweep/red-team env extensions, then the deploy prep.
+flatten TypedArrays.
+**TRANCHE 1b — THE FULL CLASS MATRIX GREEN (2026-12-14, `68a4477`):** pool-test-multi6-env.mjs
+— all SEVEN positive shapes (E transfer-fee, E multi2 zero-flow, T, DS, DS+change, DE, U) with
+THE ENVELOPE push on the float accepted on the real bch-2026 VM in BOTH modes (incl. multi2 —
+the Me check is unconditional, before the dispatch); the DE shape proves THE TOKH SELF-SELECTOR
+(inputs 6-with-push + 7-without share the same env redeem, both clean); the 21-gate original
+rejection battery all bite (byte-stable semantics — the envelope ADDED a check, changed none);
+THE ENVELOPE BATTERY across classes: push-removed (U) / magic-flipped (DS) / redeem-tail (T) /
+oversized (DE) / a-push-smuggled-onto-the-tokH — ALL REJECTED; the content swap — ACCEPTED
+(the opacity window). LANDMINE: a retxIn mutator must return COMPLETE input objects
+({...i, unlockingBytecode}) — a bare {unlockingBytecode} drops the outpoint fields + crashes
+tx encoding. NEXT: the sweep + red-team env re-runs (the two mechanical harness ports — every
+original scenario re-verified under the revised program), then the deploy prep (the chipnet
+category, the pool-deploy env variant, the op tooling with the packet writer), the live
+five-class matrix, the DESTRUCTIVE-RESTORE acceptance, notify Hush AFTER with receipts.
 **THE NEXT TRANCHES,
 IN ORDER:** (1) THE PQAI
 FLEET SURFACE — the tier cards over the queue indicator: the tier-4 card
