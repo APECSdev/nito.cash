@@ -1242,6 +1242,17 @@ client packet format + the scan read — all in OUR pinned build tree
 (g16cs-bench/chunked/bls12-381/bls-native-sound on apecsdev-namecheap; the shared
 tooling now committed to the repo mirror). Tranche order: bench-verify → chipnet deploy →
 five-class matrix → the DESTRUCTIVE-RESTORE acceptance → notify Hush AFTER with receipts.
+**TRANCHE 1 — THE BENCH SMOKE IS GREEN (2026-12-14, pusd-shielded-pool `e90db78`):** the
+envelope artifacts (envelope-multi6.mjs + pool-hook-multi6-env.mjs + pool-build-multi6-env.mjs)
+ran on the real bch-2026 VM — transfer-fee/deposit-spawn/unshield ALL ACCEPTED in both
+modes with the SAME fixtures + proofs (the witness is envelope-blind in practice), the
+envelope push riding the float (653-B unlocking, op cost 2,514 of 555,200); the revised
+program 7,671 B `b05052ef…` (+108 B for the Me block); the 4 original tamper gates + the
+6-gate envelope battery verified (push-removed/magic-flipped/version-flipped/redeem-tail/
+oversized ALL REJECTED; the content-swap ACCEPTED — the opacity proof). Build record:
+bench-multi6/pool-build-multi6-env.json. NEW LANDMINE: Array.prototype.flat does NOT
+flatten TypedArrays. NEXT: the full class matrix (the pool-test env variant: DS2/DE/T +
+multi2) + the sweep/red-team env extensions, then the deploy prep.
 **THE NEXT TRANCHES,
 IN ORDER:** (1) THE PQAI
 FLEET SURFACE — the tier cards over the queue indicator: the tier-4 card
