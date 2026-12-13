@@ -38,7 +38,7 @@
                          fill-current are REQUIRED — the compiled cog carries NO
                          embedded fills, so its paths default to BLACK and the
                          button was INVISIBLE in dark mode (live-user report
-                         2026-12-15). The Header back-icon pattern. -->
+                         2026-12-13). The Header back-icon pattern. -->
                     <button @click="loadSettings" aria-label="Settings" class="cursor-pointer bg-transparent text-fg hover:opacity-70 transition-opacity [&_svg]:fill-current">
                         <svgicon icon="cog" width="22" height="22" :fill="false" :original="true"></svgicon>
                     </button>
