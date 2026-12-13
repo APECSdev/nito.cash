@@ -71,9 +71,9 @@
                          chain walk + the mailbox fetch) on demand — the
                          recipient does not need to navigate away + back to
                          see a transfer land. -->
-                    <div v-if="role2Pool" class="mt-[8px]">
+                    <div v-if="multi6Pool" class="mt-[8px]">
                         <Button :label="scanBusy ? 'Checking…' : 'Check for incoming PUSD'"
-                            :disabled="scanBusy || actionBusy"
+                            :disabled="scanBusy"
                             @click.native="checkIncoming" />
                         <div v-if="scanReport" class="mt-[6px] text-[11px] font-medium text-fg-muted">
                             {{scanReport}}
@@ -81,133 +81,10 @@
                     </div>
                 </div>
 
-                <!-- Role-2 tagged pools: the SELECTOR, the selected pool's blank
-                     inventory, vending machine, and the proving-asset gate. -->
-                <div v-if="role2Pool" class="mt-[16px] p-[14px] rounded-[8px] bg-box-bg">
-                    <div v-if="role2Pools.length > 1" class="flex flex-wrap gap-[6px]">
-                        <button v-for="pool in role2Pools" :key="pool.id" type="button"
-                            class="px-[10px] py-[4px] rounded-[6px] text-[11px] font-semibold border transition-colors"
-                            :class="pool.id === role2PoolId ? 'border-primary bg-list-bg text-fg' : 'border-input-border text-fg-muted'"
-                            @click="role2PoolId = pool.id">
-                            {{poolBadge(pool)}}
-                        </button>
-                    </div>
-                    <div class="text-[13px] font-semibold text-fg" :class="{'mt-[10px]': role2Pools.length > 1}">
-                        {{role2Pool.name}}
-                    </div>
-                    <!-- The registry stageLabel renders VERBATIM (the Preview v0
-                         convention — the functional status never shows raw). -->
-                    <div v-if="role2Pool.stageLabel" class="mt-[2px] text-[11px] font-semibold uppercase tracking-wide text-primary">
-                        {{role2Pool.stageLabel}}
-                    </div>
-                    <!-- The BN254 insecure-curve label (the EF 2026-12-06
-                         security notice — the labeling pass): every live
-                         BN254 pool carries the demo-grade marker pending the
-                         BLS12-381 migration. -->
-                    <div v-if="role2Pool.securityNote" class="mt-[4px] text-[11px] font-medium text-warning-text">
-                        {{role2Pool.securityNote}}
-                    </div>
-                    <div class="mt-[6px] flex items-center justify-between text-[12px] font-semibold text-fg-muted">
-                        <span>Blanks held</span>
-                        <span class="text-fg">{{poolBlankInfo ? poolBlankInfo.blanks : '—'}}</span>
-                    </div>
-                    <div class="mt-[4px] flex items-center justify-between text-[12px] font-semibold text-fg-muted">
-                        <span>Actions remaining</span>
-                        <span class="text-fg">{{poolBlankInfo ? poolBlankInfo.actions : '—'}}</span>
-                    </div>
-                    <div v-if="role2Pool.vending" class="mt-[4px] flex items-center justify-between text-[12px] font-semibold text-fg-muted">
-                        <span>Vending price</span>
-                        <span class="text-fg">{{role2Pool.vending.priceSats}} sats / blank</span>
-                    </div>
-                    <div v-if="role2Pool.vending" class="mt-[4px] text-[11px] font-medium text-fg-muted break-all">
-                        Machine {{role2Pool.vending.lockingBytecode}}
-                    </div>
-                    <!-- G5 — the permissionless blank BUY (the visitor path:
-                         receive BCH → buy blanks → shield). One button buys a
-                         full lock's worth (blanksPerLock) from the live
-                         machine; the covenant delivers each blank to THIS
-                         wallet's own locking, no operator signature. -->
-                    <Button
-                        v-if="role2Pool.vending"
-                        class="mt-[10px]"
-                        :label="buyBusy
-                            ? 'Buying…'
-                            : `Buy ${role2Pool.blanksPerLock || 2} blanks — ${(role2Pool.vending.priceSats || 0) * (role2Pool.blanksPerLock || 2)} sats + fee`"
-                        :disabled="buyBusy || actionBusy"
-                        @click.native="buyBlanksFromMachine"
-                    />
-                    <p v-if="!role2Pool.walletProverCompatible" class="mt-[8px] text-[12px] font-semibold text-warning-text leading-[18px]">
-                        {{role2Pool.stageLabel || 'This pool'}} — the proving assets are released +
-                        mirrored (prover.nito.cash); the flows open after the web-platform
-                        acceptance (SHIELD → TRANSFER → UNSHIELD) runs against the live pool —
-                        the funding ask is outstanding.
-                    </p>
-                </div>
-
-                <!-- Action flow (blocker #4): scan → witness → prove → verify
-                     → build → broadcast, against a wallet-prover-compatible
-                     pool (registry.js getProverPool). -->
-                <div v-if="activeAction" class="mt-[24px] p-[14px] rounded-[8px] bg-box-bg">
-                    <div class="text-[15px] font-semibold text-fg">
-                        {{activeAction}}
-                    </div>
-
-                    <p class="text-[13px] leading-[20px] text-fg-muted mt-[8px]">
-                        {{actionDescription}}
-                    </p>
-
-                    <!-- The SHIELD flow's balance context: what the user can
-                         shield RIGHT NOW (the transparent/Naked-Cash balance).
-                         First users need the number before the input. -->
-                    <p v-if="activeAction === 'Shield'" class="mt-[8px] text-[12px] font-semibold text-fg-muted">
-                        Available to shield:
-                        <span class="text-fg">{{pusdBalance}} PUSD</span>
-                        <span class="text-fg-muted font-medium">(your transparent balance)</span>
-                    </p>
-                    <!-- The first-time visitor's "where do I even get PUSD?"
-                         — CashTokens arrive at the regular BCH address. -->
-                    <p v-if="activeAction === 'Shield' && !pusdBalanceRaw" class="mt-[4px] text-[11px] font-medium text-fg-muted leading-[16px]">
-                        No PUSD yet? ParyonUSD (PUSD) is a Bitcoin Cash CashToken — have it sent to
-                        your regular BCH address (Receive screen) and it will show up here.
-                    </p>
-
-                    <label class="block mt-[12px] text-[12px] font-semibold text-fg-muted">
-                        Amount (PUSD)
-                    </label>
-                    <input v-model="actionAmount" type="text" inputmode="decimal"
-                        :disabled="actionBusy"
-                        placeholder="e.g. 1.00"
-                        class="mt-[4px] w-full rounded-[8px] border border-input-border bg-input-bg px-[10px] py-[8px] text-[14px] font-semibold text-fg" />
-
-                    <template v-if="activeAction === 'Transfer'">
-                        <label class="block mt-[12px] text-[12px] font-semibold text-fg-muted">
-                            Recipient Nito Cash address (their delivery point)
-                        </label>
-                        <input v-model="transferTo" type="text" spellcheck="false"
-                            :disabled="actionBusy"
-                            placeholder="64 hex characters"
-                            class="mt-[4px] w-full rounded-[8px] border border-input-border bg-input-bg px-[10px] py-[8px] text-[12px] font-semibold text-fg break-all" />
-                    </template>
-
-                    <p v-if="actionError" class="mt-[10px] text-[12px] font-semibold text-warning-text">
-                        {{actionError}}
-                    </p>
-
-                    <div class="mt-[12px]">
-                        <Button v-if="role2Pool && role2Pool.walletProverCompatible" :label="submitButtonLabel" :disabled="actionBusy" @click.native="submitAction" />
-                        <p v-else class="text-[12px] font-semibold text-warning-text leading-[18px]">
-                            Awaiting the role-2 web-platform acceptance — the pool is byte-exact at the witness level, but the registry flag flips only after the browser SHIELD → TRANSFER → UNSHIELD run.
-                        </p>
-                    </div>
-
-                    <div v-if="actionResult" class="mt-[10px] text-[12px] font-semibold text-fg-muted break-all">
-                        Broadcast — txid {{actionResult}}
-                    </div>
-                </div>
             </div>
 
             <!-- ==================== THE MULTI6 POOL (the fee-from-pool generation) ==================== -->
-            <!-- A DIFFERENT GENERATION from the role-2 pools above: in-pool
+            <!-- A DIFFERENT GENERATION from the ARCHIVED role-2 pools: in-pool
                  BCH is a FIRST-CLASS number (the fee is carved from the
                  actor's OWN in-pool BCH inside the proof) — NO fee input, NO
                  lock, NO blanks; the deposit IS the shield. Five classes. -->
@@ -358,16 +235,7 @@
         </div>
 
         <!-- Per-wallet actions. -->
-        <!-- ONE product verb everywhere: SHIELD is what first users look for.
-             The v3 pools dispatch the technical 'deposit' action under the
-             hood (the empty-genesis onboarding); the label stays 'Shield'. -->
-        <Footer v-if="wallet.id === 'nito-cash' && role2Pool">
-            <Button @click.native="toggleAction('Shield')" label="Shield" />
-            <Button @click.native="toggleAction('Transfer')" label="Transfer" />
-            <Button @click.native="toggleAction('Unshield')" label="Unshield" />
-        </Footer>
-
-        <Footer v-else-if="wallet.id === 'naked-vault'">
+        <Footer v-if="wallet.id === 'naked-vault'">
             <Button @click.native="loadReceive" label="Receive" double />
             <Button @click.native="loadSend" label="Send" double />
         </Footer>
@@ -391,12 +259,11 @@ import { getTokenCategory } from '@/lib/bch/networks'
 /* Import the shielded-pool registry + the pool key material (the same
    domain-separated key the scan + action flows use). */
 import { getPools, getProverPool } from '@/lib/pool/registry.js'
-import { blankSummary } from '@/lib/pool/blanks'
 import { getCluster } from '@/lib/bch/provider'
 import { deriveSpendKey } from '@/lib/pool/notes'
 import { deriveDeliveryPoint } from '@/lib/pool/carrier'
 import { bytesToHex, hexToBytes } from '@/lib/bch/crypto'
-import { formatPusd, parsePusd } from '@/lib/pusd'
+import { formatPusd } from '@/lib/pusd'
 
 /* NOTE (the owner's ruling, 2026-12-14): the Solana surface — the Naked
    Vault's derived SOL account + its mainnet-RPC balance fetch — was REMOVED
@@ -412,12 +279,8 @@ export default {
     data: () => {
         return {
             wallets: WALLETS,
-            activeAction: null,
             bchBalance: null,
             pusdBalanceRaw: null,
-            /* Shielded action flow state (blocker #4). */
-            actionAmount: '',
-            transferTo: '',
             /* The MULTI6 panel (the fee-from-pool generation): the class
                picker + its form state. NO fee input, NO lock, NO blanks. */
             multi6Class: 'DS',
@@ -441,24 +304,14 @@ export default {
             multi6Error: null,
             multi6Result: null,
             multi6Stage: null,
-            actionBusy: false,
-            actionError: null,
-            actionResult: null,
             deliveryPointHex: '',
             deliveryPointCopied: false,
-            poolBlankInfo: null,
-            buyBusy: false,
             /* The manual incoming-note check (the receive-side UX): the
                passive scan runs on mount + route-arrival, but a wallet SITTING
                on the panel never re-scans — the recipient would watch a stale
                balance after a transfer lands. */
             scanBusy: false,
             scanReport: null,
-            /* The selected role-2 pool id (the pool selector). Initialized
-               in created() to the wallet-prover-compatible pool when one
-               exists (the accepted 2-out today), else the newest role-2
-               entry — the 3-out acceptance selects the 3-out pool here. */
-            role2PoolId: null,
         }
     },
     computed: {
@@ -532,28 +385,6 @@ export default {
             return getProverPool(this.getNetwork)
         },
 
-        /* Every role-2 tagged pool on the active network — ARCHIVED
-           (the owner's ruling, 2026-12-14: the role-2 generation is 100%
-           superseded by multi6): the deprecated filter empties this list,
-           which collapses EVERY role-2 section below (they all guard on
-           role2Pool). The multi6 panel is the pool surface now. */
-        role2Pools() {
-            return getPools(this.getNetwork).filter((pool) => !pool.deprecated && ((pool.shape || '').startsWith('role2') || (pool.id || '').startsWith('chipnet-pusd-role2')))
-        },
-
-        /* The SELECTED role-2 pool — drives the blank inventory, the vending
-           display, the scan target and the submitted action's poolId. */
-        role2Pool() {
-            return this.role2Pools.find((pool) => pool.id === this.role2PoolId) || this.role2Pools[0] || null
-        },
-
-        /* The v3 (pool4) pools onboard through DEPOSIT — the empty-genesis
-           phantom path (no imported notes): the FT-in button + label switch
-           on the selected pool. */
-        isV3Pool() {
-            return !!(this.role2Pool && this.role2Pool.variant === 'v3')
-        },
-
         /* ── THE MULTI6 PANEL (the fee-from-pool generation) ── */
 
         /* Every multi6 pool on the active network (chipnet: the acceptance
@@ -614,110 +445,16 @@ export default {
             return this.multi6Busy ? `Working \u2014 ${this.multi6Stage || 'proving takes ~20s\u2026'}` : `Run ${this.multi6Class}`
         },
 
-        /* The active action's submit-button label (busy state included). */
-        submitButtonLabel() {
-            return this.actionBusy
-                ? 'Working — proving takes ~20s…'
-                : `${this.activeAction} PUSD`
-        },
-
-        /* A one-line description of the active shield/transfer/unshield flow. */
-        actionDescription() {
-            switch (this.activeAction) {
-            case 'Shield':
-                /* The v3 pools onboard through the on-chain deposit path (the
-                   empty-genesis tree) — the copy explains the first shield. */
-                return this.isV3Pool
-                    ? 'Shield your PUSD into the private pool — your first shield creates your private notes (this pool starts fresh). The shielded amount is visible on-chain; from then on your balance and transfers are private.'
-                    : 'Move PUSD from Naked Cash into the shielded pool. The deposit amount is visible on-chain; from then on your balance and transfers are private.'
-            case 'Transfer':
-                return 'Send PUSD privately to another Nito Cash address. Sender, receiver and amount are all hidden.'
-            case 'Unshield':
-                return 'Withdraw PUSD back to Naked Cash. The withdrawal amount is visible on-chain.'
-            default:
-                return ''
-            }
-        },
     },
     methods: {
         /* Switch the active wallet (route param drives the view). */
         switchWallet(id) {
-            this.activeAction = null
             this.$router.replace(`/wallets/${id}`)
-        },
-
-        /* Toggle a shield / transfer / unshield flow (transient state reset). */
-        toggleAction(action) {
-            this.activeAction = this.activeAction === action ? null : action
-            this.actionError = null
-            this.actionResult = null
-        },
-
-        /* The pool-selector badge: the shape/curve label (the BLS migration
-           pool badges its curve; the live BN254 pools carry the demo-grade
-           marker — the insecure-curve labeling pass). */
-        poolBadge(pool) {
-            const shape = pool.variant === 'bls12381'
-                ? 'BLS12-381'
-                : pool.variant === 'v3'
-                    ? 'v4'
-                    : pool.outputs === 3 ? '3-out' : '2-out'
-
-            return pool.curve === 'bn254' ? `${shape} · BN254` : shape
-        },
-
-        /* Submit the active flow (blocker #4) — local PRE-validation only;
-           every runtime failure surfaces through the store's displayError
-           toasts (the sendCrypto pattern). */
-        async submitAction() {
-            if (!this.role2Pool || this.role2Pool.walletProverCompatible !== true || this.actionBusy) return
-
-            /* The user enters PUSD (2 decimals); the pool math wants RAW base
-               units (1 PUSD = 100 base) — parsePusd is the ONLY conversion. */
-            const amount = parsePusd(this.actionAmount)
-
-            if (amount === null) {
-                this.actionError = 'Enter an amount in PUSD (up to 2 decimals).'
-                return
-            }
-
-            if (this.activeAction === 'Transfer' &&
-                !/^[0-9a-fA-F]{64}$/.test(String(this.transferTo || '').trim().replace(/^0x/, ''))) {
-                this.actionError = "Enter the recipient's 64-hex-character delivery point."
-                return
-            }
-
-            this.actionError = null
-            this.actionBusy = true
-            this.actionResult = null
-
-            try {
-                const result = await this.$store.dispatch('pool/submitRole2Action', {
-                    /* The v3 + v4h + BLS pools' FT-in plumbing is the DEPOSIT
-                       action (the empty-genesis onboarding / the holdings
-                       deposit / the BLS phantom-in-note shield — the store's
-                       deposit branch covers the variants); the user sees
-                       'Shield'. */
-                    action: this.activeAction === 'Shield' && (this.isV3Pool || this.role2Pool?.variant === 'v4h' || this.role2Pool?.variant === 'bls12381')
-                        ? 'deposit'
-                        : this.activeAction.toLowerCase(),
-                    amount,
-                    recipientDeliveryPoint: this.activeAction === 'Transfer' ? this.transferTo : undefined,
-                    poolId: this.role2Pool.id,
-                })
-
-                this.actionResult = result.actionTxid
-            } catch (err) {
-                /* The store displayed the error; keep the panel ready for a retry. */
-                console.error('Pool action failed:', err) // eslint-disable-line no-console
-            } finally {
-                this.actionBusy = false
-            }
         },
 
         /* Submit the multi6 flow — local PRE-validation only; every runtime
            failure surfaces through the store's displayError toasts (the
-           submitAction pattern). The amounts are RAW units: this generation
+           sendCrypto pattern). The amounts are RAW units: this generation
            is category-agnostic (NOT the PUSD 2-decimal conversion — that
            edge belongs to the stablecoin pools). */
         async submitMulti6() {
@@ -786,13 +523,13 @@ export default {
            without navigating away + back. The store surfaces any error; the
            report line is the success feedback. */
         async checkIncoming() {
-            if (this.scanBusy || !this.role2Pool) return
+            if (this.scanBusy || !this.multi6Pool) return
 
             this.scanBusy = true
             this.scanReport = null
 
             try {
-                const res = await this.$store.dispatch('pool/scanPool', { poolId: this.role2PoolId || undefined })
+                const res = await this.$store.dispatch('pool/scanPool', { poolId: this.multi6Pool.id })
 
                 if (res && typeof res === 'object') {
                     this.scanReport = res.received > 0
@@ -841,67 +578,8 @@ export default {
             this.$router.push('/send')
         },
 
-        /* Re-fetch the SELECTED pool's blank inventory (the pool selector
-           and the mounted hook both call this — switching pools must reset
-           and re-count against the new pool's category). */
-        async refreshPoolBlankInfo() {
-            if (!this.role2Pool || !this.getMasterSeed) {
-                this.poolBlankInfo = null
-                return
-            }
-
-            try {
-                const addresses = (this.getAddresses('nito-cash') || []).map((a) => a.address)
-                const cluster = await getCluster(this.getNetwork)
-                const utxos = (await Promise.all(addresses.map((address) => cluster.getUtxosWithTokens(address)))).flat()
-                this.poolBlankInfo = blankSummary(utxos, this.role2Pool.assetCategory)
-            } catch (err) {
-                console.error('Blank inventory fetch failed:', err) // eslint-disable-line no-console
-                this.poolBlankInfo = null
-            }
-        },
-
-        /* G5 — buy a lock's worth of blanks from the pool's vending machine
-           (the store action builds + signs + broadcasts one covenant tx per
-           blank; the blanks land at this wallet's own address). */
-        async buyBlanksFromMachine() {
-            if (!this.role2Pool || !this.role2Pool.vending || this.buyBusy) return
-
-            this.buyBusy = true
-
-            try {
-                const result = await this.$store.dispatch('pool/buyBlanks', {
-                    poolId: this.role2Pool.id,
-                    count: this.role2Pool.blanksPerLock || 2,
-                })
-
-                this.$store.dispatch('displayNotification', `Bought ${result.bought} blank${result.bought === 1 ? '' : 's'} — they land at your wallet address with the next block.`, { root: true })
-                await this.refreshPoolBlankInfo()
-            } catch (err) {
-                console.error('Blank buy failed:', err) // eslint-disable-line no-console
-                this.$store.dispatch('displayError', err, { root: true })
-            } finally {
-                this.buyBusy = false
-            }
-        },
     },
     watch: {
-        /* The pool selector: switching pools resets the transient action
-           state, re-counts the blanks against the new pool's category, and
-           re-runs the passive receive scan FOR THE NEW POOL (the notes +
-           mailbox packets are pool-scoped — a scan of the wrong pool finds
-           neither; the single-flight map dedupes a mount-time race). */
-        role2PoolId() {
-            this.activeAction = null
-            this.actionError = null
-            this.actionResult = null
-            this.refreshPoolBlankInfo()
-            if (this.wallet && this.wallet.id === 'nito-cash' && this.getMasterSeed && this.role2PoolId) {
-                this.$store.dispatch('pool/scanPool', { poolId: this.role2PoolId }).catch((err) => {
-                    console.error('Passive pool scan failed:', err) // eslint-disable-line no-console
-                })
-            }
-        },
         /* B3 — THE WALLET-PARAM watcher: navigating naked-cash → nito-cash
            (or any other wallet → nito-cash) is the SAME route record
            (`/wallets/:walletId?`), so Vue Router REUSES this component
@@ -913,8 +591,7 @@ export default {
         '$route.params.walletId': {
             handler(now) {
                 if (this.wallet && this.wallet.id === 'nito-cash' && this.getMasterSeed && now === 'nito-cash') {
-                    this.refreshPoolBlankInfo()
-                    this.$store.dispatch('pool/scanPool', { poolId: this.role2PoolId || undefined }).catch((err) => {
+                    this.$store.dispatch('pool/scanPool', { poolId: undefined }).catch((err) => {
                         console.error('Passive pool scan failed:', err) // eslint-disable-line no-console
                     })
                 }
@@ -922,13 +599,6 @@ export default {
         },
     },
     created: async function () {
-        /* Default the pool selector to the wallet-prover-compatible pool
-           (the accepted 2-out today); fall back to the newest role-2 entry
-           when none has passed its web acceptance yet. */
-        const compatible = getProverPool(this.getNetwork)
-        this.role2PoolId = (compatible && (compatible.shape || '').startsWith('role2'))
-            ? compatible.id
-            : (this.role2Pools[0] ? this.role2Pools[0].id : null)
 
         /* NOTE: each fetch below is guarded INDEPENDENTLY — one failing
            call (e.g. a flaky CoinGecko/Solana RPC) must not skip or zero
@@ -957,11 +627,6 @@ export default {
             }
         }
 
-        /* Role-2 blank inventory: fetch the wallet's token UTXOs and count
-           the exact blank shape (pool category + mutable NFT + empty
-           commitment + 0 FT). 2 blanks per lock — against the SELECTED
-           pool's category. */
-        await this.refreshPoolBlankInfo()
 
         /* Derive the pool DELIVERY POINT (the shielded payment address —
            lib/pool/carrier.js) from the SAME domain-separated pool key the
@@ -979,36 +644,18 @@ export default {
         }
 
         /* B3 — the passive receive leg: on the SHIELDED wallet, run a pool
-           scan on mount. The scan fetches the note mailbox (the off-chain
-           NP01 packets addressed to this wallet's delivery point) and
-           records any received notes — the recipient sees an incoming
-           transfer the moment they open their Nito Cash wallet. Guarded
-           fire-and-forget: a scan failure never blocks the view (the
-           single-flight scanPool reuses any in-flight promise). */
-        /* B3 — the passive receive leg: on the SHIELDED wallet, run a pool
-           scan on mount — FOR THE SELECTED POOL (the registry DEFAULT is the
-           old 2-out pool; the role-2 packets + the transfer actions live in
-           the selected pool's chain, so a default-pool scan finds NEITHER).
-           The scan fetches the note mailbox (the off-chain NP01 packets
-           addressed to this wallet's delivery point) and records any
-           received notes — the recipient sees an incoming transfer the
-           moment they open their Nito Cash wallet. Guarded fire-and-forget:
-           a scan failure never blocks the view (the single-flight scanPool
-           reuses any in-flight promise for the SAME pool). */
+           scan on mount — for the network's DEFAULT pool (since the
+           envelope registry flip this IS the live multi6 pool). The scan
+           replays the pool's chain and trial-decrypts every envelope packet
+           against this wallet's delivery point (delivery + recovery ride
+           the SAME action tx — the breceive acceptance) — the recipient
+           sees an incoming transfer the moment they open their wallet.
+           Guarded fire-and-forget: a scan failure never blocks the view
+           (the single-flight scanPool reuses any in-flight promise). */
         if (this.wallet.id === 'nito-cash' && this.getMasterSeed) {
-            this.$store.dispatch('pool/scanPool', { poolId: this.role2PoolId || undefined }).catch((err) => {
+            this.$store.dispatch('pool/scanPool', { poolId: this.multi6Pool ? this.multi6Pool.id : undefined }).catch((err) => {
                 console.error('Passive pool scan failed:', err) // eslint-disable-line no-console
             })
-
-            /* The multi6 pool's chain scan (display-only cache — the
-               wallet's notes record at action time, so this only warms the
-               scan state + validates the chain; the same fire-and-forget
-               guard as the role-2 leg). */
-            if (this.multi6Pool) {
-                this.$store.dispatch('pool/scanPool', { poolId: this.multi6Pool.id }).catch((err) => {
-                    console.error('Passive multi6 scan failed:', err) // eslint-disable-line no-console
-                })
-            }
         }
     },
 }

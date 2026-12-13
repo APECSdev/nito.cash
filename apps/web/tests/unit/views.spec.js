@@ -653,7 +653,7 @@ describe('views/Wallet', () => {
     })
 
     it('CHECK FOR INCOMING: the manual re-scan button dispatches scanPool + reports the result', async () => {
-        getPoolsMock.mockReturnValue([{ id: 'chipnet-pusd-role2', name: 'Role-2 pool', walletProverCompatible: true, vending: { priceSats: 1000, lockingBytecode: 'aa' } }])
+        getPoolsMock.mockReturnValue([{ id: 'chipnet-multi6-env', name: 'Envelope pool', variant: 'bls12381-multi6', walletProverCompatible: true }])
         const facade = getStoreFacade()
         facade.commit('profile/setMasterSeed', 'ab'.repeat(32))
 
@@ -677,7 +677,7 @@ describe('views/Wallet', () => {
         const payload = await scanDone
 
         /* The manual check scans the SELECTED pool. */
-        expect(payload).toEqual({ poolId: 'chipnet-pusd-role2' })
+        expect(payload).toEqual({ poolId: 'chipnet-multi6-env' })
         /* The report line: 1 new note + the CURRENT shielded balance in
            PUSD display units (2 decimals). */
         expect(wrapper.vm.scanReport).toContain('1 new note received')
@@ -719,17 +719,6 @@ describe('views/Wallet', () => {
         dispatchSpy.mockRestore()
     })
 
-    it('toggles the action scaffold', async () => {
-        const wrapper = mountView(Wallet)
-        await new Promise((r) => setTimeout(r, 60))
-
-        wrapper.vm.toggleAction('shield')
-        expect(wrapper.vm.activeAction).toBe('shield')
-
-        wrapper.vm.toggleAction('shield')
-        expect(wrapper.vm.activeAction).toBeNull()
-    })
-
     it('formats the BCH display with 4-8 decimals and an em-dash when unknown', async () => {
         const wrapper = mountView(Wallet)
         await new Promise((r) => setTimeout(r, 60))
@@ -742,106 +731,6 @@ describe('views/Wallet', () => {
 
         wrapper.vm.bchBalance = null
         expect(wrapper.vm.bchDisplay).toBe('—')
-    })
-
-    it('gates the action flows without a wallet-prover-compatible pool', async () => {
-        const wrapper = mountView(Wallet)
-        await new Promise((r) => setTimeout(r, 60))
-
-        wrapper.vm.toggleAction('Shield')
-        await wrapper.vm.$nextTick()
-
-        expect(wrapper.vm.activeAction).toBe('Shield')
-        expect(wrapper.vm.role2Pool).toBeNull()
-        expect(wrapper.text()).toContain('Awaiting the role-2 web-platform acceptance')
-    })
-
-    it('runs the flow against a compatible pool and renders the broadcast txid', async () => {
-        getPoolsMock.mockReturnValue([{ id: 'chipnet-pusd-role2', name: 'Role-2 pool', walletProverCompatible: true, vending: { priceSats: 1000, lockingBytecode: 'aa' } }])
-
-        /* Stub the STORE action (the view dispatches pool/submitRole2Action);
-           the proving half is covered by the acceptance harness. */
-        const facade = getStoreFacade()
-        const origDispatch = facade.dispatch.bind(facade)
-        const dispatchSpy = vi.spyOn(facade, 'dispatch').mockImplementation(async (type, payload) => {
-            if (type === 'pool/submitRole2Action') return { lockTxid: 'ee'.repeat(32), actionTxid: 'ff'.repeat(32) }
-            return origDispatch(type, payload)
-        })
-
-        const wrapper = mountView(Wallet)
-        await new Promise((r) => setTimeout(r, 60))
-
-        wrapper.vm.toggleAction('Shield')
-        wrapper.vm.actionAmount = '1000'
-        await wrapper.vm.submitAction()
-        await wrapper.vm.$nextTick()
-
-        /* The view dispatched the role-2 store action with the UI action + amount. */
-        const call = dispatchSpy.mock.calls.find(([type]) => type === 'pool/submitRole2Action')
-        expect(call).toBeTruthy()
-        expect(call[1].action).toBe('shield')
-        /* '1000' entered as PUSD → 100,000 RAW base units (1 PUSD = 100 base). */
-        expect(String(call[1].amount)).toBe('100000')
-
-        expect(wrapper.vm.actionResult).toBe('ff'.repeat(32))
-        expect(wrapper.text()).toContain('Broadcast — txid')
-
-        dispatchSpy.mockRestore()
-    })
-
-    it('switches the FT-in flow to DEPOSIT on a v3 (pool4) pool + renders the stage label', async () => {
-        getPoolsMock.mockReturnValue([{
-            id: 'chipnet-role2-pool4-v3', name: 'Chipnet PUSD pool — role-2 v3', variant: 'v3',
-            shape: 'role2-tagged-v3', walletProverCompatible: true, stageLabel: 'Chipnet pilot',
-        }, {
-            /* The second pool shows the selector chips — the v4 vs 2-out
-               label discrimination. */
-            id: 'chipnet-pusd-role2', name: 'Role-2 pool', shape: 'role2-tagged', outputs: 2,
-        }])
-
-        /* Stub the STORE action (the proving half is the acceptance harness's
-           territory — the view wiring is what is pinned here). */
-        const facade = getStoreFacade()
-        const origDispatch = facade.dispatch.bind(facade)
-        const dispatchSpy = vi.spyOn(facade, 'dispatch').mockImplementation(async (type, payload) => {
-            if (type === 'pool/submitRole2Action') return { lockTxid: 'ee'.repeat(32), actionTxid: 'ff'.repeat(32) }
-            return origDispatch(type, payload)
-        })
-
-        const wrapper = mountView(Wallet)
-        await new Promise((r) => setTimeout(r, 60))
-
-        /* The v4 selector chip + the registry stageLabel (rendered VERBATIM). */
-        expect(wrapper.text()).toContain('v4')
-        expect(wrapper.text()).toContain('Chipnet pilot')
-
-        /* ONE product verb everywhere: the footer's FT-in button reads Shield
-           on the v3 pools too — the first-run user finds the word they look
-           for (the v3 plumbing underneath is the 'deposit' action). */
-        const shieldButton = wrapper.findAll('button').find((b) => b.text() === 'Shield')
-        expect(shieldButton).toBeTruthy()
-
-        /* The house pattern: drive the flow through the view method (the
-           .native footer wiring is the CDP click-through's territory). */
-        wrapper.vm.toggleAction('Shield')
-
-        expect(wrapper.vm.activeAction).toBe('Shield')
-        expect(wrapper.vm.actionDescription).toContain('first shield')
-        await wrapper.vm.$nextTick()
-        /* The SHIELD flow's balance context renders. */
-        expect(wrapper.text()).toContain('Available to shield')
-
-        wrapper.vm.actionAmount = '1000'
-        await wrapper.vm.submitAction()
-        await wrapper.vm.$nextTick()
-
-        /* The view dispatched the DEPOSIT action (the v3 onboarding path —
-           the user never sees the word). */
-        const call = dispatchSpy.mock.calls.find(([type]) => type === 'pool/submitRole2Action')
-        expect(call).toBeTruthy()
-        expect(call[1].action).toBe('deposit')
-
-        dispatchSpy.mockRestore()
     })
 
     it('derives and shows the delivery point (the receive-side address)', async () => {
@@ -857,21 +746,6 @@ describe('views/Wallet', () => {
         expect(wrapper.text()).toContain('your SHIELDED payment address')
     })
 
-    it('explains the PUSD acquisition when there is nothing to shield', async () => {
-        const wrapper = mountView(Wallet)
-        await new Promise((r) => setTimeout(r, 60))
-
-        wrapper.vm.toggleAction('Shield')
-        await wrapper.vm.$nextTick()
-
-        /* The mocked cluster returns no token UTXOs → balance 0 → the
-           "where do I get PUSD" hint renders under the balance context. */
-        expect(wrapper.text()).toContain('Available to shield')
-        expect(wrapper.text()).toContain('No PUSD yet?')
-        expect(wrapper.text()).toContain('sent to')
-        expect(wrapper.text()).toContain('your regular BCH address')
-    })
-
     it('B3 — the SHIELDED wallet runs NO passive role-2 scan on mount (the ARCHIVED generation is invisible)', async () => {
         /* The role-2 generation is ARCHIVED (the owner's ruling, 2026-12-14:
            "immediately remove all mentions of pool/role-2 from our UI/UX") —
@@ -883,164 +757,11 @@ describe('views/Wallet', () => {
         const wrapper = mountView(Wallet)
         await new Promise((r) => setTimeout(r, 150))
 
-        expect(wrapper.vm.role2Pools).toEqual([])
-        expect(wrapper.vm.role2PoolId).toBeNull()
+        expect(wrapper.vm.role2Pools).toBeUndefined()
+        expect(wrapper.vm.role2PoolId).toBeUndefined()
         expect(getStoreFacade().state.pool.scan).toBe(null) /* no passive scan fired */
     })
 
-    it('SHIELD-first on the v4h (Preview v0) pool ALSO dispatches the DEPOSIT plumbing', async () => {
-        getPoolsMock.mockReturnValue([{
-            id: 'mainnet-role2-pool4-v4h', name: 'ParyonUSD shielded pool — Preview v0', variant: 'v4h',
-            shape: 'role2-tagged-v4h', walletProverCompatible: true, stageLabel: 'Preview v0',
-            txInputCount: 7,
-        }])
-
-        /* Same store-action stub — the view's VERB mapping is what is pinned. */
-        const facade = getStoreFacade()
-        const origDispatch = facade.dispatch.bind(facade)
-        const dispatchSpy = vi.spyOn(facade, 'dispatch').mockImplementation(async (type, payload) => {
-            if (type === 'pool/submitRole2Action') return { lockTxid: 'ee'.repeat(32), actionTxid: 'ff'.repeat(32) }
-            return origDispatch(type, payload)
-        })
-
-        const wrapper = mountView(Wallet)
-        await new Promise((r) => setTimeout(r, 60))
-
-        wrapper.vm.toggleAction('Shield')
-        expect(wrapper.vm.activeAction).toBe('Shield')
-        await wrapper.vm.$nextTick()
-
-        wrapper.vm.actionAmount = '20'
-        await wrapper.vm.submitAction()
-        await wrapper.vm.$nextTick()
-
-        /* The v4h shield IS the holdings DEPOSIT (the phantom in-notes path
-           — the store's deposit branch covers BOTH variants); the user
-           still only ever sees 'Shield'. */
-        const call = dispatchSpy.mock.calls.find(([type]) => type === 'pool/submitRole2Action')
-        expect(call).toBeTruthy()
-        expect(call[1].action).toBe('deposit')
-
-        dispatchSpy.mockRestore()
-    })
-
-    it('shows the PREVIEW-V0 gate message for a not-yet-compatible pool', async () => {
-        getPoolsMock.mockReturnValue([{
-            id: 'mainnet-role2-pool4-v4h',
-            name: 'Preview v0',
-            shape: 'role2-tagged',
-            stageLabel: 'Preview v0',
-            walletProverCompatible: false,
-            vending: { priceSats: 1000, lockingBytecode: 'aa' },
-        }])
-
-        const wrapper = mountView(Wallet)
-        await new Promise((r) => setTimeout(r, 60))
-
-        /* The gate message (audit 2026-12-14 honest copy): the stageLabel
-           VERBATIM + the released-assets state + the outstanding-funding
-           truth (the assets ARE mirrored; the web-platform acceptance is
-           the gate). */
-        expect(wrapper.text()).toContain('Preview v0')
-        expect(wrapper.text()).toContain('proving assets are released')
-        expect(wrapper.text()).toContain('funding ask is outstanding')
-    })
-
-    it('G5 — renders the blank BUY button on a vended pool and dispatches the store buy', async () => {
-        getPoolsMock.mockReturnValue([{
-            id: 'chipnet-role2-pool4-v3',
-            name: 'Pool4 v3',
-            shape: 'role2-tagged-v3',
-            stageLabel: 'Chipnet pilot',
-            walletProverCompatible: true,
-            blanksPerLock: 2,
-            vending: { priceSats: 1000, lockingBytecode: 'aa207bd0' },
-        }])
-        proverPoolMock.mockReturnValue(getPoolsMock()[0])
-
-        const facade = getStoreFacade()
-        const origDispatch = facade.dispatch.bind(facade)
-        const dispatchSpy = vi.spyOn(facade, 'dispatch').mockImplementation(async (type, payload) => {
-            if (type === 'pool/buyBlanks') {
-                buyBlanksMock(payload)
-                return { bought: 2, txids: ['aa', 'bb'] }
-            }
-            return origDispatch(type, payload)
-        })
-
-        const wrapper = mountView(Wallet)
-        await new Promise((r) => setTimeout(r, 60))
-
-        /* The button renders the machine's economics (2 blanks = 2,000 sats
-           + fee). */
-        expect(wrapper.text()).toContain('Buy 2 blanks — 2000 sats + fee')
-
-        /* The click dispatches the STORE buy with the selected pool + the
-           lock's worth of blanks. */
-        await wrapper.vm.buyBlanksFromMachine()
-        expect(buyBlanksMock).toHaveBeenCalledWith({ poolId: 'chipnet-role2-pool4-v3', count: 2 })
-
-        dispatchSpy.mockRestore()
-    })
-
-    it('converts a decimal PUSD amount to base units on dispatch', async () => {
-        /* The user types PUSD (2 decimals); the pool math receives RAW base
-           units — "12.5" → 1250n (1 PUSD = 100 base). */
-        getPoolsMock.mockReturnValue([{ id: 'chipnet-pusd-role2', name: 'Role-2 pool', walletProverCompatible: true, vending: { priceSats: 1000, lockingBytecode: 'aa' } }])
-        const facade = getStoreFacade()
-        const origDispatch = facade.dispatch.bind(facade)
-        const calls = []
-        const dispatchSpy = vi.spyOn(facade, 'dispatch').mockImplementation(async (type, payload) => {
-            if (type === 'pool/submitRole2Action') {
-                calls.push(payload)
-                return { actionTxid: 'tx' }
-            }
-            return origDispatch(type, payload)
-        })
-
-        const wrapper = mountView(Wallet)
-        await new Promise((r) => setTimeout(r, 60))
-
-        wrapper.vm.toggleAction('Shield')
-        wrapper.vm.actionAmount = '12.5'
-        await wrapper.vm.submitAction()
-
-        expect(wrapper.vm.actionError).toBeFalsy()
-        expect(calls.length).toBe(1)
-        expect(calls[0].amount).toBe(1250n)
-
-        dispatchSpy.mockRestore()
-    })
-
-    it('validates the amount + recipient locally BEFORE dispatching', async () => {
-        getPoolsMock.mockReturnValue([{ id: 'chipnet-pusd-role2', name: 'Role-2 pool', walletProverCompatible: true, vending: { priceSats: 1000, lockingBytecode: 'aa' } }])
-        const facade = getStoreFacade()
-        const origDispatch = facade.dispatch.bind(facade)
-        const dispatchSpy = vi.spyOn(facade, 'dispatch').mockImplementation(async (type, payload) => {
-            if (type === 'pool/submitRole2Action') throw new Error('should not dispatch')
-            return origDispatch(type, payload)
-        })
-
-        const wrapper = mountView(Wallet)
-        await new Promise((r) => setTimeout(r, 60))
-
-        /* 3 decimals is a user error under the 2-decimal PUSD scale. */
-        wrapper.vm.toggleAction('Shield')
-        wrapper.vm.actionAmount = '12.345'
-        await wrapper.vm.submitAction()
-        expect(wrapper.vm.actionError).toContain('up to 2 decimals')
-
-        wrapper.vm.toggleAction('Transfer')
-        wrapper.vm.actionAmount = '10'
-        wrapper.vm.transferTo = 'nothex'
-        await wrapper.vm.submitAction()
-        expect(wrapper.vm.actionError).toContain('64-hex-character')
-
-        expect(submitPoolActionMock).not.toHaveBeenCalled()
-    })
-})
-
-describe('views/Restore', () => {
     it('reports a word count and rejects an invalid phrase', async () => {
         const wrapper = mountView(Restore)
         await new Promise((r) => setTimeout(r, 40))

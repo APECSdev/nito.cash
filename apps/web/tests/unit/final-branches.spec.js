@@ -135,21 +135,6 @@ describe('views/Send (success state machine)', () => {
 })
 
 describe('views/Wallet (action scaffolds)', () => {
-    it('describes each shield / transfer / unshield flow', async () => {
-        const wrapper = mountView(Wallet, { walletId: 'nito-cash' })
-        await new Promise((r) => setTimeout(r, 80))
-
-        for (const action of ['Shield', 'Transfer', 'Unshield']) {
-            wrapper.vm.toggleAction(action)
-
-            expect(wrapper.vm.actionDescription.length).toBeGreaterThan(20)
-        }
-
-        /* The default (unknown / cleared) branch returns an empty string. */
-        wrapper.vm.activeAction = null
-        expect(wrapper.vm.actionDescription).toBe('')
-    })
-
     it('exposes the PUSD note and the shielded balance placeholder', async () => {
         const wrapper = mountView(Wallet, { walletId: 'naked-cash' })
         await new Promise((r) => setTimeout(r, 80))
