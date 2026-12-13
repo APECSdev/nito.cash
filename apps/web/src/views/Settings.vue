@@ -265,10 +265,10 @@
 
                             <!-- The on-device SEND panel (plain BCH v1). -->
                             <div class="mt-[18px] flex flex-col gap-[8px]">
-                                <label for="lg-recipient" class="text-[12px] leading-[16px] font-medium tracking-[0.5px] uppercase text-fg-muted">Recipient (CashAddress)</label>
+                                <label for="lg-recipient" class="mb-0">Recipient (CashAddress)</label>
                                 <input id="lg-recipient" v-model="lgRecipient" spellcheck="false" placeholder="bitcoincash:q…" class="input-base text-[13px]" />
 
-                                <label for="lg-amount" class="text-[12px] leading-[16px] font-medium tracking-[0.5px] uppercase text-fg-muted">Amount (BCH)</label>
+                                <label for="lg-amount" class="mb-0">Amount (BCH)</label>
                                 <input id="lg-amount" v-model="lgAmount" inputmode="decimal" placeholder="0.0001" class="input-base text-[13px]" />
 
                                 <Button

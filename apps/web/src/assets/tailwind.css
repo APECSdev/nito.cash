@@ -172,6 +172,7 @@
     --animate-drift: drift 9s ease-in-out infinite alternate;
     --animate-drift-reverse: drift 11s ease-in-out infinite alternate-reverse;
     --animate-wc-pulse: wcPulse 2s ease-in-out infinite;
+    --animate-m3-dialog-in: dialogIn 0.24s cubic-bezier(0.2, 0, 0, 1) both;
 
     @keyframes wcPulse {
         0%, 100% { opacity: 1; }
@@ -191,6 +192,15 @@
     @keyframes drift {
         from { transform: translate(0, 0) scale(1); }
         to { transform: translate(26px, -20px) scale(1.08); }
+    }
+
+    /* The M3 DIALOG ENTRANCE (makeover motion layer): the dialog card rises
+       16px + scales in from 96% over the scrim fade — a container transform
+       in spirit, applied to the popup's slotted card via the existing
+       `.active` state hook (no per-popup template edits needed). */
+    @keyframes dialogIn {
+        from { opacity: 0; transform: translateY(16px) scale(0.96); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
     }
 }
 
@@ -321,7 +331,7 @@ label {
     font-size: 14px;
     line-height: 20px;
     letter-spacing: 0.1px;
-    font-weight: 400;
+    font-weight: 500;
     margin-bottom: 12px;
 }
 
@@ -608,6 +618,22 @@ footer {
 
         .input-base::placeholder {
             line-height: 26px;
+        }
+    }
+
+    /* THE M3 DIALOG ENTRANCE (makeover motion layer): the popup's slotted
+       card rises 16px + scales in from 96% over the scrim fade, keyed off
+       the existing `.active` state hook — every dialog inherits the motion
+       with zero per-popup template edits. Full-screen `solid` popups are
+       excluded (a full-bleed sheet must not scale); reduced-motion users
+       keep the scrim fade only. */
+    .popup:not(.solid).active > * {
+        animation: var(--animate-m3-dialog-in);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .popup:not(.solid).active > * {
+            animation: none;
         }
     }
 }

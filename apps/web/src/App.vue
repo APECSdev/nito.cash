@@ -66,31 +66,41 @@
                          caps/joins. Inlined in the template so NO compiled-
                          icons regeneration (JS artifacts) is required. -->
                     <svg v-if="dest.icon === 'home'" width="24" height="24" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                        class="transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
+                        :class="$route.path === dest.to ? 'scale-110' : 'scale-100 group-hover:scale-105'">
                         <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
                         <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
                         <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
                         <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
                     </svg>
                     <svg v-else-if="dest.icon === 'inbox'" width="24" height="24" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                        class="transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
+                        :class="$route.path === dest.to ? 'scale-110' : 'scale-100 group-hover:scale-105'">
                         <path d="M12 3.5v8.5" />
                         <path d="m8.5 8.5 3.5 3.5 3.5-3.5" />
                         <path d="M4 13.5h4.3l1.6 2.2h4.2l1.6-2.2H20" />
                         <path d="M4 13.5V17a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3.5" />
                     </svg>
                     <svg v-else-if="dest.icon === 'send'" width="24" height="24" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                        class="transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
+                        :class="$route.path === dest.to ? 'scale-110' : 'scale-100 group-hover:scale-105'">
                         <path d="M21 3.5 3.5 10.2l6.7 3 3 6.7L21 3.5Z" />
                         <path d="M10.2 13.2 21 3.5" />
                     </svg>
                     <svg v-else-if="dest.icon === 'clock'" width="24" height="24" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                        class="transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
+                        :class="$route.path === dest.to ? 'scale-110' : 'scale-100 group-hover:scale-105'">
                         <circle cx="12" cy="12" r="8.5" />
                         <path d="M12 7.5V12l3.2 2" />
                     </svg>
                     <svg v-else width="24" height="24" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                        class="transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
+                        :class="$route.path === dest.to ? 'scale-110' : 'scale-100 group-hover:scale-105'">
                         <path d="M18 9.5a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16s-2-1.5-2-6.5Z" />
                         <path d="M10.3 19.5a2 2 0 0 0 3.4 0" />
                     </svg>
