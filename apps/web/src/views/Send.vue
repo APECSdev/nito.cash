@@ -161,8 +161,28 @@
                     <div class="flex-1 flex flex-col justify-between pt-[20px] px-[20px] pb-0">
                         <div />
 
-                        <div class="block h-[150px] text-center mb-[15px] short:h-[100px]">
-                            <Animation type="president" />
+                        <!-- THE SEND-FLIGHT HERO (makeover ruling 1): the fork's
+                             inherited `president` Lottie is RETIRED — the nav
+                             bar's own paper-plane glyph takes flight along a
+                             dashed trajectory, with the carnival brand trio
+                             as confetti. Inline SVG, no JS, no Lottie. -->
+                        <div class="flex h-[150px] items-center justify-center text-center mb-[15px] short:h-[100px]">
+                            <svg class="h-full max-h-[120px] w-auto max-w-[220px]" viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A payment taking flight">
+                                <!-- The dashed trajectory. -->
+                                <path d="M18 96 C58 34, 112 18, 168 26" fill="none" stroke="currentColor" class="text-fg-muted/60" stroke-width="2" stroke-dasharray="1 10" stroke-linecap="round" />
+                                <!-- The paper plane (the nav's Send glyph, scaled). -->
+                                <g class="text-primary" transform="translate(140,6) rotate(-6) scale(2.4)">
+                                    <path d="M21 3.5 3.5 10.2l6.7 3 3 6.7L21 3.5Z" fill="currentColor" />
+                                    <path d="M10.2 13.2 21 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                                </g>
+                                <!-- The carnival confetti trio. -->
+                                <path d="M52 60 Q52 64 56 64 Q52 64 52 68 Q52 64 48 64 Q52 64 52 60 Z" class="fill-brand-teal/80" />
+                                <path d="M92 28 Q92 32 96 32 Q92 32 92 36 Q92 32 88 32 Q92 32 92 28 Z" class="fill-brand-gold/80" />
+                                <path d="M130 64 Q130 67 133 67 Q130 67 130 70 Q130 67 127 67 Q130 67 130 64 Z" class="fill-brand-coral/80" />
+                                <circle cx="70" cy="88" r="2.5" class="fill-brand-teal/60" />
+                                <circle cx="112" cy="50" r="2" class="fill-brand-gold/60" />
+                                <circle cx="150" cy="88" r="2.5" class="fill-brand-coral/60" />
+                            </svg>
                         </div>
 
                         <Address v-model="receiver" :address="receiver" />
