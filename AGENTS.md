@@ -636,12 +636,40 @@ over BYTE-IDENTICAL.
    the envelope + blanks specs pin the LIVE state.
 
 **AFTER THE DEPLOY — ALL DONE (a-e above all executed + green, tranches 6-9).**
-The remaining order: (1) the Hush notification — the receipt doc is DRAFTED
-in the hushyourmoney checkout but NOT pushed (the owner reviews first: "notify
-Hush AFTER with receipts" is satisfied by having the receipts ready); (2) the
-MAINNET env pool — a fresh category deploy + the same acceptance, OWNER GO
-required; (3) the queued tranches (the PQAI fleet surface, the Aleo receive-page
-redesign, the responsive pass, T-D when the owner has BCH).
+The Hush update is DELIVERED (the owner, 2026-12-15). The remaining order:
+(1) ~~the MAINNET env pool~~ **DEFERRED FOR FUNDS (the owner's condition
+2026-12-15: "ONLY if you have enough funds") — the funds check is FACTUAL:
+NO mainnet funding wallet exists (the bench bls-wallet is CHIPNET-ONLY), the
+qv-acceptance wallet holds just 76,939 sats, the v4h operator holds 0/0, and
+NO spendable mainnet PUSD exists anywhere we hold (the v4h pool's PUSD stays
+PARKED per the standing order). The need: ~660k sats + 1,500 PUSD base units
+(the recipe below). THE UI/UX WORK IS HANDED OFF TO THE OTHER TEAM (the
+owner's order 2026-12-15 — no .vue work from this lane, the handoff is
+standing).**; (2) the queued tranches (the PQAI fleet surface, the Aleo
+receive-page redesign — the other team's, T-D when the owner has BCH).
+
+**THE MAINNET RECIPE (ready — executes the moment the funds exist):**
+1. A mainnet funding wallet: a fresh `{ address: 'bitcoincash:…',
+   privateKeyHex }` (the deploy's --secrets shape) funded with ≥ 660k sats
+   (deploy ~310k incl. the 300k float + the DS/DE token-sats 2×80k + the
+   T-topup ≥191k).
+2. The deposit asset: 1,500 base units of mainnet PUSD (2469acc5…) in TWO
+   exact-FT UTXOs (1,000 + 500) at the acceptance wallet — must come from a
+   PUSD holder (the owner; the 0.40-PUSD recovery + the PARKED v4h pool are
+   both short/forbidden).
+3. THE CLIENT SEAM FIRST (a real work item the mainnet run needs): the
+   program-bundle seam currently resolves ONE MULTI6_ENV_PROGRAM (the chipnet
+   category) — the mainnet env pool needs per-network constants (a second
+   generated module + the resolver keyed by pool.network, ~30 lines + the
+   registry entry + specs; program-env.js REGENERATES under the mainnet
+   category after ITS deploy).
+4. The deploy: `BLS_VK_FIXTURES=… node pool-deploy-multi6-env.mjs --network
+   mainnet --float 300000 --secrets <the-mainnet-wallet.json>` (mainnet
+   electrum pin: bch.imaginary.cash; the QV driver's QV_NETWORK=mainnet
+   pattern is the per-network driver plumbing reference — 40-min confirm
+   budgets, ~10-min blocks, NO faucet: pre-funded wallets only).
+5. The same eight-leg acceptance (the driver needs the mainnet electrum pin +
+   the funding pre-checks; the 8 sessions ≈ 2.5-4 h of confirm waits).
 
 **THE ENVELOPE LANDMINES (all measured, do not re-learn):**
 - `Array.prototype.flat` does NOT flatten TypedArrays (the payload came out 8 B
