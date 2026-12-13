@@ -1,7 +1,7 @@
 /* Unit tests for the route-level views.
  *
  * Every view is mounted with the REAL Pinia-backed store facade and a
- * MOCKED Fulcrum cluster / Solana RPC / ticker, so the created() hooks and
+ * MOCKED Fulcrum cluster / ticker, so the created() hooks and
  * the user-facing methods run exactly as they do in the app without any
  * network access.
  */
@@ -34,12 +34,6 @@ vi.mock('@/lib/bch/provider.js', () => ({
     closeAllClusters: vi.fn(async () => {}),
     ElectrumMethods: {},
     FulcrumCluster: class {},
-}))
-
-vi.mock('@/lib/solana.js', () => ({
-    SOLANA_RPC: 'https://rpc.test',
-    solanaAccountFromEntropy: () => ({ address: 'So1anaAddr', publicKey: new Uint8Array(32), privateKey: new Uint8Array(32) }),
-    fetchSolBalance: vi.fn(async () => 1.5),
 }))
 
 /* ---- shielded-pool mocks (hoisted) — the blocker #4 action wiring: the

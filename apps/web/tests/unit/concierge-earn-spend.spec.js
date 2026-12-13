@@ -40,12 +40,6 @@ vi.mock('@/lib/bch/provider.js', () => ({
     FulcrumCluster: class {},
 }))
 
-vi.mock('@/lib/solana.js', () => ({
-    SOLANA_RPC: 'https://rpc.test',
-    solanaAccountFromEntropy: () => ({ address: 'So1anaAddr', publicKey: new Uint8Array(32), privateKey: new Uint8Array(32) }),
-    fetchSolBalance: vi.fn(async () => 1.5),
-}))
-
 /* Import the store + facade AFTER the mocks. */
 import { useStore, getStoreFacade, StoreCompatPlugin, ensureStoreFacade } from '@/store'
 

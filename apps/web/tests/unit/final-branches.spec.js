@@ -29,12 +29,6 @@ vi.mock('@/lib/bch/provider.js', () => ({
     FulcrumCluster: class {},
 }))
 
-vi.mock('@/lib/solana.js', () => ({
-    SOLANA_RPC: 'https://rpc.test',
-    solanaAccountFromEntropy: () => ({ address: 'So1', publicKey: new Uint8Array(32), privateKey: new Uint8Array(32) }),
-    fetchSolBalance: vi.fn(async () => 0),
-}))
-
 /* B3 — the Wallet mount-scan's mailbox fetch must NEVER open real
    WebSockets from the suite (the CI crash: undici's global WebSocket
    dispatching jsdom Events). The module is covered by its own spec. */

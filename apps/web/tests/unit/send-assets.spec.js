@@ -34,12 +34,6 @@ vi.mock('@/lib/bch/provider.js', () => ({
     FulcrumCluster: class {},
 }))
 
-vi.mock('@/lib/solana.js', () => ({
-    SOLANA_RPC: 'https://rpc.test',
-    solanaAccountFromEntropy: () => ({ address: 'So1', publicKey: new Uint8Array(32), privateKey: new Uint8Array(32) }),
-    fetchSolBalance: vi.fn(async () => 0),
-}))
-
 /* The camera never starts in jsdom (the constructor is faked away — the
    REAL camera path is covered by the mobile QA pass, not the unit suite). */
 vi.mock('qr-scanner', () => ({

@@ -348,15 +348,6 @@
                     {{bchDisplay}} <small class="text-[16px] font-semibold">BCH</small>
                 </div>
 
-                <!-- SOL balance (derived from the same seed; send lands next) -->
-                <div v-if="solAddress" class="text-[24px] font-semibold text-fg text-center mt-[10px]">
-                    {{solBalance === null ? '\u2014' : solBalance}} <small class="text-[14px] font-semibold">SOL</small>
-                </div>
-
-                <div v-if="solAddress" class="text-[12px] font-medium text-fg-muted text-center mt-[6px] break-all px-[8px]">
-                    {{solAddress}}
-                </div>
-
                 <!-- Asset list -->
                 <div v-for="asset of wallet.assets" :key="asset.symbol"
                     class="mt-[14px] flex items-center justify-between text-[14px] font-semibold">
@@ -410,8 +401,10 @@ import { deriveDeliveryPoint } from '@/lib/pool/carrier'
 import { bytesToHex, hexToBytes } from '@/lib/bch/crypto'
 import { formatPusd, parsePusd } from '@/lib/pusd'
 
-/* Import Solana account derivation + balance. */
-import { solanaAccountFromEntropy, fetchSolBalance } from '@/lib/solana'
+/* NOTE (the owner's ruling, 2026-12-14): the Solana surface — the Naked
+   Vault's derived SOL account + its mainnet-RPC balance fetch — was REMOVED
+   (no Solana support at this time; the audit's A8 catalog item resolved
+   KILL). The lib (src/lib/solana.js) is deleted with it. */
 
 export default {
     components: {
@@ -425,8 +418,6 @@ export default {
             activeAction: null,
             bchBalance: null,
             pusdBalanceRaw: null,
-            solAddress: '',
-            solBalance: null,
             /* Shielded action flow state (blocker #4). */
             actionAmount: '',
             transferTo: '',
@@ -965,20 +956,6 @@ export default {
             } catch (err) {
                 console.error('PUSD balance fetch failed:', err) // eslint-disable-line no-console
                 this.pusdBalanceRaw = null
-            }
-        }
-
-        /* Derive the Solana account (same seed) and fetch its balance
-           (for Naked Vault). Only once a wallet exists (master seed set). */
-        if (this.getMasterSeed) {
-            const solAccount = solanaAccountFromEntropy(this.getMasterSeed)
-            this.solAddress = solAccount.address
-
-            try {
-                this.solBalance = await fetchSolBalance(solAccount.address)
-            } catch (err) {
-                console.error('SOL balance fetch failed:', err) // eslint-disable-line no-console
-                this.solBalance = null
             }
         }
 

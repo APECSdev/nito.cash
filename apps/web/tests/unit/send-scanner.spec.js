@@ -39,12 +39,6 @@ vi.mock('@/lib/bch/provider.js', () => ({
     FulcrumCluster: class {},
 }))
 
-vi.mock('@/lib/solana.js', () => ({
-    SOLANA_RPC: 'https://rpc.test',
-    solanaAccountFromEntropy: () => ({ address: 'So1', publicKey: new Uint8Array(32), privateKey: new Uint8Array(32) }),
-    fetchSolBalance: vi.fn(async () => 0),
-}))
-
 vi.mock('qr-scanner', () => ({
     default: class FailingQrScanner {
         constructor() { this.start = qrStartMock; this.stop = vi.fn(); this.destroy = vi.fn() }

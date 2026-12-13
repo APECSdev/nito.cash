@@ -1,14 +1,16 @@
 /* Unit tests for the smaller lib/store helpers:
  *   - src/lib/bch/discovery.js   (gap scan, both branches)
  *   - src/store/modules/utils/getters/getFormattedValue.js
- *   - src/lib/solana.js          (SLIP-0010 derivation + RPC balance)
  *   - src/store/modules/concierge/getters/getParsedInfo.js
+ *
+ * (src/lib/solana.js — the SLIP-0010 derivation + RPC balance — was REMOVED
+ *  2026-12-14 by the owner's ruling: no Solana support at this time; the
+ *  audit's A8 catalog item resolved KILL.)
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { scanBranch, DISCOVERY_BATCH, DISCOVERY_MAX_BATCHES } from '@/lib/bch/discovery.js'
 import getFormattedValue from '@/store/modules/utils/getters/getFormattedValue'
-import { solanaAccountFromEntropy, fetchSolBalance, SOLANA_RPC } from '@/lib/solana.js'
 import getParsedInfo from '@/store/modules/concierge/getters/getParsedInfo'
 import { derivePath, hdNodeFromEntropy, toCashAddress } from '@/lib/bch/crypto.js'
 
@@ -142,51 +144,6 @@ describe('utils/getFormattedValue', () => {
 
     it('honours the requested currency code', () => {
         expect(format(100000000, 50000, 'EUR').fiat).toContain('EUR')
-    })
-})
-
-describe('lib/solana', () => {
-    it('derives a deterministic Ed25519 account from the wallet entropy', () => {
-        const one = solanaAccountFromEntropy(ENTROPY)
-        const two = solanaAccountFromEntropy(ENTROPY)
-
-        expect(one.address).toBe(two.address)
-        expect(one.address.length).toBeGreaterThan(30)
-        expect(one.publicKey.length).toBe(32)
-        expect(one.privateKey.length).toBe(32)
-    })
-
-    it('derives a DIFFERENT account for a different account index', () => {
-        expect(solanaAccountFromEntropy(ENTROPY, 1).address)
-            .not.toBe(solanaAccountFromEntropy(ENTROPY, 0).address)
-    })
-
-    it('reads the lamport balance from the RPC', async () => {
-        const fetchMock = vi.fn(async () => ({
-            json: async () => ({ result: { value: 2500000000 } }),
-        }))
-        vi.stubGlobal('fetch', fetchMock)
-
-        await expect(fetchSolBalance('addr')).resolves.toBe(2.5)
-        expect(fetchMock).toHaveBeenCalledWith(SOLANA_RPC, expect.objectContaining({ method: 'POST' }))
-
-        vi.unstubAllGlobals()
-    })
-
-    it('returns 0 when the RPC fails', async () => {
-        vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
-
-        await expect(fetchSolBalance('addr')).resolves.toBe(0)
-
-        vi.unstubAllGlobals()
-    })
-
-    it('returns 0 when the response has no numeric value', async () => {
-        vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({}) })))
-
-        await expect(fetchSolBalance('addr')).resolves.toBe(0)
-
-        vi.unstubAllGlobals()
     })
 })
 

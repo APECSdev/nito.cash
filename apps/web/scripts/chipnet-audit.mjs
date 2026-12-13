@@ -105,16 +105,12 @@ async function gotoHash(hash) {
    · "Camera not found." — the Send view's DESIGNED devtools trail for the
      no-camera condition (audit A6 fixed the rethrow; the console.error stays
      as the handling's breadcrumb; headless chrome has no camera by design).
-   · the solana 403 — the Wallet view's Naked Vault fetch (api.mainnet-beta
-     .solana.com rate-limits the public RPC; caught + balanced as null).
-     Catalog item A8 (the owner's product decision: keep/kill the Solana
-     surface) — NOT an audit blocker. */
-const ENV_CONSOLE = [
-    /^Camera not found\.$/,
-    /* Chrome's exact console form for the wallet route's solana 403 (the
-       NET hook prints the URL live: api.mainnet-beta.solana.com). */
-    /^Failed to load resource: the server responded with a status of 403 \(\)$/,
-]
+   NOTE (the owner's ruling, 2026-12-14): the old second entry — the wallet
+   route's Solana 403 (the Naked Vault's mainnet-RPC fetch, catalog A8) —
+   was REMOVED with the Solana surface itself (no Solana support at this
+   time; src/lib/solana.js deleted). Any 403 console line from here on is
+   UNEXPECTED and fails the walk. */
+const ENV_CONSOLE = [/^Camera not found\.$/]
 const isEnvConsole = (line) => ENV_CONSOLE.some((re) => re.test(line))
 
 const results = []
