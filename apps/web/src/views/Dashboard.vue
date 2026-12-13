@@ -34,7 +34,12 @@
                     <button @click="openWizardConnect" class="cursor-pointer bg-transparent text-[14px] leading-[20px] tracking-[0.1px] font-medium text-primary underline underline-offset-4 hover:text-fg transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)]">
                         Connect
                     </button>
-                    <button @click="loadSettings" class="cursor-pointer bg-transparent hover:opacity-70 transition-opacity">
+                    <!-- The gear (the app's ONLY Settings entry): text-fg +
+                         fill-current are REQUIRED — the compiled cog carries NO
+                         embedded fills, so its paths default to BLACK and the
+                         button was INVISIBLE in dark mode (live-user report
+                         2026-12-15). The Header back-icon pattern. -->
+                    <button @click="loadSettings" aria-label="Settings" class="cursor-pointer bg-transparent text-fg hover:opacity-70 transition-opacity [&_svg]:fill-current">
                         <svgicon icon="cog" width="22" height="22" :fill="false" :original="true"></svgicon>
                     </button>
                 </div>
