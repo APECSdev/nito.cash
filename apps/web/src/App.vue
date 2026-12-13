@@ -19,9 +19,14 @@
 
         <!-- The page area: `overflow-hidden` on the Concierge hub (its pages
              own fixed-height inner scroll containers — no double scrollbar);
-             the generic scroll wrapper everywhere else. -->
+             the generic scroll wrapper everywhere else. THE CONCIERGE BRANCH
+             MUST ITSELF BE A FLEX COLUMN: `flex-1` sizes the wrapper inside
+             .app, but it does NOT make the wrapper a flex CONTAINER — without
+             `flex flex-col` the hub root underneath reverts to block layout,
+             grows to its content height, and overflow-hidden CLIPS it (the
+             no-scroll bug, caught live on device). -->
         <div :class="isConcierge
-                ? 'flex-1 min-h-0 overflow-hidden'
+                ? 'flex flex-col flex-1 min-h-0 overflow-hidden'
                 : 'flex-1 min-h-0 overflow-y-auto [-webkit-overflow-scrolling:touch]'">
             <router-view />
         </div>
