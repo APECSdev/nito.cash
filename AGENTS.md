@@ -1131,6 +1131,18 @@ survives from role-2 is the NP01 ON-CHAIN CARRIER MECHANISM — as the TEMPLATE
 for the multi6 envelope (delivery + recovery in one move: the packet on-chain
 IS the delivery, the scan replay IS the recovery; multi6's statement-only shape
 dropped both). Any future carrier work targets multi6 ONLY.
+**EXECUTED IN CODE (2026-12-14, `c620249` + `28c7ab5`, both CI-green, the live
+audit re-run CLEAN 28/28):** all SEVEN role-2-family registry entries deprecated
++ invisible to every enumeration (getProverPool/getDefaultPool/the Wallet
+selector); the Wallet role-2 surface GONE (the pool panel, the selector, the
+Shield/Transfer/Unshield footer — the multi6 panel is the pool surface; on
+mainnet there is NO writable prover pool now: getProverPool('mainnet') = null
+until multi6 mainnet opens); the Concierge Earn vault desk REFRESHED to the
+generation-4 record (216,868 constraints, the five-class lifecycle, the ceremony
+COMPLETE — the 3-slot MPC — and the honest boundary: cross-wallet note delivery
+is out-of-band today, the envelope is the next build). The unreachable role-2
+store/lib code stays until the envelope port consumes the carrier mechanism,
+then dies with it.
 
 fresh, lastFlushHeight null). **THE FULL-APP CHIPNET AUDIT — RUN + CLEAN
 (2026-12-14, commits a25cc7b → 219f9c9 → 1e4a5e9 → 7d83224 → 9da8a46, all
