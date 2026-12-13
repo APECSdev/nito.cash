@@ -405,7 +405,23 @@ record + the W1-W3 work items (the note-backup/export UX, the chain-replay
 maximization, the support copy) live in AGENTS.md's CURRENT MISSION; the
 forum-reply draft for the owner is in the session record.
 
+**THE ROLE-2 GENERATION IS ARCHIVED (the owner's ruling, 2026-12-14):** the
+product line is MULTI6, full stop — role-2 is never again a work item or a
+build target (the mainnet v4h note state stays PARKED per the standing order).
+The one survivor is the NP01 carrier MECHANISM — the template for the multi6
+envelope (which multi6 needs for BOTH delivery + recovery: its statement-only
+shape carries no note openings on-chain at all — verified, no decrypt path in
+the multi6 scan — so cross-user multi6 transfers are unusable today; the
+envelope fixes delivery AND makes the seed-only replay work for received
+notes). The simplified note-recovery plan: (1) Layer 2 DETERMINISTIC NOTE
+SECRETS (client-only; self-notes, all generations); (2) the MULTI6 ENVELOPE
+(check the covenant tolerance ourselves first; ship client-side if it passes,
+else hand Hush the one-paragraph design through the open thread); (3) the
+destructive-restore acceptance as the proof. NO manual backups (the owner's
+ruling), NO dedicated-infra envelope (HARD NO — recovery rides the existing
+Fulcrum infra), NO legacy-note caveats (nothing has been released).
+
 **THE NEXT TRANCHES:** the PQAI fleet surface (§11's plan — the tier cards, the
 F1 fee disclosure, the C1 NFT filter + the C5 Promise.all folded into queue.js
-with the wiring), then Phase 2 deposits, then the note-recovery W1-W3 items,
+with the wiring), then Phase 2 deposits, then the note-recovery items above,
 then the deferred Cauldron T-D acceptance when the owner has BCH.

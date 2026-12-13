@@ -1122,6 +1122,16 @@ called libauth's `sha256(...)` as a FUNCTION — the queue indicator was DEAD CO
 shipped). VERIFIED CLEAN: the hash mirror is BYTE-FAITHFUL (54/54 vs the Rust-pinned
 engine, hardcoded in pqai-hash.spec.js); our registry mirrors their canonical 7/7;
 the fixed indicator reads the live fleet (tiers 1/2/3/5: 8 deposits + 1 flush; 4/6/7
+**THE ROLE-2 GENERATION IS ARCHIVED (the owner's ruling, 2026-12-14: "it has
+already been 100% superseded — archive this so it doesn't confuse our work
+moving forward").** The product line is MULTI6, full stop — role-2 work items
+are DEAD (never again a work item, never again a build target); the mainnet
+v4h pool's note state stays PARKED per the standing order. The ONE thing that
+survives from role-2 is the NP01 ON-CHAIN CARRIER MECHANISM — as the TEMPLATE
+for the multi6 envelope (delivery + recovery in one move: the packet on-chain
+IS the delivery, the scan replay IS the recovery; multi6's statement-only shape
+dropped both). Any future carrier work targets multi6 ONLY.
+
 fresh, lastFlushHeight null). **THE FULL-APP CHIPNET AUDIT — RUN + CLEAN
 (2026-12-14, commits a25cc7b → 219f9c9 → 1e4a5e9 → 7d83224 → 9da8a46, all
 CI-green, all pushed):** the SOURCE sweep + the LIVE walk (the new
