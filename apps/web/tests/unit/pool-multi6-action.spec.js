@@ -14,8 +14,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
+import { encodeDataPush } from '@bitauth/libauth'
 
 import { buildMulti6Action, classOfMulti6, MULTI6_DUST_SATS } from '@/lib/pool/multi6-action'
+import { PROGRAM_DEPLOYED } from '@/lib/pool/multi6/programs'
+import { parseEnvelopeUnlocking } from '@/lib/pool/multi6-envelope'
 import { noteCommitmentMulti6, nullifierMulti6 } from '@/lib/pool/notes-multi6'
 import { carrierMulti6, carrierOutputMulti6, nullSetWitnessMulti6, stateCommitmentMulti6 } from '@/lib/pool/multi6/wire'
 
@@ -168,5 +171,57 @@ describe('the multi6 action envelope (the class dispatch)', () => {
             walletLockingHex: WALLET,
             userInput: { spec: { txid: '55'.repeat(32), vout: 0, sats: 1000n }, unlocking: new Uint8Array(0), sourceLockingHex: '51' },
         })).rejects.toThrow('U: the unshield has no user input')
+    })
+})
+
+describe('the ENVELOPE revision (design v2 — the float-scriptSig carrier)', () => {
+    /* deterministic 200-B packets (the bench's dummyPackets pattern). */
+    const dummyPackets = (tag) => Array.from({ length: 3 }, (_, i) => {
+        const p = new Uint8Array(200)
+        p[0] = tag
+        p[1] = i
+        p.fill(tag, 32, 64)
+        for (let j = 64; j < 200; j += 1) p[j] = (tag + i + j) & 0xff
+        return p
+    })
+
+    it('keeps the DEPLOYED default byte-identical: no program, no packets — input 6 stays the bare H push', async () => {
+        const p = scenarioParts(1)
+        const r = await buildMulti6Action({ sc: p.sc, publicSignals: p.publicSignals, proof: p.proof, nullSet: p.nullSet, poolPrevouts: POOL(5000n) })
+
+        const bare = Uint8Array.from([...encodeDataPush(Uint8Array.from(Buffer.from(PROGRAM_DEPLOYED.hScriptHex, 'hex')))])
+        expect(r.tx.inputs[6].unlockingBytecode.length).toBe(bare.length)
+        expect(Array.from(r.tx.inputs[6].unlockingBytecode)).toEqual(Array.from(bare))
+    })
+
+    it('wires the three packets into input 6\'s unlocking ahead of the H push (parse round-trip)', async () => {
+        const p = scenarioParts(1)
+        const packets = dummyPackets(0xc1)
+        const r = await buildMulti6Action({
+            sc: p.sc, publicSignals: p.publicSignals, proof: p.proof, nullSet: p.nullSet,
+            poolPrevouts: POOL(5000n),
+            program: { ...PROGRAM_DEPLOYED, envelope: true },
+            envelopePackets: packets,
+        })
+
+        expect(r.classId).toBe('E')
+        const hUnlocking = Uint8Array.from([...encodeDataPush(Uint8Array.from(Buffer.from(PROGRAM_DEPLOYED.hScriptHex, 'hex')))])
+        const parsed = parseEnvelopeUnlocking(r.tx.inputs[6].unlockingBytecode, hUnlocking)
+
+        expect(parsed).not.toBeNull()
+        for (let i = 0; i < 3; i += 1) {
+            expect(Array.from(parsed.packets[i])).toEqual(Array.from(packets[i]))
+        }
+        /* every other input is untouched (the walks, the program unlockings) */
+        expect(r.tx.inputs).toHaveLength(7)
+    })
+
+    it('REFUSES an envelope pool without the packets (the atomic-delivery invariant)', async () => {
+        const p = scenarioParts(1)
+        await expect(buildMulti6Action({
+            sc: p.sc, publicSignals: p.publicSignals, proof: p.proof, nullSet: p.nullSet,
+            poolPrevouts: POOL(5000n),
+            program: { ...PROGRAM_DEPLOYED, envelope: true },
+        })).rejects.toThrow(/REQUIRES the three note-opening packets/)
     })
 })

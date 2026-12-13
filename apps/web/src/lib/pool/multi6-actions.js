@@ -23,6 +23,7 @@
 import { evalTx } from './bls/vm.mjs'
 import { buildMulti6Action } from './multi6-action.js'
 import { actionHashOfMulti6 } from './multi6/wire.js'
+import { programBundleForMulti6 } from './multi6/programs.js'
 
 const STAGES = ['proving', 'building', 'gating', 'broadcasting', 'done']
 
@@ -72,6 +73,13 @@ export function buildMulti6Op(witness, { proof, publicSignals }) {
  * @param {Function} opts.broadcast       async (hex, label) => txid.
  * @param {Function} [opts.onStage]       the progress callback.
  * @param {Function} [opts.saveNotes]     async (notes) => void.
+ *
+ * THE ENVELOPE (design v2): the prove callback attaches `op.envelopePackets`
+ * (the three encryptNoteMulti6 packets — carrier.js) on the ENVELOPE pools
+ * (pool.envelope); the orchestrator threads them + the pool's program bundle
+ * into buildMulti6Action so input 6's unlocking carries them (the
+ * float-scriptSig carrier — atomic note delivery; MULTI6-ENVELOPE-CARRIER-
+ * DESIGN.md §3). The deployed pool (no packets) is byte-identical to before.
  */
 export async function submitMulti6Action({
     pool,
@@ -108,6 +116,8 @@ export async function submitMulti6Action({
         holdingsPrevout,
         walletLockingHex,
         change,
+        program: programBundleForMulti6(pool),
+        envelopePackets: op.envelopePackets ?? null,
     })
 
     /* THE TWO-PASS SIGNING SEAM (deposit/topup classes): the user input

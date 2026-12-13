@@ -49,13 +49,11 @@ import { binToHex, encodeTransactionBCH, hash256, hexToBin, instantiateSha256 } 
 import { fromSnarkjs } from './multi6/math.mjs'
 import { prove, txPushes } from './multi6/protocol.mjs'
 import { unlockingsFor } from './bls/vm.mjs'
-import {
-    MULTI6_CATEGORY_DISPLAY, MULTI6_H_LOCKING_HEX, MULTI6_PROGRAM_BLOB_HEX, MULTI6_PROGRAM_LOCKING_HEX,
-    MULTI6_PROGRAM_R_HEX, MULTI6_WALKA_LOCKING_HEX, MULTI6_WALKB_LOCKING_HEX,
-} from './multi6/program.js'
+import { PROGRAM_DEPLOYED } from './multi6/programs.js'
 import {
     carrierMulti6, carrierOutputMulti6, stateCommitmentMulti6, walkWitnessesMulti6,
 } from './multi6/wire.js'
+import { envelopeFloatUnlocking } from './multi6-envelope.js'
 
 /* the pinned sat values (the bench's poolSources/outputs — 1,000 = the
    token/NFT dust floor). */
@@ -89,12 +87,24 @@ export function classOfMulti6(sc) {
  * @param walletLockingHex  the unshield payout destination (U only).
  * @param change      OPTIONAL (DS/T/DE): { lockingHex, sats } — the ONE user
  *                    change output (the deposit classes' outCount bound).
+ * @param program     OPTIONAL (defaults to the deployed bundle): the pool's
+ *                    program bundle (multi6/programs.js — the envelope-revision
+ *                    pool's constants differ: blob/R/lockings/category/env-H).
+ * @param envelopePackets OPTIONAL (the envelope pools ONLY — required when
+ *                    program.envelope): the THREE 200-B note-opening packets
+ *                    (carrier.js encryptNoteMulti6) riding input 6's unlocking
+ *                    — the design-v2 float-scriptSig carrier (atomic note
+ *                    delivery; MULTI6-ENVELOPE-CARRIER-DESIGN.md §3).
  */
 export async function buildMulti6Action({
     sc, publicSignals, proof, nullSet, poolPrevouts, userInput, holdingsPrevout, walletLockingHex, change,
+    program = PROGRAM_DEPLOYED, envelopePackets = null,
 }) {
-    const blob = hexToBin(MULTI6_PROGRAM_BLOB_HEX)
-    const R = hexToBin(MULTI6_PROGRAM_R_HEX)
+    if (program.envelope && !envelopePackets) {
+        throw new Error('multi6-action: the envelope-revision pool REQUIRES the three note-opening packets (input 6 carries them — the atomic-delivery design)')
+    }
+    const blob = hexToBin(program.programBlobHex)
+    const R = hexToBin(program.programRHex)
     const classId = classOfMulti6(sc)
     const depCatVal = (BigInt(sc.depCatHi) << 128n) | BigInt(sc.depCatLo)
     const depCatHex = depCatVal.toString(16).padStart(64, '0')
@@ -106,8 +116,9 @@ export async function buildMulti6Action({
     const pushes = txPushes(w, blob)
     const programUnl = unlockingsFor(pushes, R)
 
-    /* the fixed-input witnesses: the walks + the H redeem push. */
-    const walkW = walkWitnessesMulti6(nullSet)
+    /* the fixed-input witnesses: the walks + the H redeem push (per-program:
+       the envelope pool's walks + env-H embed its covenant category). */
+    const walkW = walkWitnessesMulti6(nullSet, program)
 
     /* ── the inputs: 7 fixed + the class inputs ────────────────────────── */
     const mkIn = (spec, unlocking) => ({
@@ -123,7 +134,11 @@ export async function buildMulti6Action({
         mkIn(poolPrevouts.inState, programUnl[3]),
         mkIn(poolPrevouts.inWA, walkW.walkA),
         mkIn(poolPrevouts.inWB, walkW.walkB),
-        mkIn(poolPrevouts.inFloat, walkW.h),
+        /* THE ENVELOPE (design v2): the float's unlocking carries the three
+           note-opening packets ahead of the H-redeem push (the hook's M-env
+           block pins the exact 653-B shape); the deployed pool passes NO
+           packets — its unlocking stays the bare redeem push, byte-identical. */
+        mkIn(poolPrevouts.inFloat, envelopePackets ? envelopeFloatUnlocking(envelopePackets, walkW.h) : walkW.h),
     ]
     if (classId === 'U' || classId === 'DE') {
         if (!holdingsPrevout) throw new Error(`${classId}: the holdings input is required`)
@@ -139,15 +154,15 @@ export async function buildMulti6Action({
     if (userInput && classId === 'U') throw new Error('U: the unshield has no user input (the tokH IS the class input)')
 
     /* ── the outputs: 8 fixed + the class outputs ──────────────────────── */
-    const progLock = hexToBin(MULTI6_PROGRAM_LOCKING_HEX)
-    const walkALock = hexToBin(MULTI6_WALKA_LOCKING_HEX)
-    const walkBLock = hexToBin(MULTI6_WALKB_LOCKING_HEX)
-    const hLock = hexToBin(MULTI6_H_LOCKING_HEX)
+    const progLock = hexToBin(program.programLockingHex)
+    const walkALock = hexToBin(program.walkALockingHex)
+    const walkBLock = hexToBin(program.walkBLockingHex)
+    const hLock = hexToBin(program.hLockingHex)
     /* NOTE the libauth category landmine: token payloads take the DISPLAY
        order category (libauth reverses on encode AND decode). TWO categories
        ride this envelope: the POOL category (the state NFT, out1 + the state
        source) and the DEP category (the holdings/payout legs). */
-    const poolCat = hexToBin(MULTI6_CATEGORY_DISPLAY)
+    const poolCat = hexToBin(program.categoryDisplay)
     const depCat = hexToBin(depCatHex)
     const carr = carrierMulti6(sc)
     const stateCommit = stateCommitmentMulti6(BigInt(publicSignals[0]), nullSet.nullSetRootBefore)

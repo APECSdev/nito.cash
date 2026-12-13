@@ -47,6 +47,7 @@
 import { sha256 } from '@bitauth/libauth'
 
 import { getBabyjub, randomField, noteCommitment } from './notes.js'
+import { noteCommitmentMulti6 } from './notes-multi6.js'
 
 /* ---- Wire format constants ---- */
 
@@ -376,4 +377,160 @@ export function parseCarrierLockingBytecode(lockingBytecode) {
     }
 
     return packet
+}
+
+/* ---- The MULTI6 envelope packet (wire format "NP02" — the multi6 generation) ----
+ *
+ * The multi6 pool's note opening is SEVEN fields (the two category limbs + the
+ * off-commitment nk join the NP01 four), packed into 168 bytes:
+ *     catHi(16 BE) ‖ catLo(16 BE) ‖ value(8 BE) ‖ ownerPub(32 BE) ‖
+ *     rho(32 BE) ‖ r(32 BE) ‖ nk(32 BE)
+ * The packet = epk(32) ‖ ct(168) — the SAME NP01 construction (ECDH over
+ * BabyJub + the SHA256 keystream; NO MAC): a trial decryption recomputes
+ * cm = noteCommitmentMulti6(catHi, catLo, value, ownerPub, rho, r) and accepts
+ * only known pool leaves. The packets ride the action tx's FLOAT input
+ * unlocking (multi6-envelope.js — design v2, the float-scriptSig carrier):
+ * THE PAYMENT CONFIRMING IS THE DELIVERY (atomic, chain-recoverable forever). */
+
+/* Fixed packet layout (bytes). */
+export const M6_PACKET_EPH_SIZE = 32
+export const M6_OPENING_SIZE = 168
+export const M6_PACKET_SIZE = M6_PACKET_EPH_SIZE + M6_OPENING_SIZE
+
+/* The seven opening fields (bytes, big-endian each). */
+export const M6_OPENING_FIELDS = [
+    ['catHi', 16], ['catLo', 16], ['value', 8], ['ownerPub', 32],
+    ['rho', 32], ['r', 32], ['nk', 32],
+]
+
+/**
+ * Encrypt ONE multi6 note opening for delivery to a recipient's delivery
+ * point (the envelope packet — NP02).
+ *
+ * @param {object} opening — { catHi, catLo, value, ownerPub, rho, r, nk }
+ *   (field elements; decimal strings or BigInts). `ownerPub` MUST be the
+ *   x-coordinate of `receiverDeliveryPoint` (ownerPubFromDeliveryPoint).
+ * @param {Uint8Array} receiverDeliveryPoint — 32-byte packed recipient point.
+ * @returns {Promise<Uint8Array>} the 200-byte envelope packet (epk ‖ ct).
+ * @throws on an invalid receiver point or out-of-range opening fields.
+ */
+export async function encryptNoteMulti6(opening, receiverDeliveryPoint) {
+    const bb = await getBabyjub()
+
+    /* Validate the receiver point (unpackPoint rejects off-curve bytes). */
+    const receiverPoint = unpackPointCopy(bb, receiverDeliveryPoint)
+
+    if (!receiverPoint) {
+        throw new Error('carrier: invalid receiver delivery point (not on BabyJub)')
+    }
+
+    /* Ephemeral keypair (fresh per packet — no reuse, no linkage). */
+    const ephSk = randomField()
+
+    const ephPoint = bb.mulPointEscalar(bb.Base8, ephSk)
+
+    const ephPacked = bb.packPoint(ephPoint)
+
+    /* ECDH: sender side. */
+    const ssPoint = bb.mulPointEscalar(receiverPoint, ephSk)
+
+    const ssBytes = toBEBytes(BigInt(bb.F.toString(ssPoint[0])), 32)
+
+    /* Plaintext: the seven opening fields, packed big-endian. */
+    const plaintext = new Uint8Array(M6_OPENING_SIZE)
+
+    let at = 0
+
+    for (const [name, size] of M6_OPENING_FIELDS) {
+        const field = opening[name]
+
+        if (field === undefined || field === null) {
+            throw new Error(`carrier: the multi6 opening is missing ${name}`)
+        }
+
+        plaintext.set(toBEBytes(field, size), at)
+        at += size
+    }
+
+    /* Ciphertext (the keystream over 168 bytes = ceil(168/32) = 6 blocks —
+       the last block is partial, XOR'd byte-for-byte). */
+    const ciphertext = xorKeystream(plaintext, ssBytes)
+
+    /* Packet: epk ‖ ct (no magic here — the envelope payload header carries
+       the format identity; the packet rides inside the push, not a bare
+       OP_RETURN). */
+    return concat(ephPacked, ciphertext)
+}
+
+/**
+ * Try to decrypt ONE multi6 envelope packet with a spend key, accepting the
+ * note opening only if its recomputed commitment is a KNOWN pool leaf
+ * (Zcash-style trial decryption — the multi6 noteCommitment). Every failure
+ * — bad size, off-curve ephemeral point, wrong key, tampered ciphertext,
+ * unknown commitment — returns null (never throws: this runs inside the
+ * wallet's chain scan).
+ *
+ * @param {Uint8Array} packet — the 200-byte envelope packet.
+ * @param {bigint} spendKey — this wallet's pool spend key.
+ * @param {Array<string|bigint>|Set<string|bigint>} knownLeaves — the pool's
+ *   note-commitment leaves as of THIS action (the scan's accumulated list).
+ * @returns {Promise<object|null>} { catHi, catLo, value, ownerPub, rho, r, nk,
+ *   cm, leafIndex } or null.
+ */
+export async function decryptPacketMulti6(packet, spendKey, knownLeaves) {
+    if (!packet || packet.length !== M6_PACKET_SIZE) {
+        return null
+    }
+
+    /* Ephemeral point (off-curve bytes -> null, not a throw). */
+    const bb = await getBabyjub()
+
+    const ephPoint = unpackPointCopy(bb, packet.slice(0, M6_PACKET_EPH_SIZE))
+
+    if (!ephPoint) {
+        return null
+    }
+
+    /* ECDH: receiver side. */
+    const ssPoint = bb.mulPointEscalar(ephPoint, BigInt(spendKey))
+
+    const ssBytes = toBEBytes(BigInt(bb.F.toString(ssPoint[0])), 32)
+
+    /* Decrypt + parse the opening fields. */
+    const plaintext = xorKeystream(packet.slice(M6_PACKET_EPH_SIZE), ssBytes)
+
+    const opening = {}
+
+    let at = 0
+
+    for (const [name, size] of M6_OPENING_FIELDS) {
+        opening[name] = fromBEBytes(plaintext.slice(at, at + size))
+        at += size
+    }
+
+    /* Validate by note-commitment membership: a wrong key / tampered packet
+       produces a commitment that matches no real leaf. */
+    const cm = await noteCommitmentMulti6(
+        opening.catHi, opening.catLo, opening.value, opening.ownerPub, opening.rho, opening.r,
+    )
+
+    const cmStr = cm.toString(10)
+
+    const leafIndex = Array.isArray(knownLeaves)
+        ? knownLeaves.findIndex((leaf) => String(leaf) === cmStr)
+        : null
+
+    const isKnown = leafIndex !== null
+        ? leafIndex !== -1
+        : knownLeaves && [...knownLeaves].some((leaf) => String(leaf) === cmStr)
+
+    if (!isKnown) {
+        return null
+    }
+
+    return {
+        ...opening,
+        cm,
+        leafIndex: leafIndex !== -1 ? leafIndex : null,
+    }
 }

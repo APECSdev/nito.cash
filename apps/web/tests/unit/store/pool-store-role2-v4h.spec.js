@@ -87,6 +87,14 @@ vi.mock('@/lib/pool/carrier', () => ({
        depositor's own delivery point + encrypts the self-note packet. */
     deriveDeliveryPoint: vi.fn(() => new Uint8Array(32)),
     encryptNote: vi.fn(() => new Uint8Array(120)),
+    /* the multi6 envelope layer imports the NP02 packet constants from the
+       same module (the store's import graph) — the mock must carry them. */
+    M6_PACKET_SIZE: 200,
+    M6_OPENING_SIZE: 168,
+    M6_OPENING_FIELDS: [['catHi', 16], ['catLo', 16], ['value', 8], ['ownerPub', 32], ['rho', 32], ['r', 32], ['nk', 32]],
+    M6_PACKET_EPH_SIZE: 32,
+    encryptNoteMulti6: vi.fn(),
+    decryptPacketMulti6: vi.fn(),
 }))
 vi.mock('@/lib/pool/verifier-role2-v4h', () => ({
     produceRole2InputsV4h: produceMock,

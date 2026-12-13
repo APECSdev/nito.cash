@@ -27,22 +27,22 @@
 // pins the reconstructed state (15 leaves / 10 keys / holdings 7,000 FT /
 // float 424,000) — the same validation the mainnet probe ran live.
 
-import { binToHex, decodeTransaction, hexToBin } from '@bitauth/libauth'
+import { binToHex, decodeTransaction, encodeDataPush, hexToBin } from '@bitauth/libauth'
 
 import { poolScripthash } from './registry.js'
 import { treeRootBls, zhBls, categoryLimbs } from './notes-multi6.js'
 import { nullifierKeyMulti6, nullSetWitnessMulti6 } from './multi6/wire.js'
 import { decodeMulti6Action, isMulti6Carrier } from './multi6-decode.js'
-import {
-    MULTI6_H_LOCKING_HEX, MULTI6_PROGRAM_LOCKING_HEX, MULTI6_WALKA_LOCKING_HEX, MULTI6_WALKB_LOCKING_HEX,
-} from './multi6/program.js'
+import { programBundleForMulti6 } from './multi6/programs.js'
+import { parseEnvelopeUnlocking } from './multi6-envelope.js'
 
 const khex = (k) => Array.from(k, (b) => b.toString(16).padStart(2, '0')).join('')
 
 const outpointOf = (txid, vout) => `${txid}:${vout}`
 
-/* classify a tx's outputs by the deployed lockings + the token shapes */
-function classifyOutputs(txid, outputs) {
+/* classify a tx's outputs by the pool's lockings + the token shapes (the
+   lockings are PROGRAM-RELATIVE: the envelope-revision pool's differ) */
+function classifyOutputs(txid, outputs, program) {
     const legs = { state: null, prog: [], walkA: null, walkB: null, float: null, holdings: [] }
     outputs.forEach((o, vout) => {
         const lock = binToHex(o.lockingBytecode)
@@ -50,12 +50,12 @@ function classifyOutputs(txid, outputs) {
             category: binToHex(o.token.category), amount: o.token.amount,
             nft: o.token.nft ? { capability: o.token.nft.capability, commitment: binToHex(o.token.nft.commitment) } : null,
         } : null
-        if (lock === MULTI6_PROGRAM_LOCKING_HEX) {
+        if (lock === program.programLockingHex) {
             if (tok?.nft?.capability === 'mutable') legs.state = { txid, vout, sats: o.valueSatoshis, token: tok }
             else legs.prog.push({ txid, vout, sats: o.valueSatoshis })
-        } else if (lock === MULTI6_WALKA_LOCKING_HEX) legs.walkA = { txid, vout, sats: o.valueSatoshis }
-        else if (lock === MULTI6_WALKB_LOCKING_HEX) legs.walkB = { txid, vout, sats: o.valueSatoshis }
-        else if (lock === MULTI6_H_LOCKING_HEX) {
+        } else if (lock === program.walkALockingHex) legs.walkA = { txid, vout, sats: o.valueSatoshis }
+        else if (lock === program.walkBLockingHex) legs.walkB = { txid, vout, sats: o.valueSatoshis }
+        else if (lock === program.hLockingHex) {
             if (tok && tok.nft === null && tok.amount !== undefined && BigInt(tok.amount) > 0n) {
                 legs.holdings.push({ txid, vout, sats: o.valueSatoshis, category: tok.category, ftAmount: BigInt(tok.amount) })
             } else if (!tok) legs.float = { txid, vout, sats: o.valueSatoshis }
@@ -76,6 +76,18 @@ function classifyOutputs(txid, outputs) {
 export async function scanMulti6Pool({ pool, cluster, onAction }) {
     if (!pool) throw new Error('multi6-scan: pool is required')
     if (!cluster) throw new Error('multi6-scan: the cluster is required')
+
+    /* the program bundle (per-pool constants — the envelope-revision pool's
+       lockings/env-H differ; the deployed default is unchanged behavior). */
+    const program = programBundleForMulti6(pool)
+
+    /* THE ENVELOPE read (design v2): the float input 6's unlocking carries
+       the three note-opening packets; parse per action (null on the deployed
+       generation — its float unlocking is the bare redeem push, and
+       parseEnvelopeUnlocking's exact-size pin rejects it harmlessly). */
+    const envHUnlocking = program.envelope
+        ? Uint8Array.from([...encodeDataPush(hexToBin(program.hScriptHex))])
+        : null
 
     /* 1. the history + the txs */
     const history = await cluster.getScripthashHistory(poolScripthash(pool))
@@ -106,7 +118,7 @@ export async function scanMulti6Pool({ pool, cluster, onAction }) {
         const in3 = a.tx.inputs[3]
         byStateSpend.set(outpointOf(binToHex(in3.outpointTransactionHash), Number(in3.outpointIndex)), a)
     }
-    let genesisLegs = classifyOutputs(deploy.txid, deploy.tx.outputs)
+    let genesisLegs = classifyOutputs(deploy.txid, deploy.tx.outputs, program)
     if (!genesisLegs.state) throw new Error('multi6-scan: the deploy carries no state NFT (not a multi6 pool?)')
     /* the anchored genesis: the deploy's state commitment MUST equal the
        registry pin (LE32(zh[20]) ‖ EMPTY_NULL_ROOT — category-independent). */
@@ -143,6 +155,13 @@ export async function scanMulti6Pool({ pool, cluster, onAction }) {
 
         const rec = decodeMulti6Action({ outputs: a.tx.outputs, txid: a.txid, inputCount: a.tx.inputs.length })
 
+        /* THE ENVELOPE read — the action's three packets (the store's
+           trial-decrypt seam: a seed-only restore recovers every note meant
+           for this wallet from the chain alone). */
+        rec.envelope = program.envelope
+            ? parseEnvelopeUnlocking(a.tx.inputs[6]?.unlockingBytecode, envHUnlocking)
+            : null
+
         /* the append fold (the R3 planted-root halt) */
         const appended = treeRootBls([...leaves, rec.sc.cm0, rec.sc.cm1, rec.sc.cm2])
         if (appended !== rec.newRoot) throw new Error(`multi6-scan: the append fold breaks at ${a.txid}`)
@@ -165,7 +184,7 @@ export async function scanMulti6Pool({ pool, cluster, onAction }) {
 
     /* 5. the tip legs — everything the next action spends */
     const tip = ordered[ordered.length - 1]
-    const tipLegs = ordered.length ? classifyOutputs(tip.txid, tip.tx.outputs) : genesisLegs
+    const tipLegs = ordered.length ? classifyOutputs(tip.txid, tip.tx.outputs, program) : genesisLegs
     if (tipLegs.prog.length !== 3) throw new Error(`multi6-scan: the tip carries ${tipLegs.prog.length} program-dust legs, expected 3`)
     if (!tipLegs.walkA || !tipLegs.walkB || !tipLegs.float) throw new Error('multi6-scan: the tip is missing walk/float legs')
     if (!tipLegs.state) throw new Error('multi6-scan: the tip carries no state NFT')
@@ -194,7 +213,7 @@ export async function scanMulti6Pool({ pool, cluster, onAction }) {
             const leg = holdings[cat]
             if (spentHere.has(outpointOf(leg.txid, leg.vout))) delete holdings[cat]
         }
-        for (const h of classifyOutputs(a.txid, a.tx.outputs).holdings) {
+        for (const h of classifyOutputs(a.txid, a.tx.outputs, program).holdings) {
             holdings[h.category] = { txid: h.txid, vout: h.vout, sats: h.sats, category: h.category, ftAmount: h.ftAmount }
         }
     }

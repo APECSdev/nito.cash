@@ -59,7 +59,12 @@ import { shallowMount } from '@vue/test-utils'
 
 import { getPools } from '@/lib/pool/registry.js'
 import { categoryLimbs, noteCommitmentMulti6, nullifierMulti6 } from '@/lib/pool/notes-multi6.js'
-import { ownerPubFromDeliveryPoint, parseDeliveryPoint } from '@/lib/pool/carrier.js'
+import { deriveSpendKey } from '@/lib/pool/notes.js'
+import {
+    ownerPubFromDeliveryPoint, parseDeliveryPoint, deriveDeliveryPoint,
+    encryptNoteMulti6, decryptPacketMulti6,
+} from '@/lib/pool/carrier.js'
+import { hexToBin } from '@bitauth/libauth'
 
 const ENTROPY = 'ab'.repeat(32)
 const ACCOUNTS = { BCH: { 0: { s: 'a', u: {} }, 1: { s: 'a', u: {} } }, ETH: { 0: { s: 'a' } }, SLP: { 0: { s: 'a', u: {} } } }
@@ -147,8 +152,10 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
-    /* restore the registry flag the dispatch test flips. */
-    getPools('chipnet').find((p) => p.id === 'chipnet-multi6').walletProverCompatible = false
+    /* restore the registry flags the envelope tests flip. */
+    const pool = getPools('chipnet').find((p) => p.id === 'chipnet-multi6')
+    pool.walletProverCompatible = false
+    pool.envelope = false
 })
 
 describe('the multi6 wallet panel', () => {
@@ -256,17 +263,14 @@ describe('the multi6 wallet panel', () => {
         const fresh = notes.filter((n) => !n.spent)
         expect(fresh.every((n) => n.nf && BigInt(n.nf) === nullifierMulti6(BigInt(n.nk), BigInt(n.rho)))).toBe(true)
 
-        /* the RECIPIENT's out-note (ownerPub 444 — not this wallet's) is
-           exported to the out-of-band outbox with its full secrets + the
-           REAL leaf position (recordNote imports it on the other side). */
+        /* THE ENVELOPE RULING (2026-12-14): the recipient's out-note rides
+           the action tx's FLOAT unlocking — the out-of-band m6Outbox export is
+           RETIRED (delivery is ATOMIC: the recipient's own scan trial-decrypts
+           the packet from the chain; recovery is AUTOMATED — no manual step,
+           no second path). The outbox stays EMPTY; the note's cm is a real
+           on-chain leaf (the witness's own record). */
         const outbox = wrapper.vm.$store.state.pool.m6Outbox
-        expect(outbox).toHaveLength(1)
-        expect(outbox[0].to).toBe('444')
-        expect(outbox[0].value).toBe('6500') /* the 7,000 − 500 remainder */
-        expect(outbox[0].txid).toBe('d'.repeat(64))
-        expect(BigInt(outbox[0].catHi)).toBe(DEP_HI)
-        expect(String(noteCommitmentMulti6(DEP_HI, DEP_LO, 6500n, 444n, BigInt(outbox[0].rho), BigInt(outbox[0].r)))
-            ).toBe(outbox[0].cm) /* the packet's cm is the on-chain leaf */
+        expect(outbox).toHaveLength(0)
     })
 
     it('runs a REAL DS end-to-end: the funding HUNT finds the EXACT token UTXO (the demo\'s deposit leg)', async () => {
@@ -314,5 +318,140 @@ describe('the multi6 wallet panel', () => {
         const notes = wrapper.vm.$store.state.pool.notes
         expect(notes.filter((n) => !n.spent)).toHaveLength(3)
         expect((wrapper.vm.$store.state.pool.m6Outbox || []).length).toBe(outboxBefore)
+    })
+})
+
+describe('THE ENVELOPE (design v2 — the float-scriptSig carrier)', () => {
+    /* the E-action on an envelope pool: the three REAL packets attach to the
+       op (own notes → the wallet's dp, the recipient's → theirs); the own
+       packets decrypt with the WALLET's key against the recorded cms; the
+       recipient's packet does NOT (it is addressed elsewhere). */
+    it('builds the three real packets on an E action (own + recipient addressed)', async () => {
+        const pool = getPools('chipnet').find((p) => p.id === 'chipnet-multi6')
+        pool.walletProverCompatible = true
+        pool.envelope = true
+
+        const wrapper = mountWallet()
+        await waitFor(() => wrapper.vm.multi6Pool)
+
+        /* the E's token-change returns to the IN-NOTE owner — seed it
+           OWNED so every out-note has a known delivery point. */
+        const spendKey = deriveSpendKey(hexToBin(ENTROPY))
+        const ownDp = await deriveDeliveryPoint(spendKey)
+        const ownOwner = await ownerPubFromDeliveryPoint(ownDp)
+        const recipientSk = 31337n
+        const recipientDp = await deriveDeliveryPoint(recipientSk)
+        const recipientDpHex = Array.from(recipientDp, (b) => b.toString(16).padStart(2, '0')).join('')
+
+        /* the scan's leaves must match the OWN-OWNER seeded notes (the
+           beforeEach default seeds 444-owned cms — the witness checks the
+           in-note commitments against the scan's leaf list). */
+        scanMulti6Mock.mockImplementation(async () => ({
+            actions: [],
+            leaves: [
+                String(noteCommitmentMulti6(0n, 0n, 100000n, ownOwner, 3001n, 5001n)),
+                String(noteCommitmentMulti6(DEP_HI, DEP_LO, 7000n, ownOwner, 3002n, 5002n)),
+            ],
+            spentKeys: [],
+            prevouts: {},
+            holdings: [],
+        }))
+
+        wrapper.vm.$store.commit('pool/SET_NOTES', {
+            notes: [
+                note({ value: '100000', catHi: '0', catLo: '0', ownerPub: String(ownOwner), rho: '3001', nk: '6001', leafIndex: 0 }),
+                note({ value: '7000', ownerPub: String(ownOwner), rho: '3002', r: '5002', nk: '6002', leafIndex: 1 }),
+            ],
+        })
+        wrapper.vm.multi6Class = 'E'
+        wrapper.vm.multi6Amount = '500'
+        wrapper.vm.multi6TransferTo = recipientDpHex
+        await wrapper.vm.submitMulti6()
+
+        expect(wrapper.vm.multi6Error).toBeNull()
+        expect(wrapper.vm.multi6Result).toBe('d'.repeat(64))
+
+        /* the store's envelope block attached the three REAL packets to the
+           op (buildMulti6Op's return — the object the store mutates). */
+        const op = buildMulti6OpMock.mock.results.at(-1).value
+        expect(op.envelopePackets).toHaveLength(3)
+        for (const p of op.envelopePackets) expect(p.length).toBe(200)
+
+        /* the OWN packets decrypt with the WALLET's key against the recorded
+           cms (the fresh notes' commitments); the RECIPIENT's packet does not
+           decrypt with the wallet's key — it is addressed to THEIR dp. */
+        const freshCms = wrapper.vm.$store.state.pool.notes.filter((n) => !n.spent).map((n) => BigInt(n.cm))
+        let ownOpens = 0
+        for (const p of op.envelopePackets) {
+            const opened = await decryptPacketMulti6(p, spendKey, freshCms)
+            if (opened) ownOpens += 1
+        }
+        expect(ownOpens).toBe(2)
+
+        const anyWithRecipientKey = await Promise.all(op.envelopePackets.map((p) => decryptPacketMulti6(p, recipientSk, freshCms)))
+        expect(anyWithRecipientKey.every((x) => x === null)).toBe(true)   /* the recipient's cm is NOT one of the wallet's recorded leaves */
+    })
+
+    /* THE SEED-ONLY-RESTORE RECOVERY PATH: the scan trial-decrypts every
+       action's packets, records the notes meant for this wallet (dedupe by
+       cm), marks the spent ones (the scan's spentKeys), and reseals. */
+    it('recovers notes from the chain scan alone (the trial-decrypt + the spent reconcile)', async () => {
+        const pool = getPools('chipnet').find((p) => p.id === 'chipnet-multi6')
+        pool.envelope = true
+
+        /* a REAL packet addressed to THIS wallet (the restore scenario: the
+           note's cm is a chain leaf, the key re-derives from the seed). */
+        const spendKey = deriveSpendKey(hexToBin(ENTROPY))
+        const ownDp = await deriveDeliveryPoint(spendKey)
+        const opening = {
+            catHi: DEP_HI, catLo: DEP_LO, value: 777n,
+            ownerPub: 444n, rho: 8001n, r: 9001n, nk: 7001n,
+        }
+        const packet = await encryptNoteMulti6(opening, ownDp)
+        const cm = await noteCommitmentMulti6(DEP_HI, DEP_LO, 777n, 444n, 8001n, 9001n)
+        const nf = String(nullifierMulti6(7001n, 8001n))
+
+        /* a note the wallet ALREADY holds that a later action spent (the
+           replay chain's key). */
+        const spentNote = note({ value: '55', rho: '8101', nk: '7101', cm: '99', nf: String(nullifierMulti6(7101n, 8101n)), spent: false })
+
+        scanMulti6Mock.mockImplementation(async ({ onAction }) => {
+            if (onAction) {
+                await onAction({
+                    txid: 'e'.repeat(64),
+                    sc: { cm0: cm, cm1: 1n, cm2: 2n, nf0: 3n, nf1: 4n },
+                    envelope: { packets: [packet] },
+                })
+            }
+            return {
+                actions: [{ txid: 'e'.repeat(64), sc: { cm0: cm, cm1: 1n, cm2: 2n, nf0: 3n, nf1: 4n }, envelope: { packets: [packet] } }],
+                leaves: [cm, 1n, 2n],
+                spentKeys: [String(nullifierMulti6(7101n, 8101n))],
+                prevouts: {},
+                holdings: [],
+            }
+        })
+
+        const wrapper = mountWallet()
+        await waitFor(() => wrapper.vm.multi6Pool)
+
+        wrapper.vm.$store.commit('pool/SET_NOTES', { notes: [spentNote] })
+        await wrapper.vm.$store.dispatch('pool/scanPool', { poolId: 'chipnet-multi6' })
+
+        const notes = wrapper.vm.$store.state.pool.notes
+        /* the recovered note (dedupe-by-cm ran; the opening is recorded) */
+        const recovered = notes.find((n) => n.cm === String(cm))
+        expect(recovered).toBeTruthy()
+        expect(recovered.value).toBe('777')
+        expect(recovered.rho).toBe('8001')
+        expect(recovered.nk).toBe('7001')
+        expect(recovered.nf).toBe(nf)
+        expect(recovered.spent).toBe(false)
+        expect(recovered.txid).toBe('e'.repeat(64))
+        /* the pre-existing note is marked SPENT (the scan's spentKeys) */
+        expect(notes.find((n) => n.rho === '8101').spent).toBe(true)
+        /* a SECOND scan does not double-record (the cm dedupe) */
+        await wrapper.vm.$store.dispatch('pool/scanPool', { poolId: 'chipnet-multi6' })
+        expect(wrapper.vm.$store.state.pool.notes.filter((n) => n.cm === String(cm)).length).toBe(1)
     })
 })

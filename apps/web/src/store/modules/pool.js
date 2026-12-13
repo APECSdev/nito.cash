@@ -21,7 +21,7 @@ import { scanPool } from '@/lib/pool/scan.js'
 import { getDefaultPool, getProverPool, getPools, getNoteMailbox } from '@/lib/pool/registry.js'
 /* B3 — the off-chain note delivery (the Nostr note mailbox). */
 import { buildNoteEvent, buildReceiptEvent, dpTag, fetchNotePacketsWithRetry, fetchReceipts, packetTag, publishEvent } from '@/lib/pool/note-mailbox.js'
-import { deriveDeliveryPoint, encryptNote } from '@/lib/pool/carrier.js'
+import { deriveDeliveryPoint, encryptNote, encryptNoteMulti6, decryptPacketMulti6 } from '@/lib/pool/carrier.js'
 import { deriveSpendKey, noteCommitment, nullifier } from '@/lib/pool/notes.js'
 
 /* Import the end-to-end action orchestrator (blocker #4 wiring — see
@@ -239,11 +239,57 @@ const actions = {
         /* The MULTI6 pool: its OWN scan engine (the state-chain-ordered
            fold validation + the tip legs). The legacy scan (carriers/
            mailbox) does not apply — the multi6 carrier is the statement,
-           not a note packet; the wallet's notes record at action time. */
+           not a note packet; the wallet's notes record at action time.
+           THE ENVELOPE (design v2): on the envelope pools, every action's
+           three packets ride input 6's unlocking — the scan trial-decrypts
+           each against THIS wallet's spend key and records every note meant
+           for it (own sent notes + received ones; dedupe by cm). THIS IS
+           THE SEED-ONLY-RESTORE RECOVERY PATH: a wiped device re-derives the
+           key, re-scans, and gets EVERY note back from the chain alone. */
         if (pool.variant === 'bls12381-multi6') {
-            const result = await scanMulti6Pool({ pool, cluster })
+            let recovered = 0
+            const scanLeaves = []
+            const result = await scanMulti6Pool({
+                pool,
+                cluster,
+                onAction: pool.envelope
+                    ? async (rec) => {
+                        /* the leaves accumulate per action INSIDE the fold —
+                           this action's own three cms FIRST (the cm membership
+                           check is as-of-this-action: the mirror of the scan's
+                           accumulation order). */
+                        scanLeaves.push(rec.sc.cm0, rec.sc.cm1, rec.sc.cm2)
+                        if (!rec.envelope) return
+                        for (const packet of rec.envelope.packets) {
+                            const opening = await decryptPacketMulti6(packet, spendKey, scanLeaves)
+                            if (!opening) continue
+                            if (state.notes.some((n) => n.cm === String(opening.cm))) continue
+                            commit('ADD_NOTE', {
+                                note: {
+                                    value: String(opening.value), ownerPub: String(opening.ownerPub), rho: String(opening.rho), r: String(opening.r),
+                                    nk: String(opening.nk), catHi: String(opening.catHi), catLo: String(opening.catLo),
+                                    nf: String(nullifierMulti6(BigInt(opening.nk), BigInt(opening.rho))),
+                                    cm: String(opening.cm), leafIndex: opening.leafIndex, spent: false, txid: rec.txid,
+                                },
+                            })
+                            recovered += 1
+                            console.log('multi6 envelope: recovered note', String(opening.cm).slice(0, 10), 'value', String(opening.value), 'at leaf', opening.leafIndex, '(tx', rec.txid.slice(0, 10) + ')') // eslint-disable-line no-console
+                        }
+                    }
+                    : undefined,
+            })
+            /* post-scan: the spent reconciliation — a recovered note a LATER
+               action spent is marked spent (the replay chain is the scan's
+               own spentKeys). */
+            const spentKeySet = new Set(result.spentKeys)
+            for (const n of state.notes) {
+                if (!n.spent && spentKeySet.has(String(n.nf))) commit('SPEND_NOTE', { nf: String(n.nf) })
+            }
+            /* the recovered notes must PERSIST (the raw commits bypass the
+               reseal — without this a wipe loses them at the next boot). */
+            await reseal({ commit, state })
             commit('SET_MULTI6_SCAN', { scan: result })
-            console.log('scanPool: multi6 done —', result.actions.length, 'actions,', result.leaves.length, 'leaves,', result.spentKeys.length, 'nullifier keys') // eslint-disable-line no-console
+            console.log('scanPool: multi6 done —', result.actions.length, 'actions,', result.leaves.length, 'leaves,', result.spentKeys.length, 'nullifier keys,', recovered, 'note(s) recovered via the envelope') // eslint-disable-line no-console
             return { scan: result, actions: result.actions, received: [] }
         }
 
@@ -1733,6 +1779,27 @@ const actions = {
         const proofResult = await generateProof(witness.input, PROVING_WASM_MULTI6_URL, PROVING_ZKEY_MULTI6_URL)
         const op = buildMulti6Op(witness, proofResult)
 
+        /* THE ENVELOPE (design v2): the three out-note openings ride the
+           action tx's FLOAT unlocking — own notes encrypted to the wallet's
+           own delivery point (the seed-only-restore path), the recipient's
+           note to theirs (the recipient's own scan trial-decrypts it from the
+           chain — delivery is ATOMIC, recovery is AUTOMATED; the out-of-band
+           m6Outbox path is RETIRED). */
+        if (pool.envelope) {
+            const recipientDpBytes = classId === 'E' && recipientDeliveryPoint
+                ? parseDeliveryPoint(recipientDeliveryPoint.replace(/^0x/, ''))
+                : null
+            op.envelopePackets = await Promise.all(witness.outNotes.map((n, i) => {
+                const dp = BigInt(n.ownerPub) === ownerPub
+                    ? ownDeliveryPointBytes
+                    : (recipientDpBytes && BigInt(n.ownerPub) === recipientOwnerPub
+                        ? recipientDpBytes
+                        : null)
+                if (!dp) throw new Error(`multi6: out-note ${i} has no delivery point to envelope (owner ${String(n.ownerPub).slice(0, 8)}…) — the shape must own every note`)
+                return encryptNoteMulti6(n, dp)
+            }))
+        }
+
         /* the class legs. */
         const cluster = await getCluster(network)
         let userInput = null
@@ -1847,19 +1914,15 @@ const actions = {
                 const startIndex = Number(savedOp.appendIndex ?? witness.appendIndex)
                 console.log('multi6 saveNotes:', witness.outNotes.length, 'out-notes; own ownerPub', String(ownerPub).slice(0, 8)) // eslint-disable-line no-console
                 for (const [i, n] of witness.outNotes.entries()) {
-                    console.log('multi6 saveNotes: out-note', i, 'owner', String(n.ownerPub).slice(0, 8), 'value', String(n.value), (BigInt(n.ownerPub) !== ownerPub) ? '→ OUTBOX' : '→ HOLD') // eslint-disable-line no-console
+                    console.log('multi6 saveNotes: out-note', i, 'owner', String(n.ownerPub).slice(0, 8), 'value', String(n.value), (BigInt(n.ownerPub) !== ownerPub) ? '→ the recipient (ENVELOPE-delivered on-chain)' : '→ HOLD') // eslint-disable-line no-console
                     if (BigInt(n.ownerPub) !== ownerPub) {
-                        /* the recipient's note is not ours to HOLD — export the
-                           packet for out-of-band delivery (recordNote on the
-                           other side; the multi6 carrier carries the statement,
-                           not the note secrets). */
-                        commit('ADD_M6_OUTBOX', {
-                            packet: {
-                                to: String(n.ownerPub), value: String(n.value), rho: String(n.rho), r: String(n.r),
-                                nk: String(n.nk), catHi: String(n.catHi), catLo: String(n.catLo),
-                                cm: String(witness.cm[i]), leafIndex: startIndex + i, txid: actionTxid,
-                            },
-                        })
+                        /* the recipient's note is not ours to HOLD — it rides
+                           THE ENVELOPE (input 6's unlocking, encrypted to
+                           their delivery point): the recipient's own scan
+                           trial-decrypts it from the chain. The out-of-band
+                           m6Outbox export is RETIRED (the owner's ruling —
+                           delivery is ATOMIC, recovery is AUTOMATED; there is
+                           NO second path and no manual step). */
                         continue
                     }
                     commit('ADD_NOTE', {

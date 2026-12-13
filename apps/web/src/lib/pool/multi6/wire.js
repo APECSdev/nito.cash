@@ -24,9 +24,7 @@ import { encodeDataPush, hexToBin } from '@bitauth/libauth'
 import { le32Of } from '../bls-action.js'
 import { makeNullSetSmt, smtWalk, SPENT_MARKER } from '../nullset-smt.js'
 import { actionHashMulti6 } from '../notes-multi6.js'
-import {
-    MULTI6_H_SCRIPT_HEX, MULTI6_WALKA_HEX, MULTI6_WALKB_HEX,
-} from './program.js'
+import { PROGRAM_DEPLOYED } from './programs.js'
 
 /* the frozen wire offsets — [start, len) per field, LE limbs (the deployed
    convention; the walk scripts' key extraction and the SMT tooling stay
@@ -122,18 +120,18 @@ const push = (b) => [...encodeDataPush(Uint8Array.from(b))]
    8,128-B blob the walk redeems consume). */
 const sibBlob = (sibs) => new Uint8Array([...sibs.flatMap((s) => [...Uint8Array.from(s)])])
 
-export function walkWitnessesMulti6(nullSet) {
+export function walkWitnessesMulti6(nullSet, program = PROGRAM_DEPLOYED) {
     return {
         walkA: Uint8Array.from([
             ...push(Uint8Array.from(nullSet.midRoot)),
             ...push(sibBlob(nullSet.sibsA)),
-            ...push(hexToBin(MULTI6_WALKA_HEX)),
+            ...push(hexToBin(program.walkAScriptHex)),
         ]),
         walkB: Uint8Array.from([
             ...push(sibBlob(nullSet.sibsB)),
-            ...push(hexToBin(MULTI6_WALKB_HEX)),
+            ...push(hexToBin(program.walkBScriptHex)),
         ]),
-        h: Uint8Array.from([...push(hexToBin(MULTI6_H_SCRIPT_HEX))]),
+        h: Uint8Array.from([...push(hexToBin(program.hScriptHex))]),
     }
 }
 
