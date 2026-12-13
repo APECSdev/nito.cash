@@ -413,18 +413,47 @@ envelope (which multi6 needs for BOTH delivery + recovery: its statement-only
 shape carries no note openings on-chain at all — verified, no decrypt path in
 the multi6 scan — so cross-user multi6 transfers are unusable today; the
 envelope fixes delivery AND makes the seed-only replay work for received
-notes). The simplified note-recovery plan: (1) Layer 2 DETERMINISTIC NOTE
-SECRETS (client-only; self-notes, all generations); (2) the MULTI6 ENVELOPE
-(check the covenant tolerance OURSELVES first; ship client-side if it passes;
-IF NOT we develop the solution OURSELVES — the covenant REVISION path: the
-program is category-parametric + built from our tree, the ceremony + proving
-assets are complete and ours, a multi6 pool has no operator/guard/post-genesis
-roles, so a revision is a DEPLOYMENT not a negotiation — chipnet first, the full
-acceptance, then notify with receipts; an interim companion-delivery-tx variant
-is available but NOT atomic); (3) the destructive-restore acceptance as the
-proof. NO BRANCH WAITS ON HUSH (the owner's binding ruling, 2026-12-14). NO manual backups (the owner's
-ruling), NO dedicated-infra envelope (HARD NO — recovery rides the existing
-Fulcrum infra), NO legacy-note caveats (nothing has been released).
+notes). **THE RECOVERY PLAN — FINAL + FEASIBILITY CONFIRMED FROM SOURCE
+(2026-12-14):** the owner's binding ruling — "YES! THIS IS THE ONLY PATH WE
+WILL PURSUE — FORGET ABOUT EVERYTHING ELSE" — the COVENANT-REVISION IN-ACTION
+ENVELOPE, built by US: the program is category-parametric + built from our
+tree, the ceremony + proving assets are complete and ours, a multi6 pool has no
+operator/guard/post-genesis roles — a revision is a DEPLOYMENT, not a
+negotiation. THE CONFIRMATION (read before building, per the owner's order):
+pusd-shielded-pool, MULTI6-ENVELOPE-CARRIER-DESIGN.md — **v2, REVISED the same day**
+after two measured facts killed the first-draft bare-leg placement (the walk
+scriptSigs are already ~9.7 KB of the 10,000-B unlocking cap — no headroom;
+and a bare covenant output is outside the standard-template set the mempool
+relays). THE V2 CARRIER: the packets ride the BCH-FLOAT input 6's unlocking
+— `scriptSig = pushData(pk) ‖ pushData(H-redeem)`, the float being the one
+input present in EVERY class with only 42 B used of the 10,000-B cap. The
+H-redeem gains a 6-B prefix (`OP_INPUTINDEX <6> NUMEQUAL IF DROP ENDIF`) so
+the float's redeem drops the packet push; the tokH input 7 (same redeem, no
+push) is untouched. The packets are in the SAME tx (atomic; no
+quiescent-pool gap — a P2SH32-redeem leg reveals one action late and was
+REJECTED). Every alternative died on MEASURED facts (the 223-B OP_RETURN
+limit is TRANSACTION-TOTAL — 13 B headroom; the state commitment is
+proof-pinned; the walk scriptSigs are full; the program-dust scriptSigs ARE
+the proof witness — untouchable without surgery on the 7,563-B program).
+NO count changes, NO POOL_TXIN_RANGE change, NO new outputs, NO genesis
+changes, NO standardness questions (all logic stays inside P2SH32 redeems —
+the proven live context). THE WITNESS IS ENVELOPE-BLIND, verified
+field-by-field (gen-our-fixtures-multi6.mjs:196-217 = pure note algebra) → the
+circuit, the ceremony, the zkey/wasm/VK + the Worker mirror carry over
+BYTE-IDENTICAL. The walks + every output stay byte-identical. Revision scope:
+the env H-redeem (the 6-B prefix), the hook's M-env block (INPUTBYTECODE(6):
+exact size + header + magic + version + the redeem-tail byte-compare; the
+packet CONTENT never hashed — opaque), the float's unlocking in the build/op
+tools, the client packet format + the scan read. TRANCHE ORDER:
+bench-verify (the pinned g16cs-bench tree on namecheap) → chipnet deploy →
+the five-class matrix → the DESTRUCTIVE-RESTORE
+acceptance (the proof: fund → shield → transfer → wipe everything → seed-only
+restore → every note back → spend) → notify Hush AFTER with receipts. Layer-2
+deterministic secrets are SUPERSEDED (the envelope's self-carriers subsume
+them). NO manual backups (the owner's ruling), NO dedicated-infra envelope
+(HARD NO — recovery rides the existing Fulcrum infra), NO legacy-note caveats
+(nothing has been released), and the companion-delivery-tx variant stays VETOED
+("ABSOLUTELY NOT!!!") — no separate delivery tx EVER.
 
 **THE NEXT TRANCHES:** the PQAI fleet surface (§11's plan — the tier cards, the
 F1 fee disclosure, the C1 NFT filter + the C5 Promise.all folded into queue.js

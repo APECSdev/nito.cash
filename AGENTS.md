@@ -1217,25 +1217,31 @@ Layer-2 deterministic secrets are SUPERSEDED by this design (the envelope's
 self-carriers subsume its recovery function). NO manual backups, NO dedicated
 infra (recovery rides Fulcrum), NO legacy caveats.
 **FEASIBILITY CONFIRMED FROM SOURCE (2026-12-14, BEFORE any build — the owner's
-requirement): pusd-shielded-pool `632e7be`, the design of record
-MULTI6-ENVELOPE-CARRIER-DESIGN.md.** The placement: a BARE-COVENANT self-perpetuating
-pool leg (locking = MAGIC ‖ LEN ‖ packets ‖ the H-locking state-pin TAIL; empty
-scriptSig) — the raw-locking pattern the deployed walks PROVED live
-(walk-scripts.mjs:9-11), so the packets ride the SAME tx's output (atomic; no
-quiescent-pool recovery gap — the P2SH32-redeem form reveals one action LATE and is
-REJECTED). Every alternative is dead with MEASURED reasons: the 223-B OP_RETURN
-standardness limit is TRANSACTION-TOTAL (13 B headroom after the 210-B carrier — the
-design doc measured a 250-B split refusing to relay), the state commitment is
-proof-pinned. THE CIRCUIT IS UNTOUCHED and the witness is envelope-blind VERIFIED
-FIELD-BY-FIELD (gen-our-fixtures-multi6.mjs:196-217 = pure note algebra — no wire
-indices, no lockings, no counts; the client multi6-witness.js:251-278 mirrors it) —
-so the ceremony + the proving assets (zkey/wasm/VK + the Worker mirror) carry over
-BYTE-IDENTICAL. The walks need ZERO changes (no count pins — walk-scripts-multi6.mjs).
-The revision scope: the hook's class pins +1/+1 per class, POOL_TXIN_RANGE [7,10)→[8,11)
-(a build PARAMETER — pool-build-multi6.mjs:64), the envelope covenant artifact, the
-deploy genesis leg, the op/test/sweep extensions — all in OUR pinned build tree on the
-ceremony VPS. Tranche order: bench-verify → chipnet deploy → five-class matrix → the
-DESTRUCTIVE-RESTORE acceptance → notify Hush AFTER with receipts.
+requirement): pusd-shielded-pool, the design of record
+MULTI6-ENVELOPE-CARRIER-DESIGN.md — v2, REVISED the same day** after two measured facts
+killed the first-draft bare-leg placement (the walk scriptSigs are already ~9.7 KB of the
+10,000-B unlocking cap — no headroom; a bare covenant output is outside the
+standard-template set the mempool relays). THE V2 CARRIER: the packets ride the BCH-FLOAT
+input 6's unlocking — `scriptSig = pushData(pk) ‖ pushData(H-redeem)` (the float = the one
+input present in EVERY class, 42 B used of the 10,000-B cap); the H-redeem gains a 6-B
+prefix (`OP_INPUTINDEX <6> NUMEQUAL IF DROP ENDIF`) so the float's redeem drops the
+packet push while the tokH input 7 (same redeem, no push) is untouched. Packets in the
+SAME tx (atomic; no quiescent-pool gap). Every alternative dead with MEASURED reasons
+(the 223-B OP_RETURN limit is TRANSACTION-TOTAL — 13 B headroom; the state commitment
+proof-pinned; the walk scriptSigs full; the program-dust scriptSigs ARE the proof
+witness). NO count changes, NO POOL_TXIN_RANGE change, NO new outputs, NO genesis
+changes, NO standardness questions (all logic inside P2SH32 redeems — the proven live
+context). THE CIRCUIT IS UNTOUCHED and the witness is envelope-blind VERIFIED
+FIELD-BY-FIELD (gen-our-fixtures-multi6.mjs:196-217 = pure note algebra; the client
+multi6-witness.js:251-278 mirrors it) — the ceremony + the proving assets (zkey/wasm/VK +
+the Worker mirror) carry over BYTE-IDENTICAL; the walks + every output stay
+byte-identical. Revision scope: the env H-redeem prefix, the hook's M-env block
+(INPUTBYTECODE(6): exact size + header + magic + version + the redeem-tail byte-compare;
+the CONTENT never hashed — opaque), the float's unlocking in the build/op tools, the
+client packet format + the scan read — all in OUR pinned build tree
+(g16cs-bench/chunked/bls12-381/bls-native-sound on apecsdev-namecheap; the shared
+tooling now committed to the repo mirror). Tranche order: bench-verify → chipnet deploy →
+five-class matrix → the DESTRUCTIVE-RESTORE acceptance → notify Hush AFTER with receipts.
 **THE NEXT TRANCHES,
 IN ORDER:** (1) THE PQAI
 FLEET SURFACE — the tier cards over the queue indicator: the tier-4 card
