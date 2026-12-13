@@ -389,7 +389,23 @@ excluded now); the visual baseline RE-CAPTURED after the intentional settings dr
 documented pre-existing input-base nit). **GATE:** 137 files / 1,361 tests, 89.83%
 statements / 91.75% lines on apecsdev-namecheap.
 
+**A8 RESOLVED — KILLED (the owner's ruling, 2026-12-14, commit `19f3c04`):**
+"we have NO intention of supporting Solana at this time" — the surface fully
+removed: src/lib/solana.js DELETED (the 103-line SLIP-0010 derivation + the
+public-RPC balance), the naked-vault wallet's SOL row, Wallet.vue's SOL
+display + created() fetch + import + data fields, the 5 lib tests + the
+vi.mock blocks across 16 spec files, and the audit driver's 403 ENV entry (a
+403 is UNEXPECTED again). VERIFIED: 137 files / 1,356 tests green
+(89.55%/91.46%), the VM dist rebuilt, the LIVE audit re-run CLEAN with the
+console total 2 → 1 (the designed camera trail only — the Solana 403 is gone).
+
+**THE FORUM RECOVERY CONCERN (thread 2666 post #2 — the owner flagged it as
+CRITICAL to the final delivery):** seed-only restore vs note data. The full
+record + the W1-W3 work items (the note-backup/export UX, the chain-replay
+maximization, the support copy) live in AGENTS.md's CURRENT MISSION; the
+forum-reply draft for the owner is in the session record.
+
 **THE NEXT TRANCHES:** the PQAI fleet surface (§11's plan — the tier cards, the
 F1 fee disclosure, the C1 NFT filter + the C5 Promise.all folded into queue.js
-with the wiring), then Phase 2 deposits, then the A8 ruling, then the deferred
-Cauldron T-D acceptance when the owner has BCH.
+with the wiring), then Phase 2 deposits, then the note-recovery W1-W3 items,
+then the deferred Cauldron T-D acceptance when the owner has BCH.

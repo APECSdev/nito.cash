@@ -1152,7 +1152,28 @@ roadmap feature behind it. ALSO SHIPPED: the deploy-prover.sh rsync --delete
 HARDENED (it would have WIPED the VM's baseline PNGs/.secrets/acceptance
 dirs) + the visual baseline re-captured (settings-only intentional drift,
 0.028%/0.010%, everything else 0.000%) + the M3 probe 12/13 (the documented
-pre-existing input-base nit). **THE NEXT TRANCHES, IN ORDER:** (1) THE PQAI
+pre-existing input-base nit). **THE FORUM RECOVERY CONCERN (bitcoincashresearch.org thread 2666, post #2
+by Anzus_GemWallet — the owner flagged it 2026-12-14 as CRITICAL to the FINAL
+delivery): "can someone who loses their phone get their shielded PUSD back
+with just their seed phrase, or do they also need note data?" THE HONEST
+ANSWER (Hush's post #3, verified against our own client): the seed restores
+KEYS, not notes — the note openings (nullifier key, randomness, tree
+position) never touch the chain; support says "keys + note data, both,
+always". OUR SHIPPED STATE: the sealed note store (lib/pool/seal.js —
+AES-256-GCM keyed by sha256('nito-pool/v1/seal'||accountLE32||entropy),
+SEED-DERIVED: the blob decrypts from the seed alone, so an export is SAFE BY
+CONSTRUCTION) + the scan's carrier-replay path (received notes trial-decrypt
+from the chain on a restored wallet) + the documented loss ledger (the
+2026-12-01 recovery: ~0.95 PUSD permanently lost to dead-session note
+secrets). THE FINAL-DELIVERY WORK ITEMS (W1-W3): (W1) the note-store
+BACKUP/EXPORT + RESTORE/IMPORT UX (export the sealed blob + import →
+unseal under the seed key; an in-app prompt when a shielded balance exists);
+(W2) maximize the chain-replay path (push the pool design so self-created
+notes replay from the chain too — the C2/Phase-2 coordination thread with
+Hush); (W3) the support copy (the plain recovery answer surfaced in-app +
+the Help dialog BEFORE people need it). A forum-reply draft for the owner
+is delivered (2026-12-14) — the owner posts it in their own words.
+**THE NEXT TRANCHES, IN ORDER:** (1) THE PQAI
 FLEET SURFACE — the tier cards over the queue indicator: the tier-4 card
 must DISCLOSE THE ~44% FEE (the F1 ruling), `lastFlushHeight` renders only
 when `flushes > 0` (the F2 patch), the C1 NFT misdirect filter + the C5
@@ -1163,8 +1184,11 @@ D-covenant spend (~763 B, D + f from any UTXO), the note record `{ nk, r, C,
 queuePosition, depositTxid: vout }` per C3 (`leafIndex = flushes_before x
 BATCH + queuePosition`, verified by walking the public deposit chain — the
 walk is the truth), the notes ride OUR seal.js stack (C2 — Hush ships no
-wallet-side storage), randomLanes4 for the secrets; (3) the A8 keep/kill
-ruling; (4) the Cauldron T-D acceptance remains DEFERRED until the owner
+wallet-side storage), randomLanes4 for the secrets; (3) the A8 ruling — RESOLVED
+KILLED (the owner, 2026-12-14, `19f3c04`: the Solana surface fully removed
+— lib/solana.js deleted, the Naked Vault SOL display + mainnet-RPC fetch
+gone, verified live: the audit's console errors 2 → 1, the 403 dead); (4) the
+Cauldron T-D acceptance remains DEFERRED until the owner
 has BCH (the engine flip ships after it passes).
 TEST-CRAFT LANDMINES (this window): the Button STUB + Vue-3 `@click.native`
 DOUBLE-FIRE — an undeclared-emits stub invokes the handler via BOTH the
