@@ -466,11 +466,12 @@
 
             <div class="mt-[8px] grid shrink-0 grid-cols-1 gap-[10px] md:grid-cols-2">
                 <article
-                    v-for="service of services"
+                    v-for="(service, index) of services"
                     :key="service.id"
                     role="button"
                     tabindex="0"
-                    class="group flex cursor-pointer flex-col overflow-hidden rounded-[16px] border border-hr bg-box-bg text-left transition-colors hover:border-secondary focus-visible:border-secondary"
+                    class="group flex cursor-pointer flex-col overflow-hidden rounded-[16px] border border-hr bg-box-bg text-left animate-rise motion-reduce:animate-none transition-[color,border-color,box-shadow] hover:border-secondary hover:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_1px_3px_1px_rgba(0,0,0,0.15)] focus-visible:border-secondary"
+                    :style="{ animationDelay: String(index * 60) + 'ms' }"
                     @click="openService(service.id)"
                     @keydown.enter.prevent="openService(service.id)"
                     @keydown.space.prevent="openService(service.id)">

@@ -178,9 +178,10 @@
 
         <div class="mt-[8px] flex flex-col gap-[10px]">
             <article
-                v-for="service of services"
+                v-for="(service, index) of services"
                 :key="service.id"
-                class="overflow-hidden rounded-[16px] border border-hr bg-box-bg">
+                class="overflow-hidden rounded-[16px] border border-hr bg-box-bg animate-rise motion-reduce:animate-none"
+                :style="{ animationDelay: String(index * 60) + 'ms' }">
 
                 <div class="flex items-start gap-[10px] p-[14px]">
                     <!-- Door number (the research site's topic number). -->
