@@ -29,11 +29,19 @@
 
             <div class="settings flex-1 flex flex-col">
                 <section class="flex-1 px-[20px] py-[28px]" v-if="tab === 'Basic'">
-                    <label>Language</label>
+                    <label>{{ $t('settings.language') }}</label>
 
-                    <Dropdown value="United States" flag="United States" disabled />
+                    <!-- THE LANGUAGE SELECTOR — LIVE (makeover ruling 4): rides the profile
+                         module's existing `l` key + setLocale mutation (the seam the
+                         original devs built but never wired). The i18n plugin is
+                         legacy-mode; App.vue re-applies the persisted locale at boot. -->
+                    <Dropdown
+                        :value="languageName"
+                        :flag="languageFlag"
+                        :items="languages"
+                        @select="changeLanguage" />
 
-                    <label>Currency</label>
+                    <label>{{ $t('settings.currency') }}</label>
 
                     <!-- FIXME: `countries[0]` assumes the wrong index for (default) country. -->
                     <Dropdown
@@ -45,30 +53,30 @@
                     <hr class="block w-[calc(100%+40px)] h-px mb-[20px] -ml-[20px] bg-hr" />
 
                     <label class="inline flex items-center justify-between">
-                        <span>Dark mode</span>
+                        <span>{{ $t('settings.dark-mode') }}</span>
                         <span>
                             <Toggle :on="darkMode" @toggle="toggleDarkMode" />
                         </span>
                     </label>
 
-                    <p>Visual theme optimised for night time use</p>
+                    <p>{{ $t('settings.dark-mode-desc') }}</p>
 
                     <hr class="block w-[calc(100%+40px)] h-px mb-[20px] -ml-[20px] bg-hr" />
 
                     <label class="inline flex items-center justify-between">
-                        <span>Notifications</span>
+                        <span>{{ $t('settings.notifications') }}</span>
                         <span>
                             <Toggle :disabled="disabledNotifications" :on="showNotifications" @toggle="toggleNotifications" />
                         </span>
                     </label>
 
-                    <p v-if="disabledNotifications">Notifications are blocked by your browser. Enable them in the browser settings and restart Nito Cash.</p>
-                    <p v-else>Show new and confirmed payment notifications (also outside the app, while the tab is hidden)</p>
+                    <p v-if="disabledNotifications">{{ $t('settings.notifications-blocked') }}</p>
+                    <p v-else>{{ $t('settings.notifications-desc') }}</p>
 
                     <hr class="block w-[calc(100%+40px)] h-px mb-[20px] -ml-[20px] bg-hr" />
 
                     <label class="inline flex items-center justify-between">
-                        <span>Chipnet (testnet)</span>
+                        <span>{{ $t('settings.chipnet') }}</span>
                         <span>
                             <Toggle :on="isChipnet" @toggle="toggleNetwork" />
                         </span>
@@ -356,6 +364,18 @@ export default {
             showPasskey: false,
             disabledNotifications: null,
 
+            /* The available UI languages (makeover ruling 4): the values are
+               the i18n message keys ('en' — NOT 'en-US'; the plugin registers
+               the en-US file under 'en'), the labels are each language's own
+               endonym, and the flags ride the existing Dropdown asset set. */
+            languages: [
+                { value: 'en', label: 'English', flag: 'United States' },
+                { value: 'de', label: 'Deutsch', flag: 'Germany' },
+                { value: 'fr', label: 'Français', flag: 'France' },
+                { value: 'zh-CN', label: '简体中文', flag: 'China' },
+                { value: 'zh-HK', label: '繁體中文', flag: 'Hong Kong' },
+            ],
+
             /* The Ledger panel's LOCAL flow state (the session itself lives
                in the ledger store module). */
             lgRecipient: '',
@@ -375,6 +395,20 @@ export default {
             'getFlags',
             'getNetwork',
         ]),
+
+        /* The ACTIVE UI language (the i18n plugin's locale — legacy mode
+           keeps this.$i18n.locale a writable string). */
+        activeLanguage() {
+            return (this.$i18n && this.$i18n.locale) || 'en'
+        },
+
+        /* The Dropdown renders a label + flag pair. */
+        languageName() {
+            return (this.languages.find((l) => l.value === this.activeLanguage) || this.languages[0]).label
+        },
+        languageFlag() {
+            return (this.languages.find((l) => l.value === this.activeLanguage) || this.languages[0]).flag
+        },
 
         /* Whether the active network is Chipnet (testnet). */
         isChipnet() {
@@ -465,6 +499,17 @@ export default {
         },
     },
     methods: {
+        /* Switch the UI language (makeover ruling 4): the i18n locale flips
+           live (legacy mode re-renders every $t binding) and the choice
+           persists through the profile module's `l` key (App.vue re-applies
+           it on every boot). */
+        changeLanguage(item) {
+            if (!item || !item.value || item.value === this.activeLanguage) return
+
+            this.$i18n.locale = item.value
+            this.$store.commit('profile/setLocale', item.value)
+        },
+
         /* The grouped-integer display for a token amount (BigInt —
            toLocaleString on the BigInt itself, locale-grouped). */
         formatTokenAmount(amount) {

@@ -94,7 +94,7 @@
                         </svg>
                     </span>
                     <span class="flex flex-col items-start gap-[2px]">
-                        <span class="tile-label text-[15px] leading-[20px] tracking-[0.1px] font-medium text-on-secondary-container">Connect a 3rd-party wallet</span>
+                        <span class="tile-label text-[15px] leading-[20px] tracking-[0.1px] font-medium text-on-secondary-container">{{ $t('dashboard.connect') }}</span>
                         <span class="text-[12px] leading-[16px] tracking-[0.4px] text-on-secondary-container/75">WizardConnect | CashConnect | MetaMask | Ledger</span>
                     </span>
                 </button>
@@ -108,7 +108,7 @@
                             <path d="M10.3 19.5a2 2 0 0 0 3.4 0" />
                         </svg>
                     </span>
-                    <span class="tile-label text-[15px] leading-[20px] tracking-[0.1px] font-medium text-fg">Concierge</span>
+                    <span class="tile-label text-[15px] leading-[20px] tracking-[0.1px] font-medium text-fg">{{ $t('nav.concierge') }}</span>
                 </button>
 
                 <button @click="loadHistory" class="flex flex-col items-start gap-[2px] rounded-[16px] p-[14px] bg-surface-container-high text-left cursor-pointer transition-[transform,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_1px_3px_1px_rgba(0,0,0,0.15)] active:scale-[0.99]">
@@ -118,7 +118,7 @@
                             <path d="M12 7.5V12l3.2 2" />
                         </svg>
                     </span>
-                    <span class="tile-label text-[15px] leading-[20px] tracking-[0.1px] font-medium text-fg">History</span>
+                    <span class="tile-label text-[15px] leading-[20px] tracking-[0.1px] font-medium text-fg">{{ $t('nav.history') }}</span>
                 </button>
             </section>
         </div>

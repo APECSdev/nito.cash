@@ -232,7 +232,7 @@ describe('views/Dashboard', () => {
 
         /* The quick-action order: Concierge now sits before History. */
         expect(wrapper.findAll('.tile-label').map((label) => label.text()))
-            .toEqual(['Connect a 3rd-party wallet', 'Concierge', 'History'])
+            .toEqual(['dashboard.connect', 'nav.concierge', 'nav.history'])
     })
 
     it('navigates to every WALLET view from the stat tiles', async () => {

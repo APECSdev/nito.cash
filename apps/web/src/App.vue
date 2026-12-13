@@ -248,6 +248,14 @@ export default {
         /* Security check. */
         this.securityCheck()
 
+        /* Restore the persisted UI language (Settings → Language; the
+           profile module's `l` key — the i18n seam the original devs
+           built). Guarded: absent store/keys in tests must no-op. */
+        const savedLocale = this.$store?.state?.profile?.l
+        if (savedLocale && this.$i18n && ['en', 'de', 'fr', 'zh-CN', 'zh-HK'].includes(savedLocale)) {
+            this.$i18n.locale = savedLocale
+        }
+
         /* Initialize application. */
         this.init()
     },

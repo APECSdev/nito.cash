@@ -9,5 +9,18 @@
         "send": "发送",
         "history": "历史",
         "concierge": "礼宾部"
+    },
+    "settings": {
+        "language": "语言",
+        "currency": "货币",
+        "dark-mode": "深色模式",
+        "dark-mode-desc": "针对夜间使用优化的视觉主题",
+        "notifications": "通知",
+        "notifications-desc": "显示新增和已确认的付款通知（应用位于后台标签页时同样提醒）",
+        "notifications-blocked": "通知已被您的浏览器阻止。请在浏览器设置中启用，然后重启 Nito Cash。",
+        "chipnet": "Chipnet（测试网）"
+    },
+    "dashboard": {
+        "connect": "连接第三方钱包"
     }
 }

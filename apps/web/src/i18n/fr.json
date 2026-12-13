@@ -9,5 +9,18 @@
         "send": "Envoyer",
         "history": "Historique",
         "concierge": "Concierge"
+    },
+    "settings": {
+        "language": "Langue",
+        "currency": "Devise",
+        "dark-mode": "Mode sombre",
+        "dark-mode-desc": "Thème visuel optimisé pour une utilisation nocturne",
+        "notifications": "Notifications",
+        "notifications-desc": "Afficher les notifications de paiements nouveaux et confirmés (même en dehors de l'app, lorsque l'onglet est en arrière-plan)",
+        "notifications-blocked": "Les notifications sont bloquées par votre navigateur. Activez-les dans les paramètres du navigateur et redémarrez Nito Cash.",
+        "chipnet": "Chipnet (testnet)"
+    },
+    "dashboard": {
+        "connect": "Connecter un portefeuille tiers"
     }
 }
