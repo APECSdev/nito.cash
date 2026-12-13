@@ -1183,19 +1183,27 @@ notes replay from the chain too — the C2/Phase-2 coordination thread with
 Hush); (W3) the support copy (the plain recovery answer surfaced in-app +
 the Help dialog BEFORE people need it). A forum-reply draft for the owner
 is delivered (2026-12-14) — the owner posts it in their own words.
-**THE ENVELOPE RULING (the owner, 2026-12-14 — BINDING): NO BRANCH OF THE
-MULTI6-ENVELOPE WORK WAITS ON HUSH.** Check the deployed covenant's tolerance
-OURSELVES: if it tolerates the added output, ship the in-action envelope
-client-side + notify after. IF NOT, we develop the solution OURSELVES — the
-preferred path: the covenant REVISION (the multi6 program is category-parametric
-+ built from our tree; the ceremony + proving assets are COMPLETE AND OURS + a
-multi6 pool has NO operator/guard/post-genesis roles — a revision is a
-DEPLOYMENT, not a negotiation; chipnet first, the full five-class matrix + the
-destructive-restore acceptance, then notify with receipts). The interim option
-(a companion delivery tx carrying the packet to a delivery-point-derived
-address — works against the deployed pools with zero covenant involvement, but
-NOT atomic: the action can confirm while the companion is in flight) ships only
-if the owner wants P2P delivery before a revision lands. **THE NEXT TRANCHES,
+**THE ENVELOPE RULING — FINAL (the owner, 2026-12-14: "YES! THIS IS THE ONLY
+PATH WE WILL PURSUE — FORGET ABOUT EVERYTHING ELSE"):** THE COVENANT-REVISION
+IN-ACTION ENVELOPE IS THE PATH. We build the envelope-tolerant multi6 program
+OURSELVES (the program is category-parametric + built from our tree; the
+ceremony + proving assets are COMPLETE AND OURS; the circuit does NOT change —
+the envelope lives outside the proof; a multi6 pool has NO operator/guard/
+post-genesis roles — a revision is a DEPLOYMENT, not a negotiation), deploy it
+CHIPNET FIRST, run the FULL five-class matrix + the destructive-restore
+acceptance, and notify Hush AFTER with the receipts. The companion-delivery-tx
+variant is VETOED ("ABSOLUTELY NOT!!!") — no separate delivery tx ever: non-
+atomic + observably a delivery. THE DESIGN (one mechanism, everything): EVERY
+out-note's opening (recipient notes AND self-notes) rides the action tx in an
+authenticated-encrypted envelope addressed to its owner's delivery point —
+DELIVERY is atomic (the payment confirming IS the delivery), RECOVERY is
+seed-only (seed → dp key → scan → decrypt → every note back — the existing
+carrier.js/decryptPacket trial-decrypt mechanism ported to the multi6 scan).
+THE COVENANT enforces the envelope's presence + shape (prefix/length) on every
+note-creating action without seeing its content; tampering dies at decryption.
+Layer-2 deterministic secrets are SUPERSEDED by this design (the envelope's
+self-carriers subsume its recovery function). NO manual backups, NO dedicated
+infra (recovery rides Fulcrum), NO legacy caveats. **THE NEXT TRANCHES,
 IN ORDER:** (1) THE PQAI
 FLEET SURFACE — the tier cards over the queue indicator: the tier-4 card
 must DISCLOSE THE ~44% FEE (the F1 ruling), `lastFlushHeight` renders only
