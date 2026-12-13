@@ -97,6 +97,17 @@
     --color-frame-border: var(--frame-border);
     --color-ring: var(--ring);
 
+    /* ── The BRAND constants + brand-canvas roles (theme-FIXED — see the
+       `body` brand block + `.brand-canvas` in @layer base): the carnival
+       mark's own accent trio, plus the deliberately-dark branded hero
+       palette — branded surfaces never inherit theme-flipped colors. ── */
+    --color-brand-teal: var(--brand-teal);
+    --color-brand-gold: var(--brand-gold);
+    --color-brand-coral: var(--brand-coral);
+    --color-canvas-bg: var(--canvas-bg);
+    --color-canvas-fg: var(--canvas-fg);
+    --color-canvas-accent: var(--canvas-accent);
+
     /* ── M3 roles (the new palette's first-class citizens) ── */
     --color-primary-container: var(--m3-primary-container);
     --color-on-primary-container: var(--m3-on-primary-container);
@@ -494,6 +505,34 @@ body.dark {
     --m3-scrim: #000000;
 }
 
+
+/* ── The brand constants ──
+ *
+ * The carnival mark's OWN palette (src/compiled-icons/carnival.js): feather
+ * teal, face gold, wing coral — theme-FIXED brand accents, promoted to
+ * tokens so every brand illustration draws from the style guide, not from
+ * ad-hoc hex (makeover ruling 5). They read on light AND dark surfaces.
+ */
+body {
+    --brand-teal: #8bf2cf;
+    --brand-gold: #ffda8f;
+    --brand-coral: #ff7b79;
+}
+
+/* ── The brand-canvas token block ──
+ *
+ * The branded hero surfaces (the Splash canvas) are DELIBERATELY dark in
+ * BOTH themes — a fixed navy stage for the carnival identity. Their colors
+ * therefore do NOT flip with `body.dark`: this class carries its own token
+ * set (defined once here — NO hardcoded colors in templates, per the
+ * style-guide ruling 2026-12-15).
+ */
+.brand-canvas {
+    --canvas-bg: #111418;          /* == the dark-scheme surface, fixed */
+    --canvas-fg: #d3e3fd;          /* pale primary-container — text-grade on the navy */
+    --canvas-accent: #a8c7fa;      /* primary P80 — links + linework */
+    --canvas-grid: rgba(255, 255, 255, 0.045); /* the blueprint grid overlay */
+}
 
 /* Footer rows (popup action rows rely on this flex default). */
 footer {

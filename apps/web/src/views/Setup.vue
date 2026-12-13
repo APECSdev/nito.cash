@@ -1,10 +1,37 @@
 <template>
     <main class="flex-1 flex flex-col items-center justify-between h-full short:pt-[40px] px-0 overflow-y-auto">
         <div class="w-full max-w-[560px] md:max-w-[720px] flex-1 flex flex-col items-center justify-center px-[12px] py-[28px] md:px-[24px]">
-            <!-- Hero mark (animated Rocketman Lottie — same artwork as Splash) -->
-            <div class="relative h-[180px] w-[180px] [&_svg]:h-auto">
-                <div class="absolute inset-0 rounded-full bg-primary/25 blur-2xl" aria-hidden="true"></div>
-                <Animation type="rocketman" />
+            <!-- Hero mark: THE BRAND MASK (makeover 2026-12-15) — the same
+                 ORIGINAL masquerade artwork as the Splash hero, in its
+                 theme-aware form (primary linework + the theme-FIXED carnival
+                 brand trio for the ribbons/confetti, which read on light AND
+                 dark). Replaces the inherited fork's `rocketman` Lottie
+                 (ruling 1) — no JS, no Lottie, no asset fetch. -->
+            <div class="relative w-[210px] h-[150px] shrink-0 mb-[4px]">
+                <div class="absolute -inset-x-5 inset-y-3 rounded-full bg-primary/25 blur-2xl" aria-hidden="true"></div>
+                <svg class="relative h-full w-full" viewBox="0 0 260 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The Nito masquerade mark">
+                    <!-- The mask: primary line-art, surface-filled eyes. -->
+                    <path d="M130 54 C110 42 74 44 54 62 C38 78 32 104 38 128 C44 150 72 164 100 156 C114 152 124 144 130 138 C136 144 146 152 160 156 C188 164 216 150 222 128 C228 104 222 78 206 62 C186 44 150 42 130 54 Z"
+                        class="fill-primary/10 stroke-primary" stroke-width="2.5" stroke-linejoin="round" />
+                    <path d="M68 98 C76 86 98 84 110 96 C112 110 100 122 82 120 C70 116 64 108 68 98 Z"
+                        class="fill-bg stroke-primary/70" stroke-width="1.5" stroke-linejoin="round" />
+                    <path d="M192 98 C184 86 162 84 150 96 C148 110 160 122 178 120 C190 116 196 108 192 98 Z"
+                        class="fill-bg stroke-primary/70" stroke-width="1.5" stroke-linejoin="round" />
+
+                    <!-- The ribbons + confetti: the carnival brand trio. -->
+                    <path d="M40 118 C24 140 18 166 24 194" class="stroke-brand-teal" stroke-width="3" stroke-linecap="round" />
+                    <path d="M52 134 C40 156 36 176 38 198" class="stroke-brand-gold" stroke-width="3" stroke-linecap="round" />
+                    <path d="M220 118 C236 140 242 166 236 194" class="stroke-brand-coral" stroke-width="3" stroke-linecap="round" />
+                    <path d="M208 134 C220 156 224 176 222 198" class="stroke-brand-teal" stroke-width="3" stroke-linecap="round" />
+                    <path d="M46 45 Q46 52 53 52 Q46 52 46 59 Q46 52 39 52 Q46 52 46 45 Z" class="fill-brand-gold" />
+                    <path d="M216 40 Q216 46 222 46 Q216 46 216 52 Q216 46 210 46 Q216 46 216 40 Z" class="fill-brand-coral" />
+                    <path d="M196 72 Q196 76 200 76 Q196 76 196 80 Q196 76 192 76 Q196 76 196 72 Z" class="fill-brand-teal" />
+                    <path d="M66 74 Q66 78 70 78 Q66 78 66 82 Q66 78 62 78 Q66 78 66 74 Z" class="fill-primary/80" />
+                    <circle cx="30" cy="92" r="2.5" class="fill-brand-teal/80" />
+                    <circle cx="234" cy="88" r="2.5" class="fill-brand-gold/80" />
+                    <circle cx="88" cy="40" r="2" class="fill-brand-coral/80" />
+                    <circle cx="172" cy="38" r="2" class="fill-primary/80" />
+                </svg>
             </div>
 
             <!-- Onboarding card (dark surface: readable in light AND dark theme) -->
