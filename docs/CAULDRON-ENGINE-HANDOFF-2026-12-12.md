@@ -415,9 +415,14 @@ the multi6 scan — so cross-user multi6 transfers are unusable today; the
 envelope fixes delivery AND makes the seed-only replay work for received
 notes). The simplified note-recovery plan: (1) Layer 2 DETERMINISTIC NOTE
 SECRETS (client-only; self-notes, all generations); (2) the MULTI6 ENVELOPE
-(check the covenant tolerance ourselves first; ship client-side if it passes,
-else hand Hush the one-paragraph design through the open thread); (3) the
-destructive-restore acceptance as the proof. NO manual backups (the owner's
+(check the covenant tolerance OURSELVES first; ship client-side if it passes;
+IF NOT we develop the solution OURSELVES — the covenant REVISION path: the
+program is category-parametric + built from our tree, the ceremony + proving
+assets are complete and ours, a multi6 pool has no operator/guard/post-genesis
+roles, so a revision is a DEPLOYMENT not a negotiation — chipnet first, the full
+acceptance, then notify with receipts; an interim companion-delivery-tx variant
+is available but NOT atomic); (3) the destructive-restore acceptance as the
+proof. NO BRANCH WAITS ON HUSH (the owner's binding ruling, 2026-12-14). NO manual backups (the owner's
 ruling), NO dedicated-infra envelope (HARD NO — recovery rides the existing
 Fulcrum infra), NO legacy-note caveats (nothing has been released).
 
