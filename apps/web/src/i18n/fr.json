@@ -2,5 +2,12 @@
     "Hello": "Bonjour",
     "request-view": {
         "title": "Recevez un Paiement"
+    },
+    "nav": {
+        "dashboard": "Accueil",
+        "receive": "Recevoir",
+        "send": "Envoyer",
+        "history": "Historique",
+        "concierge": "Concierge"
     }
 }

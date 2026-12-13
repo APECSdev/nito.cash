@@ -2,5 +2,12 @@
     "Hello": "你好",
     "request-view": {
         "title": "收到付款"
+    },
+    "nav": {
+        "dashboard": "主頁",
+        "receive": "收款",
+        "send": "發送",
+        "history": "歷史",
+        "concierge": "禮賓部"
     }
 }

@@ -20,5 +20,12 @@
     },
     "settings-view": {
         "title": "Settings"
+    },
+    "nav": {
+        "dashboard": "Dashboard",
+        "receive": "Receive",
+        "send": "Send",
+        "history": "History",
+        "concierge": "Concierge"
     }
 }

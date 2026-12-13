@@ -1,10 +1,16 @@
 <template>
-    <div>
+    <div class="flex flex-col h-full">
         <Header :label="$t('history-view.title')" />
 
         <Tabs :tabs="tabs" :tab="tab" v-on:tab-change="updateTab" />
 
-        <main class="group/main flex-1 flex-col px-[20px] py-0 h-[calc(100vh-var(--header-height)-var(--tabs-height))] overflow-y-auto [-webkit-overflow-scrolling:touch] before:absolute before:top-[185px] before:left-[35px] before:content-[''] before:w-[2px] before:h-[calc(100vh-165px)] before:bg-list-bg [@media(device-width:375px)_and_(device-height:667px)_and_(orientation:portrait)]:h-[calc(667px-var(--header-height)-var(--tabs-height)-var(--iphone-height-fix))] [@media(device-width:414px)_and_(device-height:736px)_and_(orientation:portrait)]:h-[calc(736px-var(--header-height)-var(--tabs-height)-var(--iphone-height-fix))] [@media(device-width:375px)_and_(device-height:812px)_and_(orientation:portrait)]:h-[calc(736px-var(--header-height)-var(--tabs-height)-var(--iphone-height-fix))] [@media(device-width:414px)_and_(device-height:896px)_and_(orientation:portrait)]:h-[calc(736px-var(--header-height)-var(--tabs-height)-var(--iphone-height-fix))] [@media(device-width:768px)_and_(device-height:1024px)_and_(orientation:portrait)]:h-[calc(736px-var(--header-height)-var(--tabs-height)-var(--ipad-height-fix))]"
+        <!-- MAKEOVER 2026-12-15: the pinned M3 navigation bar (App.vue) ends
+             the era of viewport-math heights — the root is a fixed-height
+             flex column and this main is the flex-1 scroll container (the
+             device-pixel iPhone/iPad `h-[calc(...)]` media-query chain is
+             GONE; the rail's before:-pseudo is now positioned/percentage-
+             resolved against THIS main via `relative`). -->
+        <main class="group/main relative flex-1 flex-col min-h-0 px-[20px] py-0 overflow-y-auto [-webkit-overflow-scrolling:touch] before:absolute before:top-[62px] before:left-[35px] before:content-[''] before:w-[2px] before:h-[calc(100%-165px)] before:bg-list-bg"
             :class="isEmpty || loading ? 'text-center pt-[150px] text-[14px] before:hidden' : 'before:block'">
             <Transaction
                 :txHash="selectedHash"
