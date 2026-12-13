@@ -105,15 +105,16 @@ describe('views/Concierge/Earn — the vault desk rendering', () => {
         expect(text).toContain('Pool live')
         expect(text).toContain('Vault desk · by appointment')
 
-        /* Suite 01a — the shielded pool. */
+        /* Suite 01a — the shielded pool (the multi-asset generation-4 record,
+           refreshed 2026-12-14 when the role-2 generation was archived). */
         expect(text).toContain('The Shielded Pool')
-        expect(text).toContain('Chipnet · mainnet demo')
-        expect(text).toContain('183,472 constraints · 107 private inputs · 2 public inputs')
+        expect(text).toContain('Chipnet live · mainnet deployed')
+        expect(text).toContain('216,868 constraints · multi-asset · 2 public inputs')
 
-        /* Suite 05 — the ceremony gate. */
+        /* Suite 05 — the ceremony record (COMPLETE — the 3-slot MPC). */
         expect(text).toContain('The Hush Ceremony')
-        expect(text).toContain('In design')
-        expect(text).toContain('Perpetual Powers-of-Tau')
+        expect(text).toContain('Complete')
+        expect(text).toContain('Nito → Hush → the owner, personally')
 
         /* Door chips. */
         expect(wrapper.vm.services[0].suite).toBe('01a')
@@ -129,24 +130,26 @@ describe('views/Concierge/Earn — the vault desk rendering', () => {
         const wrapper = mountView(Earn)
         const vm = wrapper.vm
 
-        /* Three lifecycle steps, all confirmed on chipnet. */
-        expect(vm.itinerary).toHaveLength(3)
-        expect(vm.itinerary.map((s) => s.name)).toEqual(['Shield', 'Transfer', 'Unshield'])
+        /* The five lifecycle classes, all confirmed on chipnet + mainnet. */
+        expect(vm.itinerary).toHaveLength(5)
+        expect(vm.itinerary.map((s) => s.name)).toEqual(['Deposit', 'Expand', 'Top up', 'Send', 'Unshield'])
         expect(vm.itinerary.every((s) => s.state === 'Confirmed')).toBe(true)
 
-        /* The measured pool numbers. */
+        /* The measured generation-4 numbers. */
         const register = vm.register.map((r) => r.v).join(' ')
-        expect(register).toContain('183,472 constraints')
-        expect(register).toContain('35,626 B inside one standard transaction')
-        expect(register).toContain('26/26 attack runs rejected')
-        expect(register).toContain('16.967 s')
-        expect(register).toContain('~36.8 – 37.8 KB')
+        expect(register).toContain('216,868 constraints')
+        expect(register).toContain('One tree: PUSD + any fungible CashToken + a BCH sentinel')
+        expect(register).toContain('68/68 red-team runs rejected')
+        expect(register).toContain('~20 s client-side proving')
+        expect(register).toContain('~55.6 KB')
 
-        /* The boundary list keeps the honest gaps. */
+        /* The boundary list keeps the honest gaps (the ceremony boundary
+           updated — the 3-slot MPC is COMPLETE, no longer 1-of-1). */
         const boundaries = vm.boundaries.join(' ')
-        expect(boundaries).toContain('solo 1-of-1 ceremony')
         expect(boundaries).toContain('No audits yet')
+        expect(boundaries).toContain('three-party ceremony')
         expect(boundaries).toContain('per-category conservation is enforced in-circuit')
+        expect(boundaries).toContain('out-of-band today')
     })
 
     it('toggles the house-rules panel', async () => {

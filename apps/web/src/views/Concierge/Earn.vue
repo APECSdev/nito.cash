@@ -272,10 +272,11 @@
                 <div class="font-semibold">In this wallet</div>
 
                 <p class="mt-[3px] text-fg-muted">
-                    The PUSD note library, local sealing (AES-256-GCM via WebCrypto) and the
-                    shield / transfer / unshield flows are wired in the Wallet view. The chipnet
-                    web-platform acceptance passed 2026-11-26: SHIELD 1ca58773&hellip; &rarr;
-                    TRANSFER 50644d00&hellip; &rarr; UNSHIELD f52008f4&hellip;.
+                    The note library, local sealing (AES-256-GCM via WebCrypto) and the
+                    multi-asset pool panel are wired in the Wallet view. The five classes
+                    (DS &rarr; DE &rarr; T &rarr; E &rarr; U) ran the full acceptance on chipnet
+                    (blocks 369,797&ndash;369,811) and on mainnet with real PUSD (blocks
+                    981,076&ndash;981,090).
                 </p>
             </div>
 
@@ -359,7 +360,7 @@ export default {
 
             /* House rules (the vault's ground rules, hotel voice). */
             houseRulesList: [
-                'The pool figures are measured from the live chipnet deployment; the ceremony figures are design previews. No chain is contacted from this screen.',
+                'The pool figures are measured from the live chipnet deployment; the ceremony record is complete. No chain is contacted from this screen.',
                 'Nothing here moves coins: no note is created, no proof is generated, nothing is broadcast.',
                 'The house counter ticks from a local timer — no bank backs it, and the vault never asks for your seed phrase.',
             ],
@@ -370,66 +371,74 @@ export default {
                     id: 'pool',
                     suite: '01a',
                     name: 'The Shielded Pool',
-                    tagline: 'A Groth16 joinsplit for CashTokens — built, deployed and measured.',
-                    status: 'Chipnet · mainnet demo',
+                    tagline: 'The multi-asset, fee-from-pool generation — built, deployed and measured.',
+                    status: 'Chipnet live · mainnet deployed',
                     tone: 'gold',
                     action: 'Open the vault ledger',
                     facts: [
-                        { k: 'Circuit', v: '183,472 constraints · 107 private inputs · 2 public inputs' },
-                        { k: 'Verifier', v: '35,626 B — the full on-chain verifier in ONE standard tx' },
-                        { k: 'Lifecycle', v: 'SHIELD → TRANSFER → UNSHIELD, all confirmed on chipnet' },
+                        { k: 'Circuit', v: '216,868 constraints · multi-asset · 2 public inputs' },
+                        { k: 'Five classes', v: 'DS → DE → T → E → U — fees carved from your own in-pool BCH' },
+                        { k: 'Lifecycle', v: 'All five confirmed on chipnet + mainnet (real PUSD)' },
                     ],
                 },
                 {
                     id: 'ceremony',
                     suite: '05',
                     name: 'The Hush Ceremony',
-                    tagline: 'The multi-party trusted setup gating any mainnet deployment of the pool.',
-                    status: 'In design',
+                    tagline: 'The multi-party trusted setup behind the pool — complete.',
+                    status: 'Complete',
                     tone: 'muted',
                     action: 'Read about the ceremony',
                     facts: [
-                        { k: 'Gate', v: 'Gate 7 — the last gate before mainnet' },
-                        { k: 'Today', v: 'Every setup so far was a disclosed 1-of-1 — testnet grade only' },
-                        { k: 'Design', v: 'Perpetual Powers-of-Tau; one honest participant is all it takes' },
+                        { k: 'Ceremony', v: '3 slots — Nito → Hush → the owner, personally' },
+                        { k: 'Curve', v: 'BLS12-381 (the migration after the BN254 warning)' },
+                        { k: 'Receipts', v: 'PoT pot18 + the zkey — hash-pinned, mirrored, verifiable' },
                     ],
                 },
             ],
 
-            /* One pass through the pool (research §lifecycle) — all three
-               operations are CONFIRMED chipnet transactions. */
+            /* One pass through the pool — the five classes, all CONFIRMED
+               chipnet transactions (blocks 369,797–369,811) and re-confirmed
+               on mainnet with real PUSD (blocks 981,076–981,090). */
             itinerary: [
                 {
-                    n: '01', name: 'Shield', state: 'Confirmed', tone: 'gold',
-                    detail: '500,000 units of the stand-in asset enter publicly; afterwards the chain sees a note commitment only.',
+                    n: '01', name: 'Deposit', state: 'Confirmed', tone: 'gold',
+                    detail: 'The deposit IS the shield — the note is born; the fee is carved from your own in-pool BCH inside the proof. No fee input, no blanks, no lock.',
                 },
                 {
-                    n: '02', name: 'Transfer', state: 'Confirmed', tone: 'gold',
-                    detail: 'Shielded → shielded; sender, receiver and amount are invisible. Three chained transfers settled in ONE block (329764), ~36.8 KB each, no public value moved.',
+                    n: '02', name: 'Expand', state: 'Confirmed', tone: 'gold',
+                    detail: 'Grow an existing note — deposit-expand tops up value without a new note class.',
                 },
                 {
-                    n: '03', name: 'Unshield', state: 'Confirmed', tone: 'gold',
-                    detail: 'The note is spent and the covenant pays the public leg; the Groth16 proof authorizes it, nullifiers block double-spends, stale roots block replay.',
+                    n: '03', name: 'Top up', state: 'Confirmed', tone: 'gold',
+                    detail: 'BCH-only fuel top-up into the pool — value-independent fees, prepaid inside your notes.',
+                },
+                {
+                    n: '04', name: 'Send', state: 'Confirmed', tone: 'gold',
+                    detail: 'The cross-wallet transfer: sender, receiver and amount invisible; zero user inputs and outputs — one signature-free transaction per action.',
+                },
+                {
+                    n: '05', name: 'Unshield', state: 'Confirmed', tone: 'gold',
+                    detail: 'The public payout: the note is spent, the proof authorizes it, nullifiers block double-spends, stale roots block replay.',
                 },
             ],
 
-            /* Measured results (research STATS + RESULTS tables). */
+            /* Measured results (the deployed generation-4 record). */
             register: [
-                { k: 'Circuit', v: '183,472 constraints · 107 private inputs · 181,959 wires' },
-                { k: 'Multi-asset', v: '186,007 constraints (+1.38%) — Poseidon(6) binds the full 256-bit category' },
-                { k: 'Public inputs', v: '2 — [merkleRoot, actionHash]' },
-                { k: 'Verifier', v: '35,626 B inside one standard transaction' },
-                { k: 'Red team', v: '5/5 valid proofs accepted · 9/9 mutated inputs rejected · 26/26 attack runs rejected' },
-                { k: 'Proof time', v: '16.967 s measured on the build runner (hardware spec unmeasured)' },
-                { k: 'Pool-op size', v: '~36.8 – 37.8 KB per shielded operation' },
+                { k: 'Circuit', v: '216,868 constraints · 2 public inputs · BLS12-381' },
+                { k: 'Multi-asset', v: 'One tree: PUSD + any fungible CashToken + a BCH sentinel — the category hidden inside the note commitment' },
+                { k: 'Fees', v: 'Carved from the actor\'s own in-pool BCH inside the proof — no fee input, no blanks, no lock tx' },
+                { k: 'Red team', v: '68/68 red-team runs rejected · 64/64 sweep · 9/9 witness oracle' },
+                { k: 'Proof time', v: '~20 s client-side proving per action' },
+                { k: 'Pool-op size', v: '~55.6 KB per shielded operation · ~55.5k sats' },
             ],
 
-            /* What the vault does NOT give you (research §limits). */
+            /* What the vault does NOT give you (the honest gaps). */
             boundaries: [
-                'The mainnet matrix is DEMO grade — a solo 1-of-1 ceremony with published entropy; production stays gated on Gate 7.',
-                'No audits yet; /ceremony is the path to mainnet.',
+                'No audits yet — the record is the on-chain history + the completed three-party ceremony.',
                 'The pool cannot convert value across asset categories — per-category conservation is enforced in-circuit.',
                 'Network-layer metadata (IP-linked propagation) is not addressed by the pool.',
+                'Cross-wallet note delivery is out-of-band today — the in-action envelope (atomic delivery + seed-only recovery) is the next build.',
             ],
         }
     },
