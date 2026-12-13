@@ -42,11 +42,11 @@
              RIBBON — the vault's live status.
              ============================================================ -->
         <div class="flex items-center justify-between gap-[10px] pt-[10px]">
-            <span class="inline-flex items-center gap-[6px] rounded-full bg-secondary px-[10px] py-[3px] text-[9px] font-bold uppercase tracking-[0.18em] text-secondary-fg">
+            <span class="inline-flex items-center gap-[6px] rounded-full bg-secondary px-[10px] py-[3px] text-[11px] font-bold uppercase tracking-[0.18em] text-secondary-fg">
                 Pool live
             </span>
 
-            <span class="text-[9px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
+            <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
                 Vault desk &middot; by appointment
             </span>
         </div>
@@ -72,7 +72,7 @@
                 </div>
 
                 <div class="min-w-0">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         The Vault Desk
                     </div>
 
@@ -119,10 +119,10 @@
              VAULT SERVICES — the two featured suites (01 + 05).
              ============================================================ -->
         <div class="mt-[18px] flex items-baseline justify-between gap-[10px]">
-            <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+            <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                 Vault services
             </div>
-            <div class="text-[9px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
+            <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
                 Suites 01 + 05 &middot; two wings
             </div>
         </div>
@@ -145,7 +145,7 @@
                                 {{ service.name }}
                             </h2>
 
-                            <span class="shrink-0 rounded-full px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.12em]" :class="toneClass(service.tone)">
+                            <span class="shrink-0 rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em]" :class="toneClass(service.tone)">
                                 {{ service.status }}
                             </span>
                         </div>
@@ -195,7 +195,7 @@
 
             <!-- The vault itinerary: one pass through the pool. -->
             <div class="p-[14px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     The vault itinerary
                 </div>
 
@@ -218,7 +218,7 @@
                             <div class="flex items-center gap-[8px]">
                                 <span class="text-[13px] font-semibold">{{ step.name }}</span>
 
-                                <span class="rounded-full px-[7px] py-[1px] text-[8px] font-bold uppercase tracking-[0.12em]" :class="toneClass(step.tone)">
+                                <span class="rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em]" :class="toneClass(step.tone)">
                                     {{ step.state }}
                                 </span>
                             </div>
@@ -234,7 +234,7 @@
             <!-- House register: the measured numbers. -->
             <div class="border-t border-hr p-[14px]">
                 <div class="flex items-baseline justify-between gap-[8px]">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         House register
                     </div>
 
@@ -242,7 +242,7 @@
                         href="https://hushyourmoney.com/research/shielded-pool#evidence"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="text-[9px] font-semibold uppercase tracking-[0.12em] text-fg-link">
+                        class="text-[11px] font-semibold uppercase tracking-[0.12em] text-fg-link">
                         Gate evidence &rarr;
                     </a>
                 </div>
@@ -298,11 +298,11 @@
              ============================================================ -->
         <section class="shrink-0 mt-[16px] rounded-[16px] border border-hr bg-box-bg p-[14px]">
             <div class="flex items-baseline justify-between gap-[8px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     The house counter
                 </div>
 
-                <span class="rounded-full bg-secondary px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.12em] text-secondary-fg">
+                <span class="rounded-full bg-secondary px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em] text-secondary-fg">
                     Display only
                 </span>
             </div>

@@ -77,7 +77,7 @@
                     small
                     blank />
 
-                <span class="text-[9px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
+                <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
                     Desk &middot; Guest services
                 </span>
             </div>
@@ -98,7 +98,7 @@
                     </div>
 
                     <div class="min-w-0">
-                        <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                        <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                             Guest service &middot; 02
                         </div>
 
@@ -107,7 +107,7 @@
                                 CashFusion
                             </h1>
 
-                            <span class="shrink-0 rounded-full px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.12em]" :class="toneClass('gold')">
+                            <span class="shrink-0 rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em]" :class="toneClass('gold')">
                                 Nostr only
                             </span>
                         </div>
@@ -128,7 +128,7 @@
                         small
                         :disabled="requestState === 'round'" />
 
-                    <span class="text-[10px] leading-[14px] text-fg-muted">
+                    <span class="text-[12px] leading-[16px] text-fg-muted">
                         Design preview &middot; no relay contacted
                     </span>
                 </div>
@@ -153,7 +153,7 @@
 
                 <!-- Tonight's itinerary: the six-phase round. -->
                 <div class="p-[14px]">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         Tonight&rsquo;s itinerary
                     </div>
 
@@ -176,7 +176,7 @@
                                 <div class="flex items-center gap-[8px]">
                                     <span class="text-[13px] font-semibold">{{ phase.name }}</span>
 
-                                    <span class="rounded-full px-[7px] py-[1px] text-[8px] font-bold uppercase tracking-[0.12em]" :class="toneClass(phase.tone)">
+                                    <span class="rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em]" :class="toneClass(phase.tone)">
                                         {{ phase.state }}
                                     </span>
                                 </div>
@@ -192,7 +192,7 @@
                 <!-- House register: the measured gates. -->
                 <div class="border-t border-hr p-[14px]">
                     <div class="flex items-baseline justify-between gap-[8px]">
-                        <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                        <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                             House register
                         </div>
 
@@ -200,7 +200,7 @@
                             href="https://hushyourmoney.com/research/cashfusion#gate-evidence"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="text-[9px] font-semibold uppercase tracking-[0.12em] text-fg-link">
+                            class="text-[11px] font-semibold uppercase tracking-[0.12em] text-fg-link">
                             Gate evidence &rarr;
                         </a>
                     </div>
@@ -248,11 +248,11 @@
             <section v-if="requestState === 'round' || requestState === 'done'" class="shrink-0 mt-[10px] overflow-hidden rounded-[16px] border border-hr bg-box-bg">
 
                 <div class="flex items-center justify-between gap-[10px] border-b border-hr p-[14px]">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         Table 02b &middot; {{ requestState === 'done' ? 'round settled' : 'round in session' }}
                     </div>
 
-                    <span class="rounded-full bg-secondary px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.12em] text-secondary-fg">
+                    <span class="rounded-full bg-secondary px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em] text-secondary-fg">
                         Design preview
                     </span>
                 </div>
@@ -262,7 +262,7 @@
                     <div class="flex items-baseline justify-between gap-[8px]">
                         <div class="text-[11px] font-semibold">Seating</div>
 
-                        <div class="text-[10px] tabular-nums text-fg-muted">
+                        <div class="text-[12px] tabular-nums text-fg-muted">
                             {{roundPeers}}/5 peers
                         </div>
                     </div>
@@ -271,24 +271,24 @@
                         <span
                             v-for="(peer, index) of roundPeerTags.slice(0, roundPeers)"
                             :key="peer"
-                            class="inline-flex items-center gap-[4px] rounded-full border border-hr px-[8px] py-[2px] text-[10px]">
+                            class="inline-flex items-center gap-[4px] rounded-full border border-hr px-[8px] py-[2px] text-[12px]">
                             {{peer}}
 
                             <span
                                 v-if="index === 0"
-                                class="rounded-full bg-secondary px-[5px] text-[8px] font-bold uppercase tracking-[0.1em] text-secondary-fg">
+                                class="rounded-full bg-secondary px-[5px] text-[11px] font-bold uppercase tracking-[0.1em] text-secondary-fg">
                                 coordinator
                             </span>
                         </span>
 
                         <span
                             v-if="roundPeers < 5"
-                            class="rounded-full border border-dashed border-hr px-[8px] py-[2px] text-[10px] text-fg-muted">
+                            class="rounded-full border border-dashed border-hr px-[8px] py-[2px] text-[12px] text-fg-muted">
                             waiting&hellip;
                         </span>
                     </div>
 
-                    <p class="mt-[6px] text-[10px] leading-[14px] text-fg-muted">
+                    <p class="mt-[6px] text-[12px] leading-[16px] text-fg-muted">
                         The lowest ephemeral pubkey runs the desk — there is no coordinator server to bribe.
                     </p>
                 </div>
@@ -312,7 +312,7 @@
                             </span>
 
                             <span
-                                class="rounded-full px-[7px] py-[1px] text-[8px] font-bold uppercase tracking-[0.12em]"
+                                class="rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em]"
                                 :class="toneClass(phaseTone(index))">
                                 {{phaseState(index)}}
                             </span>
@@ -347,7 +347,7 @@
                         </div>
                     </div>
 
-                    <p class="mt-[10px] text-[10px] leading-[14px] text-fg-muted">
+                    <p class="mt-[10px] text-[12px] leading-[16px] text-fg-muted">
                         Numbers transcribed from the published G3 run. This table never touched
                         a relay, a peer or the chain &mdash; reset it below.
                     </p>
@@ -379,11 +379,11 @@
                  RIBBON — the desk's live status.
                  ============================================================ -->
             <div class="flex items-center justify-between gap-[10px] pt-[10px]">
-                <span class="inline-flex items-center gap-[6px] rounded-full bg-secondary px-[10px] py-[3px] text-[9px] font-bold uppercase tracking-[0.18em] text-secondary-fg">
+                <span class="inline-flex items-center gap-[6px] rounded-full bg-secondary px-[10px] py-[3px] text-[11px] font-bold uppercase tracking-[0.18em] text-secondary-fg">
                     Live desk
                 </span>
 
-                <span class="text-[9px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
+                <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
                     Guest services &middot; open 24h
                 </span>
             </div>
@@ -411,7 +411,7 @@
                     </div>
 
                     <div class="min-w-0">
-                        <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                        <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                             The Concierge Desk
                         </div>
 
@@ -456,10 +456,10 @@
                  GUEST SERVICES — the two doors, side by side on desktop.
                  ============================================================ -->
             <div class="mt-[18px] flex items-baseline justify-between gap-[10px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     Guest services
                 </div>
-                <div class="text-[9px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
+                <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
                     Two doors &middot; pick one
                 </div>
             </div>
@@ -487,7 +487,7 @@
                                     {{ service.name }}
                                 </h2>
 
-                                <span class="shrink-0 rounded-full px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.12em]" :class="toneClass(service.tone)">
+                                <span class="shrink-0 rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em]" :class="toneClass(service.tone)">
                                     {{ service.status }}
                                 </span>
                             </div>
@@ -509,7 +509,7 @@
                     </dl>
 
                     <div class="mt-auto flex items-center justify-between gap-[10px] border-t border-hr p-[12px]">
-                        <span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-fg-muted">
+                        <span class="text-[12px] font-semibold uppercase tracking-[0.12em] text-fg-muted">
                             {{ service.action }}
                         </span>
 

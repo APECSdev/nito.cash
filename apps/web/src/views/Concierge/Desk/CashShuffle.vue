@@ -22,7 +22,7 @@
                     03
                 </div>
                 <div class="min-w-0 flex-1">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         Guest service &middot; 03
                     </div>
                     <h2 class="mt-[2px] text-[18px] font-semibold leading-[22px]">
@@ -34,7 +34,7 @@
                         before anything is broadcast.
                     </p>
                 </div>
-                <span class="shrink-0 rounded-full bg-secondary px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.12em] text-secondary-fg">
+                <span class="shrink-0 rounded-full bg-secondary px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em] text-secondary-fg">
                     Protocol live
                 </span>
             </div>
@@ -51,13 +51,13 @@
         <section class="mt-[12px] shrink-0 overflow-hidden rounded-[16px] border border-hr bg-box-bg">
             <div class="flex items-center justify-between gap-[10px] p-[14px]">
                 <div>
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         Round
                     </div>
                     <div class="text-[15px] font-semibold">{{ round.roundId }}</div>
                 </div>
                 <div class="text-right">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         Phase
                     </div>
                     <div class="text-[13px] font-semibold text-fg-link">{{ round.phase }}</div>
@@ -67,7 +67,7 @@
             <!-- Phase rail. -->
             <div class="flex flex-wrap gap-[6px] border-t border-hr px-[14px] py-[10px]">
                 <span v-for="phase of phases" :key="phase"
-                    class="rounded-full border px-[8px] py-[2px] text-[9px] font-bold uppercase tracking-[0.08em]"
+                    class="rounded-full border px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.08em]"
                     :class="phase === round.phase ? 'border-secondary text-secondary' : 'border-hr text-fg-muted'">
                     {{ phase }}
                 </span>
@@ -75,7 +75,7 @@
 
             <!-- Players. -->
             <div class="border-t border-hr px-[14px] py-[10px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     Players &middot; {{ round.players.length }} / {{ round.poolSize }}
                 </div>
                 <div v-for="player of round.players" :key="player.key"
@@ -90,7 +90,7 @@
 
             <!-- Blame tally. -->
             <div v-if="Object.keys(round.blames).length" class="border-t border-hr px-[14px] py-[10px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     Blame
                 </div>
                 <div v-for="(accusers, accused) of round.blames" :key="accused"
@@ -119,14 +119,14 @@
         <section class="mt-[12px] shrink-0 overflow-hidden rounded-[16px] border border-hr bg-box-bg">
             <div class="flex items-center justify-between gap-[10px] p-[14px]">
                 <div>
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         Live relay
                     </div>
                     <div class="text-[12px] text-fg-muted">
                         NIP-59 gift wrap over NIP-44 v2. The relay sees ciphertext only.
                     </div>
                 </div>
-                <span class="shrink-0 rounded-full px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.12em]"
+                <span class="shrink-0 rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em]"
                     :class="liveState === 'on' ? 'bg-secondary text-secondary-fg' : 'border border-hr text-fg-muted'">
                     {{ liveState === 'on' ? 'Connected' : 'Off' }}
                 </span>

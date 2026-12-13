@@ -62,11 +62,11 @@
              the real part of this screen).
              ============================================================ -->
         <div class="flex items-center justify-between gap-[10px] pt-[10px]">
-            <span class="inline-flex items-center gap-[6px] rounded-full bg-secondary px-[10px] py-[3px] text-[9px] font-bold uppercase tracking-[0.18em] text-secondary-fg">
+            <span class="inline-flex items-center gap-[6px] rounded-full bg-secondary px-[10px] py-[3px] text-[11px] font-bold uppercase tracking-[0.18em] text-secondary-fg">
                 Paste-drop live
             </span>
 
-            <span class="text-[9px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
+            <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
                 Courier desk &middot; same-day delivery
             </span>
         </div>
@@ -91,7 +91,7 @@
                 </div>
 
                 <div class="min-w-0">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         The Courier Desk
                     </div>
 
@@ -138,11 +138,11 @@
              ============================================================ -->
         <div class="shrink-0 mt-[16px] rounded-[16px] border border-hr bg-box-bg p-[14px]">
             <div class="flex items-baseline justify-between gap-[8px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     The paste-drop
                 </div>
 
-                <span class="rounded-full bg-primary px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.12em] text-primary-fg">
+                <span class="rounded-full bg-primary px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em] text-primary-fg">
                     Real &middot; parses locally
                 </span>
             </div>
@@ -168,10 +168,10 @@
              QUIET DELIVERY SERVICES — the two featured suites (03 + 04).
              ============================================================ -->
         <div class="mt-[18px] flex items-baseline justify-between gap-[10px]">
-            <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+            <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                 Quiet delivery services
             </div>
-            <div class="text-[9px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
+            <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
                 Suites 03 + 04 &middot; two wings
             </div>
         </div>
@@ -194,7 +194,7 @@
                                 {{ service.name }}
                             </h2>
 
-                            <span class="shrink-0 rounded-full px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.12em]" :class="toneClass(service.tone)">
+                            <span class="shrink-0 rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em]" :class="toneClass(service.tone)">
                                 {{ service.status }}
                             </span>
                         </div>
@@ -244,7 +244,7 @@
             <!-- The scheme, as implemented (cited: topic 1773). -->
             <div class="p-[14px]">
                 <div class="flex items-baseline justify-between gap-[8px]">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         The scheme, as implemented
                     </div>
 
@@ -252,7 +252,7 @@
                         href="https://bitcoincashresearch.org/t/ecdh-stealth-addresses-on-bitcoin-cash-implementation-code/1773"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="text-[9px] font-semibold uppercase tracking-[0.12em] text-fg-link">
+                        class="text-[11px] font-semibold uppercase tracking-[0.12em] text-fg-link">
                         Report &rarr;
                     </a>
                 </div>

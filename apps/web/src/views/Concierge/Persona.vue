@@ -29,11 +29,11 @@
              RIBBON — preview marker + the live-index provenance.
              ============================================================ -->
         <div class="flex items-center justify-between gap-[10px] pt-[10px]">
-            <span class="inline-flex items-center gap-[6px] rounded-full bg-secondary px-[10px] py-[3px] text-[9px] font-bold uppercase tracking-[0.18em] text-secondary-fg">
+            <span class="inline-flex items-center gap-[6px] rounded-full bg-secondary px-[10px] py-[3px] text-[11px] font-bold uppercase tracking-[0.18em] text-secondary-fg">
                 Live
             </span>
 
-            <span class="text-[9px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
+            <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
                 Persona desk &middot; CashAccounts v2
             </span>
         </div>
@@ -54,7 +54,7 @@
                 </div>
 
                 <div class="min-w-0">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         The Persona Desk
                     </div>
 
@@ -78,11 +78,11 @@
         <section class="shrink-0 mt-[12px] overflow-hidden rounded-[18px] border border-hr bg-box-bg">
             <div class="p-[14px]">
                 <div class="flex items-center justify-between gap-[10px]">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         Resolve an account
                     </div>
 
-                    <span class="rounded-full bg-frame-border px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.16em] text-fg-muted">
+                    <span class="rounded-full bg-frame-border px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.16em] text-fg-muted">
                         ChainGraph &middot; mainnet
                     </span>
                 </div>
@@ -138,7 +138,7 @@
                 </div>
 
                 <div class="min-w-0 flex-1">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         Resolved &middot; {{ account.network }}
                     </div>
 
@@ -154,14 +154,14 @@
                     <div class="mt-[6px] flex flex-wrap items-center gap-[6px]">
                         <template v-if="account.color">
                             <span class="h-[10px] w-[10px] rounded-full" :style="{ backgroundColor: account.color }"></span>
-                            <span class="font-mono text-[10px] text-fg-muted">{{ account.color }}</span>
+                            <span class="font-mono text-[12px] text-fg-muted">{{ account.color }}</span>
                         </template>
 
-                        <span class="rounded-full bg-frame-border px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.14em] text-fg-muted">
+                        <span class="rounded-full bg-frame-border px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.14em] text-fg-muted">
                             mutable NFT
                         </span>
 
-                        <span v-if="account.pending" class="rounded-full bg-secondary px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.14em] text-secondary-fg">
+                        <span v-if="account.pending" class="rounded-full bg-secondary px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.14em] text-secondary-fg">
                             pending
                         </span>
                     </div>
@@ -171,39 +171,39 @@
             <dl class="grid grid-cols-1 gap-[8px] border-t border-hr p-[14px] text-[11px] leading-[16px]">
                 <div class="flex gap-[8px]">
                     <dt class="w-[82px] shrink-0 text-fg-muted">Category</dt>
-                    <dd class="min-w-0 break-all font-mono text-[10px]">{{ account.category }}</dd>
+                    <dd class="min-w-0 break-all font-mono text-[12px]">{{ account.category }}</dd>
                 </div>
 
                 <div class="flex gap-[8px]">
                     <dt class="w-[82px] shrink-0 text-fg-muted">Registration</dt>
-                    <dd class="min-w-0 break-all font-mono text-[10px]">{{ account.txid }}:{{ account.vout }}</dd>
+                    <dd class="min-w-0 break-all font-mono text-[12px]">{{ account.txid }}:{{ account.vout }}</dd>
                 </div>
 
                 <div v-if="account.block" class="flex gap-[8px]">
                     <dt class="w-[82px] shrink-0 text-fg-muted">Block</dt>
-                    <dd class="min-w-0 break-all font-mono text-[10px]">{{ account.block.height }} &middot; {{ account.block.hash }}</dd>
+                    <dd class="min-w-0 break-all font-mono text-[12px]">{{ account.block.height }} &middot; {{ account.block.hash }}</dd>
                 </div>
 
                 <div class="flex gap-[8px]">
                     <dt class="w-[82px] shrink-0 text-fg-muted">Spend key</dt>
-                    <dd class="min-w-0 break-all font-mono text-[10px]" :title="account.spendPubkey">{{ shortKey(account.spendPubkey) }}</dd>
+                    <dd class="min-w-0 break-all font-mono text-[12px]" :title="account.spendPubkey">{{ shortKey(account.spendPubkey) }}</dd>
                 </div>
 
                 <div class="flex gap-[8px]">
                     <dt class="w-[82px] shrink-0 text-fg-muted">Scan key</dt>
-                    <dd class="min-w-0 break-all font-mono text-[10px]" :title="account.scanPubkey">{{ shortKey(account.scanPubkey) }}</dd>
+                    <dd class="min-w-0 break-all font-mono text-[12px]" :title="account.scanPubkey">{{ shortKey(account.scanPubkey) }}</dd>
                 </div>
 
                 <div class="flex gap-[8px]">
                     <dt class="w-[82px] shrink-0 text-fg-muted">Commitment</dt>
-                    <dd class="min-w-0 break-all font-mono text-[10px]">
+                    <dd class="min-w-0 break-all font-mono text-[12px]">
                         v{{ account.commitment.version }} &middot; prefix {{ account.prefix }} &middot; expiry {{ account.commitment.expiry }}
                     </dd>
                 </div>
 
                 <div v-if="account.npub" class="flex gap-[8px]">
                     <dt class="w-[82px] shrink-0 text-fg-muted">npub</dt>
-                    <dd class="min-w-0 break-all font-mono text-[10px]">{{ account.npub }}</dd>
+                    <dd class="min-w-0 break-all font-mono text-[12px]">{{ account.npub }}</dd>
                 </div>
 
                 <div v-if="account.profile.bio" class="flex gap-[8px]">
@@ -226,11 +226,11 @@
              ============================================================ -->
         <section class="shrink-0 mt-[12px] overflow-hidden rounded-[18px] border border-hr bg-box-bg">
             <div class="flex items-center justify-between gap-[10px] p-[14px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     CashCode
                 </div>
 
-                <span class="rounded-full bg-secondary px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.16em] text-secondary-fg">
+                <span class="rounded-full bg-secondary px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-fg">
                     Live
                 </span>
             </div>
@@ -241,15 +241,15 @@
                     one-time addresses; Fulcrum&rsquo;s RPA index discovers each payment.
                 </p>
 
-                <div v-if="cashCode" class="mt-[8px] break-all rounded-[10px] bg-frame-border px-[10px] py-[8px] font-mono text-[10px] text-fg-muted">
+                <div v-if="cashCode" class="mt-[8px] break-all rounded-[10px] bg-frame-border px-[10px] py-[8px] font-mono text-[12px] text-fg-muted">
                     {{ cashCode.encoded }}
                 </div>
 
-                <div v-else class="mt-[8px] rounded-[10px] bg-frame-border px-[10px] py-[8px] text-[10px] text-fg-muted">
+                <div v-else class="mt-[8px] rounded-[10px] bg-frame-border px-[10px] py-[8px] text-[12px] text-fg-muted">
                     Unlock a wallet to derive your CashCode.
                 </div>
 
-                <div v-if="cashCode" class="mt-[6px] flex flex-wrap items-center gap-[6px] text-[10px] text-fg-muted">
+                <div v-if="cashCode" class="mt-[6px] flex flex-wrap items-center gap-[6px] text-[12px] text-fg-muted">
                     <span>Scan prefix {{ cashCode.scanPrefix }}</span>
                     <span>&middot;</span>
                     <span>{{ cashCode.paycode.expiry ? 'Expiry ' + cashCode.paycode.expiry : 'No expiry' }}</span>
@@ -279,7 +279,7 @@
                     <div
                         v-for="match of cashCodeMatches"
                         :key="match.txid + ':' + match.outputIndex"
-                        class="rounded-[10px] border border-hr px-[10px] py-[8px] text-[10px]">
+                        class="rounded-[10px] border border-hr px-[10px] py-[8px] text-[12px]">
                         <div class="flex justify-between gap-[8px]">
                             <span class="min-w-0 break-all font-mono">{{ match.txid }}</span>
                             <span class="shrink-0 font-semibold">{{ match.valueSatoshis }} sats</span>
@@ -298,11 +298,11 @@
              ============================================================ -->
         <section class="shrink-0 mt-[12px] overflow-hidden rounded-[18px] border border-dashed border-hr bg-box-bg">
             <div class="flex items-center justify-between gap-[10px] p-[14px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     Register a name
                 </div>
 
-                <span class="rounded-full bg-frame-border px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.16em] text-fg-muted">
+                <span class="rounded-full bg-frame-border px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.16em] text-fg-muted">
                     Soon
                 </span>
             </div>
@@ -318,7 +318,7 @@
                     placeholder="Kallisti" />
 
                 <div class="mb-[10px] flex items-baseline gap-[6px]">
-                    <span class="text-[10px] uppercase tracking-[0.16em] text-fg-muted">Preview</span>
+                    <span class="text-[12px] uppercase tracking-[0.16em] text-fg-muted">Preview</span>
                     <span class="font-mono text-[13px] font-semibold">{{ registerPreview }}</span>
                 </div>
 
@@ -329,7 +329,7 @@
                     artifact is compiled and VM-validated.
                 </p>
 
-                <div class="mt-[8px] grid gap-[4px] rounded-[10px] bg-frame-border px-[10px] py-[8px] font-mono text-[10px] text-fg-muted">
+                <div class="mt-[8px] grid gap-[4px] rounded-[10px] bg-frame-border px-[10px] py-[8px] font-mono text-[12px] text-fg-muted">
                     <div class="flex justify-between gap-[8px]">
                         <span>commitment</span>
                         <span>{{ registerCommitmentSize }} B</span>
@@ -352,11 +352,11 @@
              ============================================================ -->
         <section class="shrink-0 mt-[12px] overflow-hidden rounded-[18px] border border-hr bg-box-bg">
             <div class="flex items-center justify-between gap-[10px] p-[14px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     Sign in with a CashAccount
                 </div>
 
-                <span class="rounded-full bg-secondary px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.16em] text-secondary-fg">
+                <span class="rounded-full bg-secondary px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.16em] text-secondary-fg">
                     Live
                 </span>
             </div>
@@ -368,12 +368,12 @@
                     key. No transaction is broadcast.
                 </p>
 
-                <label class="mt-[8px] block text-[10px] font-semibold uppercase tracking-[0.16em] text-fg-muted">
+                <label class="mt-[8px] block text-[12px] font-semibold uppercase tracking-[0.16em] text-fg-muted">
                     Challenge URI
                 </label>
                 <input v-model="cashIdChallenge" type="text" spellcheck="false" :disabled="cashIdBusy"
                     placeholder="cashid:concierge.nito.cash/cashid?x=…"
-                    class="mt-[4px] w-full rounded-[8px] border border-input-border bg-input-bg px-[10px] py-[8px] font-mono text-[10px] text-fg break-all" />
+                    class="mt-[4px] w-full rounded-[8px] border border-input-border bg-input-bg px-[10px] py-[8px] font-mono text-[12px] text-fg break-all" />
 
                 <p v-if="cashIdError" class="mt-[8px] text-[11px] font-semibold text-warning-text">{{ cashIdError }}</p>
 
@@ -382,10 +382,10 @@
                     <Button v-if="cashIdResponse" :label="cashIdCopied ? 'Copied ✓' : 'Copy response'" small blank @click.native="copyCashIdResponse" />
                 </div>
 
-                <div v-if="cashIdResponse" class="mt-[8px] break-all rounded-[10px] bg-frame-border px-[10px] py-[8px] font-mono text-[10px] text-fg-muted">
+                <div v-if="cashIdResponse" class="mt-[8px] break-all rounded-[10px] bg-frame-border px-[10px] py-[8px] font-mono text-[12px] text-fg-muted">
                     {{ cashIdResponse.request }}
                 </div>
-                <div v-if="cashIdResponse" class="mt-[6px] break-all rounded-[10px] bg-frame-border px-[10px] py-[8px] font-mono text-[10px] text-fg-muted">
+                <div v-if="cashIdResponse" class="mt-[6px] break-all rounded-[10px] bg-frame-border px-[10px] py-[8px] font-mono text-[12px] text-fg-muted">
                     {{ cashIdResponse.address }} · {{ cashIdResponse.signature }}
                 </div>
             </div>
@@ -396,11 +396,11 @@
              ============================================================ -->
         <section class="shrink-0 mt-[12px] mb-[6px] overflow-hidden rounded-[18px] border border-dashed border-hr bg-box-bg">
             <div class="flex items-center justify-between gap-[10px] p-[14px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     Nostr binding
                 </div>
 
-                <span class="rounded-full bg-frame-border px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.16em] text-fg-muted">
+                <span class="rounded-full bg-frame-border px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.16em] text-fg-muted">
                     Soon
                 </span>
             </div>
@@ -412,11 +412,11 @@
                     ownership proof uses BCH Schnorr with sighash 0x61.
                 </p>
 
-                <div v-if="account && account.npub" class="mt-[8px] break-all rounded-[10px] bg-frame-border px-[10px] py-[8px] font-mono text-[10px] text-fg-muted">
+                <div v-if="account && account.npub" class="mt-[8px] break-all rounded-[10px] bg-frame-border px-[10px] py-[8px] font-mono text-[12px] text-fg-muted">
                     {{ account.npub }}
                 </div>
 
-                <div v-else class="mt-[8px] rounded-[10px] bg-frame-border px-[10px] py-[8px] text-[10px] text-fg-muted">
+                <div v-else class="mt-[8px] rounded-[10px] bg-frame-border px-[10px] py-[8px] text-[12px] text-fg-muted">
                     Resolve an account to see its committed npub.
                 </div>
 

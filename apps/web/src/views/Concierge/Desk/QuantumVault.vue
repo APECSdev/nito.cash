@@ -41,7 +41,7 @@
                 small
                 blank />
 
-            <span class="text-[9px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
+            <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
                 Desk &middot; Guest services
             </span>
         </div>
@@ -60,7 +60,7 @@
                 </div>
 
                 <div class="min-w-0">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         Guest service &middot; 01
                     </div>
 
@@ -69,7 +69,7 @@
                             Quantum Vault
                         </h1>
 
-                        <span class="shrink-0 rounded-full px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.12em]" :class="toneClass('gold')">
+                        <span class="shrink-0 rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em]" :class="toneClass('gold')">
                             Live &middot; in-wallet
                         </span>
                     </div>
@@ -89,11 +89,11 @@
              ============================================================ -->
         <section class="shrink-0 mt-[10px] overflow-hidden rounded-[16px] border border-hr bg-box-bg">
             <div class="flex items-center justify-between gap-[10px] border-b border-hr p-[14px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     Your vault
                 </div>
 
-                <span class="rounded-full px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.12em]" :class="toneClass(vaultTone)">
+                <span class="rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em]" :class="toneClass(vaultTone)">
                     {{ vaultStateLabel }}
                 </span>
             </div>
@@ -117,7 +117,7 @@
             <!-- Ready: the balance + the key/lock record. -->
             <template v-else>
                 <div class="p-[14px]">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                         Vault balance
                     </div>
 
@@ -128,27 +128,27 @@
                         <span class="text-[11px] font-semibold text-fg-muted">satoshis</span>
                     </div>
 
-                    <div class="mt-[8px] flex flex-col gap-[5px] text-[10px] leading-[14px] text-fg-muted">
+                    <div class="mt-[8px] flex flex-col gap-[5px] text-[12px] leading-[16px] text-fg-muted">
                         <div>Vault: <span class="font-semibold">#{{ accountIndex }}</span> (account index — re-key advances to #{{ accountIndex + 1 }})</div>
                         <div>Derivation: <span class="font-semibold">{{ vaultPath }}</span> (hardened-only)</div>
                         <div>Network: <span class="font-semibold uppercase">{{ vaultNetwork }}</span> &middot; P2SH20 lock</div>
-                        <div class="break-all">Vault lock: <span class="font-mono text-[9px]">{{ vaultLockHex }}</span></div>
+                        <div class="break-all">Vault lock: <span class="font-mono text-[11px]">{{ vaultLockHex }}</span></div>
                         <div>Keys live in RAM only — recoverable from your 24-word phrase alone.</div>
                     </div>
 
                     <!-- The vault's token holdings (v2): one row per category. -->
                     <div v-if="holdingsRows.length > 0" class="mt-[10px] border-t border-hr pt-[8px]">
-                        <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                        <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                             Vault holdings (CashTokens)
                         </div>
-                        <div class="mt-[4px] flex flex-col gap-[3px] text-[10px] leading-[14px]">
+                        <div class="mt-[4px] flex flex-col gap-[3px] text-[12px] leading-[16px]">
                             <div v-for="row of holdingsRows" :key="row.categoryHex" class="flex items-baseline justify-between gap-[8px]">
-                                <span class="font-mono text-[9px] text-fg-muted">{{ shortCategory(row.categoryHex) }}</span>
+                                <span class="font-mono text-[11px] text-fg-muted">{{ shortCategory(row.categoryHex) }}</span>
                                 <span class="tabular-nums font-semibold">{{ row.amount.toString() }}</span>
-                                <span class="text-[9px] text-fg-muted">{{ row.utxoCount }} UTXO{{ row.utxoCount === 1 ? '' : 's' }} &middot; {{ row.satoshis }} sats</span>
+                                <span class="text-[11px] text-fg-muted">{{ row.utxoCount }} UTXO{{ row.utxoCount === 1 ? '' : 's' }} &middot; {{ row.satoshis }} sats</span>
                             </div>
                         </div>
-                        <p class="mt-[4px] text-[9px] leading-[12px] text-fg-muted">
+                        <p class="mt-[4px] text-[11px] leading-[16px] text-fg-muted">
                             Tokens held by the vault — move them out through the hybrid withdrawal
                             (the sweep-target picker below re-vaults the payload with the sats you
                             take). Not counted in the BCH balance.
@@ -165,7 +165,7 @@
                         :loading="busy"
                         :disabled="busy" />
 
-                    <span class="text-[10px] leading-[14px] text-fg-muted">
+                    <span class="text-[12px] leading-[16px] text-fg-muted">
                         Every spend is verified on the BCH_2026_05 VM before it is broadcast.
                     </span>
                 </div>
@@ -177,11 +177,11 @@
              ============================================================ -->
         <section v-if="initState === 'ready'" class="shrink-0 mt-[10px] overflow-hidden rounded-[16px] border border-hr bg-box-bg">
             <div class="flex items-center justify-between gap-[10px] border-b border-hr p-[14px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     Vault actions
                 </div>
 
-                <span class="rounded-full px-[8px] py-[2px] text-[8px] font-bold uppercase tracking-[0.12em]" :class="toneClass(busy ? 'primary' : 'muted')">
+                <span class="rounded-full px-[8px] py-[2px] text-[11px] font-bold uppercase tracking-[0.12em]" :class="toneClass(busy ? 'primary' : 'muted')">
                     {{ busy ? 'Signing or scanning…' : 'Idle' }}
                 </span>
             </div>
@@ -189,14 +189,14 @@
             <!-- CREATE / DEPOSIT. -->
             <div class="border-t border-hr p-[14px] first:border-t-0">
                 <div class="text-[12px] font-semibold">Create / deposit</div>
-                <p class="mt-[2px] text-[10px] leading-[14px] text-fg-muted">
+                <p class="mt-[2px] text-[12px] leading-[16px] text-fg-muted">
                     Fund the vault from this wallet's plain (tokenless) UTXOs. Change returns to
                     your wallet; the deposit locks to the vault.
                 </p>
 
                 <div class="mt-[8px] flex flex-wrap items-end gap-[8px]">
                     <label class="flex flex-col gap-[4px]">
-                        <span class="text-[9px] font-bold uppercase tracking-[0.18em] text-fg-muted">Amount (satoshis)</span>
+                        <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-fg-muted">Amount (satoshis)</span>
                         <input
                             v-model="depositSats"
                             type="number"
@@ -218,7 +218,7 @@
                 <!-- v2: the optional token deposit — moves ALL the wallet's
                      fungible units of the category into the vault. -->
                 <label class="mt-[8px] flex flex-col gap-[4px]">
-                    <span class="text-[9px] font-bold uppercase tracking-[0.18em] text-fg-muted">
+                    <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-fg-muted">
                         Token category (hex, optional — deposits all your fungible units)
                     </span>
                     <input
@@ -227,7 +227,7 @@
                         class="input-base"
                         placeholder="64 hex chars, e.g. 050b5934bea9… (leave empty for a BCH-only deposit)" />
                 </label>
-                <p class="mt-[4px] text-[9px] leading-[12px] text-fg-muted">
+                <p class="mt-[4px] text-[11px] leading-[16px] text-fg-muted">
                     Optional: paste a CashToken category to move this wallet's whole fungible
                     holding of it into the vault (>= 1,000 sats carrier; NFT-carrying UTXOs of
                     the category are refused, never burned).
@@ -237,7 +237,7 @@
             <!-- WITHDRAW (the hybrid spend). -->
             <div class="border-t border-hr p-[14px]">
                 <div class="text-[12px] font-semibold">Withdraw (hybrid)</div>
-                <p class="mt-[2px] text-[10px] leading-[14px] text-fg-muted">
+                <p class="mt-[2px] text-[12px] leading-[16px] text-fg-muted">
                     The two-lock spend: your wallet's Schnorr signature AND the vault's SLH-DSA
                     key. The remainder re-vaults to the same lock.
                 </p>
@@ -248,7 +248,7 @@
                          tokens re-vault with the remainder — the token exit
                          path, since the escape covers plain BCH only). -->
                     <label v-if="holdingsList.length > 0" class="flex flex-col gap-[4px]">
-                        <span class="text-[9px] font-bold uppercase tracking-[0.18em] text-fg-muted">Sweep target</span>
+                        <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-fg-muted">Sweep target</span>
                         <select v-model="withdrawTarget" class="input-base w-[170px]">
                             <option value="bch">BCH (largest UTXO)</option>
                             <option v-for="holding of holdingsList" :key="holding.txid + ':' + holding.vout" :value="holding.txid + ':' + holding.vout">
@@ -258,7 +258,7 @@
                     </label>
 
                     <label class="flex flex-col gap-[4px]">
-                        <span class="text-[9px] font-bold uppercase tracking-[0.18em] text-fg-muted">Amount (satoshis)</span>
+                        <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-fg-muted">Amount (satoshis)</span>
                         <input
                             v-model="withdrawSats"
                             type="number"
@@ -269,7 +269,7 @@
                     </label>
 
                     <label class="flex min-w-0 flex-1 flex-col gap-[4px]">
-                        <span class="text-[9px] font-bold uppercase tracking-[0.18em] text-fg-muted">Recipient</span>
+                        <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-fg-muted">Recipient</span>
                         <input
                             v-model="withdrawTo"
                             type="text"
@@ -285,7 +285,7 @@
                         :disabled="busy || !withdrawAmount || !withdrawTo" />
                 </div>
 
-                <p class="mt-[6px] text-[9px] leading-[13px] text-fg-muted">
+                <p class="mt-[6px] text-[11px] leading-[16px] text-fg-muted">
                     Fee: {{ withdrawFee }} sats (mainnet-measured) &middot; the PQ signature takes ~10-20 s in-browser.
                     <span v-if="holdingsList.length > 0">A token target re-vaults its full payload with the remainder.</span>
                 </p>
@@ -294,7 +294,7 @@
             <!-- Q-DAY ESCAPE (the pure-PQ sweep). -->
             <div class="border-t border-hr p-[14px]">
                 <div class="text-[12px] font-semibold">Q-Day escape (PQ-only)</div>
-                <p class="mt-[2px] text-[10px] leading-[14px] text-fg-muted">
+                <p class="mt-[2px] text-[12px] leading-[16px] text-fg-muted">
                     The emergency sweep: the hidden escape key alone (zero classical checks).
                     Use it when you no longer trust classical cryptography — it reveals the
                     escape key and sweeps this vault's balance. After an escape, RE-KEY below
@@ -303,7 +303,7 @@
 
                 <div class="mt-[8px] flex flex-wrap items-end gap-[8px]">
                     <label class="flex min-w-0 flex-1 flex-col gap-[4px]">
-                        <span class="text-[9px] font-bold uppercase tracking-[0.18em] text-fg-muted">Recipient</span>
+                        <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-fg-muted">Recipient</span>
                         <input
                             v-model="escapeTo"
                             type="text"
@@ -319,7 +319,7 @@
                         :disabled="busy || !escapeTo || totalSats <= escapeFee" />
                 </div>
 
-                <p class="mt-[6px] text-[9px] leading-[13px] text-fg-muted">
+                <p class="mt-[6px] text-[11px] leading-[16px] text-fg-muted">
                     Fee: {{ escapeFee }} sats (mainnet-measured) &middot; sweeps the largest vault UTXO (balance &minus; fee).
                     BCH only — the escape's on-chain commitment builder is token-blind, so token holdings exit through the
                     hybrid withdrawal instead.
@@ -329,7 +329,7 @@
             <!-- RE-KEY (the post-escape hygiene flow, v2). -->
             <div class="border-t border-hr p-[14px]">
                 <div class="text-[12px] font-semibold">Re-key (post-escape hygiene)</div>
-                <p class="mt-[2px] text-[10px] leading-[14px] text-fg-muted">
+                <p class="mt-[2px] text-[12px] leading-[16px] text-fg-muted">
                     Rotates this vault to fresh keys: derives the vault at the next account
                     index (same 24-word seed — no new backup) and sweeps every UTXO and
                     token holding DIRECTLY into the new lock. Funds never pass through a
@@ -345,12 +345,12 @@
                         secondary
                         :loading="busy"
                         :disabled="busy || (totalSats === 0 && holdingsList.length === 0)" />
-                    <span class="text-[10px] leading-[14px] text-fg-muted">
+                    <span class="text-[12px] leading-[16px] text-fg-muted">
                         &rarr; vault #{{ accountIndex + 1 }}
                     </span>
                 </div>
 
-                <p class="mt-[6px] text-[9px] leading-[13px] text-fg-muted">
+                <p class="mt-[6px] text-[11px] leading-[16px] text-fg-muted">
                     Fee: {{ withdrawFee }} sats per swept UTXO (mainnet-measured) &middot; the sweep spends one
                     two-lock withdrawal per vault UTXO, payloads riding — vault #{{ accountIndex }} ends empty
                     and this panel switches to #{{ accountIndex + 1 }}. A failed sweep is resumable: re-run it.
@@ -359,10 +359,10 @@
 
             <!-- The last broadcast result. -->
             <div v-if="lastTxid" class="border-t border-hr p-[14px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     Last broadcast
                 </div>
-                <div class="mt-[4px] break-all font-mono text-[10px] leading-[14px]">
+                <div class="mt-[4px] break-all font-mono text-[12px] leading-[16px]">
                     {{ lastTxid }}
                 </div>
             </div>
@@ -373,7 +373,7 @@
              ============================================================ -->
         <section v-if="initState === 'ready'" class="shrink-0 mt-[10px] overflow-hidden rounded-[16px] border border-hr bg-box-bg">
             <div class="p-[14px]">
-                <div class="text-[9px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                     Vault record
                 </div>
 
