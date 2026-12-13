@@ -52,31 +52,31 @@
                          default); SECONDARY = the BCH amount. Requested:
                          "start by showing USD, not sats (but i still want to
                          keep sats, just not the default)". -->
-                    <h1 class="relative inline-block mt-[8px] mx-auto text-[44px] md:text-[52px] leading-[40px] font-normal tracking-[-0.25px] text-white">
+                    <h1 class="relative inline-block mt-[8px] mx-auto text-[44px] md:text-[52px] leading-[40px] font-normal tracking-[-0.25px] text-primary-fg">
                         {{fiatAmount}}
                         <small class="leading-[20px] font-normal text-[16px] absolute top-[2px] left-[calc(100%+4px)]">{{fiatCurrency}}</small>
                     </h1>
 
-                    <h2 class="text-[18px] md:text-[20px] leading-[28px] font-normal text-white/85">{{bchAmount}}</h2>
+                    <h2 class="text-[18px] md:text-[20px] leading-[28px] font-normal text-primary-fg/85">{{bchAmount}}</h2>
 
-                    <div class="w-[186px] h-[3px] mx-auto mt-[12px] mb-[14px] rounded-full bg-white/25" />
+                    <div class="w-[186px] h-[3px] mx-auto mt-[12px] mb-[14px] rounded-full bg-primary-fg/25" />
 
                     <!-- The three wallet tiles ARE the wallet navigation:
                          each opens its wallet view. Balances are REAL:
                          the shielded pool balance, the transparent PUSD,
                          and the transparent BCH holdings (fiat). -->
                     <div class="grid grid-cols-3 gap-[8px]">
-                        <button class="stat-tile flex flex-col gap-[2px] rounded-[12px] px-[8px] py-[8px] border border-solid border-white/15 bg-white/10 hover:bg-white/20 transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)] text-left" @click="loadWallet('nito-cash')">
-                            <small class="text-[11px] leading-[16px] tracking-[0.5px] uppercase font-medium text-white/95">Nito Wallet</small>
-                            <span class="text-[13px] leading-[20px] font-medium text-white">{{shieldedTile}}</span>
+                        <button class="stat-tile flex flex-col gap-[2px] rounded-[12px] px-[8px] py-[8px] border border-solid border-primary-fg/15 bg-primary-fg/10 hover:bg-primary-fg/20 transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)] text-left" @click="loadWallet('nito-cash')">
+                            <small class="text-[11px] leading-[16px] tracking-[0.5px] uppercase font-medium text-primary-fg/95">Nito Wallet</small>
+                            <span class="text-[13px] leading-[20px] font-medium text-primary-fg">{{shieldedTile}}</span>
                         </button>
-                        <button class="stat-tile flex flex-col gap-[2px] rounded-[12px] px-[8px] py-[8px] border border-solid border-white/15 bg-white/10 hover:bg-white/20 transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)] text-left" @click="loadWallet('naked-cash')">
-                            <small class="text-[11px] leading-[16px] tracking-[0.5px] uppercase font-medium text-white/95">Cash Wallet</small>
-                            <span class="text-[13px] leading-[20px] font-medium text-white">{{nakedTile}}</span>
+                        <button class="stat-tile flex flex-col gap-[2px] rounded-[12px] px-[8px] py-[8px] border border-solid border-primary-fg/15 bg-primary-fg/10 hover:bg-primary-fg/20 transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)] text-left" @click="loadWallet('naked-cash')">
+                            <small class="text-[11px] leading-[16px] tracking-[0.5px] uppercase font-medium text-primary-fg/95">Cash Wallet</small>
+                            <span class="text-[13px] leading-[20px] font-medium text-primary-fg">{{nakedTile}}</span>
                         </button>
-                        <button class="stat-tile flex flex-col gap-[2px] rounded-[12px] px-[8px] py-[8px] border border-solid border-white/15 bg-white/10 hover:bg-white/20 transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)] text-left" @click="loadWallet('naked-vault')">
-                            <small class="text-[11px] leading-[16px] tracking-[0.5px] uppercase font-medium text-white/95">My Treasury</small>
-                            <span class="text-[13px] leading-[20px] font-medium text-white">{{walletBalance?.fiat}}</span>
+                        <button class="stat-tile flex flex-col gap-[2px] rounded-[12px] px-[8px] py-[8px] border border-solid border-primary-fg/15 bg-primary-fg/10 hover:bg-primary-fg/20 transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)] text-left" @click="loadWallet('naked-vault')">
+                            <small class="text-[11px] leading-[16px] tracking-[0.5px] uppercase font-medium text-primary-fg/95">My Treasury</small>
+                            <span class="text-[13px] leading-[20px] font-medium text-primary-fg">{{walletBalance?.fiat}}</span>
                         </button>
                     </div>
                 </div>
@@ -85,7 +85,14 @@
             <!-- Quick actions -->
             <section class="grid grid-cols-2 gap-[12px] mt-[14px] pb-[18px]">
                 <button @click="openWizardConnect" class="col-span-2 flex flex-row items-center gap-[12px] rounded-[16px] p-[14px] bg-secondary-container text-left cursor-pointer transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_1px_3px_1px_rgba(0,0,0,0.15)] active:scale-[0.99]">
-                    <span class="text-[18px] leading-[24px]">⚡</span>
+                    <!-- The shared inline-SVG icon family (makeover T1): the
+                         link glyph for CONNECT (the emoji era ends). -->
+                    <span class="grid h-[36px] w-[36px] shrink-0 place-items-center rounded-full bg-on-secondary-container/10 text-on-secondary-container">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M10.4 13.6a4 4 0 0 1 0-5.7l2.3-2.3a4 4 0 1 1 5.7 5.7l-1.2 1.2" />
+                            <path d="M13.6 10.4a4 4 0 0 1 0 5.7l-2.3 2.3a4 4 0 1 1-5.7-5.7l1.2-1.2" />
+                        </svg>
+                    </span>
                     <span class="flex flex-col items-start gap-[2px]">
                         <span class="tile-label text-[15px] leading-[20px] tracking-[0.1px] font-medium text-on-secondary-container">Connect a 3rd-party wallet</span>
                         <span class="text-[12px] leading-[16px] tracking-[0.4px] text-on-secondary-container/75">WizardConnect | CashConnect | MetaMask | Ledger</span>
@@ -93,12 +100,24 @@
                 </button>
 
                 <button @click="loadConcierge" class="flex flex-col items-start gap-[2px] rounded-[16px] p-[14px] bg-surface-container-high text-left cursor-pointer transition-[transform,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_1px_3px_1px_rgba(0,0,0,0.15)] active:scale-[0.99]">
-                    <span class="text-[18px] leading-[24px] text-primary">✦</span>
+                    <!-- The nav bar's OWN bell + clock glyphs reuse here (one
+                         icon language everywhere). -->
+                    <span class="grid h-[36px] w-[36px] place-items-center rounded-full bg-primary/10 text-primary">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 9.5a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16s-2-1.5-2-6.5Z" />
+                            <path d="M10.3 19.5a2 2 0 0 0 3.4 0" />
+                        </svg>
+                    </span>
                     <span class="tile-label text-[15px] leading-[20px] tracking-[0.1px] font-medium text-fg">Concierge</span>
                 </button>
 
                 <button @click="loadHistory" class="flex flex-col items-start gap-[2px] rounded-[16px] p-[14px] bg-surface-container-high text-left cursor-pointer transition-[transform,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_1px_3px_1px_rgba(0,0,0,0.15)] active:scale-[0.99]">
-                    <span class="text-[18px] leading-[24px] text-primary">≡</span>
+                    <span class="grid h-[36px] w-[36px] place-items-center rounded-full bg-primary/10 text-primary">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="8.5" />
+                            <path d="M12 7.5V12l3.2 2" />
+                        </svg>
+                    </span>
                     <span class="tile-label text-[15px] leading-[20px] tracking-[0.1px] font-medium text-fg">History</span>
                 </button>
             </section>

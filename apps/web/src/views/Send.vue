@@ -225,7 +225,7 @@
 
                 <div v-else>
                     <!-- height: 450px (alternatives considered: calc(100vh - 225px) | 100%) -->
-                    <div class="flex-1 relative bg-[#000] overflow-hidden h-[450px] shrink-0" :class="scanner ? 'opacity-100' : 'opacity-0'">
+                    <div class="flex-1 relative bg-scrim overflow-hidden h-[450px] shrink-0" :class="scanner ? 'opacity-100' : 'opacity-0'">
                         <div class="absolute top-0 left-1/2 h-full w-auto -translate-x-1/2">
                             <video id="video-display" autoplay playsinline class="block h-full" />
                         </div>
