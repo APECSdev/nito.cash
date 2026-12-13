@@ -1215,7 +1215,28 @@ THE COVENANT enforces the envelope's presence + shape (prefix/length) on every
 note-creating action without seeing its content; tampering dies at decryption.
 Layer-2 deterministic secrets are SUPERSEDED by this design (the envelope's
 self-carriers subsume its recovery function). NO manual backups, NO dedicated
-infra (recovery rides Fulcrum), NO legacy caveats. **THE NEXT TRANCHES,
+infra (recovery rides Fulcrum), NO legacy caveats.
+**FEASIBILITY CONFIRMED FROM SOURCE (2026-12-14, BEFORE any build — the owner's
+requirement): pusd-shielded-pool `632e7be`, the design of record
+MULTI6-ENVELOPE-CARRIER-DESIGN.md.** The placement: a BARE-COVENANT self-perpetuating
+pool leg (locking = MAGIC ‖ LEN ‖ packets ‖ the H-locking state-pin TAIL; empty
+scriptSig) — the raw-locking pattern the deployed walks PROVED live
+(walk-scripts.mjs:9-11), so the packets ride the SAME tx's output (atomic; no
+quiescent-pool recovery gap — the P2SH32-redeem form reveals one action LATE and is
+REJECTED). Every alternative is dead with MEASURED reasons: the 223-B OP_RETURN
+standardness limit is TRANSACTION-TOTAL (13 B headroom after the 210-B carrier — the
+design doc measured a 250-B split refusing to relay), the state commitment is
+proof-pinned. THE CIRCUIT IS UNTOUCHED and the witness is envelope-blind VERIFIED
+FIELD-BY-FIELD (gen-our-fixtures-multi6.mjs:196-217 = pure note algebra — no wire
+indices, no lockings, no counts; the client multi6-witness.js:251-278 mirrors it) —
+so the ceremony + the proving assets (zkey/wasm/VK + the Worker mirror) carry over
+BYTE-IDENTICAL. The walks need ZERO changes (no count pins — walk-scripts-multi6.mjs).
+The revision scope: the hook's class pins +1/+1 per class, POOL_TXIN_RANGE [7,10)→[8,11)
+(a build PARAMETER — pool-build-multi6.mjs:64), the envelope covenant artifact, the
+deploy genesis leg, the op/test/sweep extensions — all in OUR pinned build tree on the
+ceremony VPS. Tranche order: bench-verify → chipnet deploy → five-class matrix → the
+DESTRUCTIVE-RESTORE acceptance → notify Hush AFTER with receipts.
+**THE NEXT TRANCHES,
 IN ORDER:** (1) THE PQAI
 FLEET SURFACE — the tier cards over the queue indicator: the tier-4 card
 must DISCLOSE THE ~44% FEE (the F1 ruling), `lastFlushHeight` renders only
