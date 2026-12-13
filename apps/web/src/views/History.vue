@@ -8,10 +8,10 @@
              the era of viewport-math heights — the root is a fixed-height
              flex column and this main is the flex-1 scroll container (the
              device-pixel iPhone/iPad `h-[calc(...)]` media-query chain is
-             GONE; the rail's before:-pseudo is now positioned/percentage-
-             resolved against THIS main via `relative`). -->
-        <main class="group/main relative flex-1 flex-col min-h-0 px-[20px] py-0 overflow-y-auto [-webkit-overflow-scrolling:touch] before:absolute before:top-[62px] before:left-[35px] before:content-[''] before:w-[2px] before:h-[calc(100%-165px)] before:bg-list-bg"
-            :class="isEmpty || loading ? 'text-center pt-[150px] text-[14px] before:hidden' : 'before:block'">
+             GONE). The T4 rebuild replaces the legacy timeline rail + card
+             stack with the M3 list grammar: tonal leading-icon chips, flat
+             rows, skeleton loaders, and an illustrated empty state. -->
+        <main class="group/main relative flex-1 flex-col min-h-0 px-[20px] py-0 overflow-y-auto [-webkit-overflow-scrolling:touch]">
             <Transaction
                 :txHash="selectedHash"
                 :tx="selected"
@@ -19,55 +19,87 @@
                 v-on:close-details="showDetails = false" />
 
             <!-- Loading state: a long history takes many quorum round-trips;
-                 WITHOUT this the empty-state copy below was shown during the
-                 whole load (reported as "History does not show anything"). -->
-            <p v-if="loading">
-                Loading history…
-            </p>
+                 WITHOUT an honest loading affordance the empty-state copy
+                 below was shown during the whole load (reported as "History
+                 does not show anything"). The T4 rebuild renders M3 skeleton
+                 rows (the copy survives as the screen-reader label). -->
+            <div v-if="loading" class="pt-[18px] flex flex-col gap-[6px]" aria-label="Loading history…">
+                <div v-for="n in 3" :key="n" class="flex items-center gap-[14px] rounded-[16px] px-[6px] py-[10px]" aria-hidden="true">
+                    <span class="h-[40px] w-[40px] shrink-0 rounded-full bg-surface-container-high animate-pulse" />
+                    <span class="flex-1 flex flex-col gap-[6px] py-[4px]">
+                        <span class="block h-[14px] w-[92px] rounded-full bg-surface-container-high animate-pulse" />
+                        <span class="block h-[12px] w-[60px] rounded-full bg-surface-container animate-pulse" />
+                    </span>
+                    <span class="h-[16px] w-[72px] shrink-0 rounded-full bg-surface-container-high animate-pulse" />
+                </div>
+            </div>
 
-            <p v-else-if="isEmpty">
-                You haven’t {{ tab === 'Sent' ? 'sent' : 'made' }} any transactions yet
-            </p>
+            <!-- Empty state: the honest illustrated zero. -->
+            <div v-else-if="isEmpty" class="flex-1 flex flex-col items-center justify-center gap-[14px] pt-[40px] px-[24px] text-center">
+                <span class="grid h-[64px] w-[64px] place-items-center rounded-full bg-secondary-container text-on-secondary-container">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 3.5v8.5" />
+                        <path d="m8.5 8.5 3.5 3.5 3.5-3.5" />
+                        <path d="M4 13.5h4.3l1.6 2.2h4.2l1.6-2.2H20" />
+                        <path d="M4 13.5V17a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3.5" />
+                    </svg>
+                </span>
+                <p class="text-[14px] leading-[20px] text-fg-muted max-w-[280px]">
+                    You haven’t {{ tab === 'Sent' ? 'sent' : 'made' }} any transactions yet
+                </p>
+            </div>
 
-            <div v-for="tx of items" :key="tx.id">
-                <div class="date block text-center text-[11px] leading-[16px] tracking-[0.5px] font-medium uppercase text-fg-muted mt-[26px] mb-[15px]" v-if="tx.day">{{ formatDate(tx.day, 'short') }}</div>
+            <div v-for="(tx, i) of items" :key="tx.id">
+                <div class="date block text-center text-[11px] leading-[16px] tracking-[0.5px] font-medium uppercase text-fg-muted mt-[26px] mb-[10px]" v-if="tx.day">{{ formatDate(tx.day, 'short') }}</div>
 
-                <div class="item group relative block cursor-pointer pt-[6px] pr-0 pb-0 pl-[48px] before:content-[''] before:absolute before:top-0 before:left-0 before:w-[32px] before:h-[32px] before:rounded-full"
+                <!-- M3 LIST ROW (T4): the tonal leading-icon chip + flat row
+                     replaces the timeline rail + card stack. The marker
+                     classes (`item`, `incoming`, `pending`) are kept as state
+                     hooks; the entrance stagger rides --animate-rise with a
+                     per-row delay (motion-reduce safe). -->
+                <div class="item group relative flex w-full items-center gap-[14px] rounded-[16px] px-[6px] py-[10px] cursor-pointer transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] hover:bg-surface-container/70 active:bg-surface-container animate-rise motion-reduce:animate-none"
+                    :class="[{ incoming: tx.incoming, pending: !tx.persistence }]"
+                    :style="{ animationDelay: (i * 40) + 'ms' }"
                     @click="openDetails(tx.hash)"
-                    :class="[{ incoming: tx.incoming, pending: !tx.persistence },
-                        tx.incoming ? 'before:bg-trinary' : (!tx.persistence ? 'before:bg-pending' : 'before:bg-secondary')]"
                 >
-                    <svg width="14" height="8" xmlns="http://www.w3.org/2000/svg"
-                        class="absolute z-[2] top-[11px] left-[9px] [&_path]:fill-primary-fg"
-                        :class="tx.incoming ? 'rotate-180' : ''">
-                        <path d="M7.055 0L14 6.459l-1.563 1.453-5.382-5.006L1.563 8 0 6.547z" />
-                    </svg>
+                    <!-- Leading icon chip: the shared inline-SVG family
+                         (pending = the clock; else the direction arrow,
+                         rotated 180° for incoming — the legacy semantic). -->
+                    <span class="grid h-[40px] w-[40px] shrink-0 place-items-center rounded-full"
+                        :class="tx.incoming
+                            ? 'bg-trinary text-trinary-fg'
+                            : (!tx.persistence ? 'bg-pending text-fg-muted' : 'bg-secondary text-secondary-fg')">
+                        <svg v-if="!tx.persistence" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="8.5" />
+                            <path d="M12 7.5V12l3.2 2" />
+                        </svg>
+                        <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                            :class="tx.incoming ? 'rotate-180' : ''">
+                            <path d="M12 20V5" />
+                            <path d="m6.5 10 5.5-5 5.5 5" />
+                        </svg>
+                    </span>
 
-                    <svg width="18" height="18" xmlns="http://www.w3.org/2000/svg"
-                        class="absolute z-[2] top-[7px] left-[7px] [&_path]:fill-primary-fg"
-                        :class="!tx.persistence ? 'block' : 'hidden'">
-                        <path d="M8 5a1 1 0 112 0v3h2a1 1 0 110 2H9a1 1 0 01-1-1V5z" />
-                        <path
-                            fill-rule="evenodd"
-                            clip-rule="evenodd"
-                            d="M18 9A9 9 0 110 9a9 9 0 0118 0zm-2 0A7 7 0 112 9a7 7 0 0114 0z" />
-                    </svg>
+                    <!-- Title + fiat. -->
+                    <span class="min-w-0 flex-1 flex flex-col gap-[2px]">
+                        <h5 class="text-[14px] leading-[20px] tracking-[0.1px] font-medium text-fg truncate">{{ tx.persistence ? (tx.incoming ? 'Received' : 'Sent') : (tx.incoming ? 'Receiving' : 'Sending') }}</h5>
+                        <small class="text-[12px] leading-[16px] text-fg-muted truncate">{{tx.value.fiat}}</small>
+                    </span>
 
-                    <h5 class="text-[14px] leading-[20px] tracking-[0.1px] font-medium text-fg mt-[9px] ml-[4px]">{{ tx.persistence ? (tx.incoming ? 'Received' : 'Sent') : (tx.incoming ? 'Receiving' : 'Sending') }}</h5>
-
-                    <article class="relative bg-list-bg rounded-[16px] pt-[17px] pr-[10px] pb-[13px] pl-[16px] mb-[17px] transition-shadow duration-200 ease-[cubic-bezier(0.2,0,0,1)] group-hover:shadow-[0_4px_30px_rgba(0,0,0,0.25)]">
-                        <strong class="flex mb-[13px] font-medium">
-                            <em class="not-italic text-[20px] leading-[28px] font-medium text-fg">{{tx.value.rounded}}</em>
-                            <span class="text-[11px] leading-[11px] ml-[3px] text-fg-muted">{{tx.value.unit}}</span>
+                    <!-- Amount + time. -->
+                    <span class="shrink-0 flex flex-col items-end gap-[2px]">
+                        <strong class="flex items-baseline gap-[3px] font-medium">
+                            <em class="not-italic text-[16px] leading-[24px] text-fg">{{tx.value.rounded}}</em>
+                            <span class="text-[11px] leading-[16px] text-fg-muted">{{tx.value.unit}}</span>
                         </strong>
-
-                        <small class="text-[11px] leading-[16px] text-fg-muted">{{tx.value.fiat}}</small>
 
                         <!-- Fulcrum provides NO timestamp for unconfirmed
                              (mempool) transactions; render nothing rather
                              than a bogus "12:00:00 AM" (epoch). -->
-                        <time class="text-[11px] leading-[16px] absolute top-[14px] right-[15px] font-medium opacity-40 text-fg-muted" v-if="tx.timestamp">{{ formatDate(tx.timestamp, 'time') }}</time>
-                    </article>
+                        <time class="text-[11px] leading-[16px] font-medium opacity-60 text-fg-muted" v-if="tx.timestamp">{{ formatDate(tx.timestamp, 'time') }}</time>
+                    </span>
                 </div>
             </div>
         </main>
