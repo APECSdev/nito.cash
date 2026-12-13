@@ -25,6 +25,7 @@ import {
 } from '@/lib/pool/multi6-envelope'
 import { PROGRAM_DEPLOYED, programBundleForMulti6 } from '@/lib/pool/multi6/programs'
 import { MULTI6_ENV_PROGRAM } from '@/lib/pool/multi6/program-env'
+import { getPools } from '@/lib/pool/registry'
 import { encodeDataPush } from '@bitauth/libauth'
 import { noteCommitmentMulti6 } from '@/lib/pool/notes-multi6'
 
@@ -236,8 +237,39 @@ describe('the program bundles (multi6/programs.js)', () => {
         expect(PROGRAM_DEPLOYED.categoryDisplay).toBe('7593befdbbd0afa5b8711d4169e1d41a00986ab59ee881d4590a79e56d9c021b')
     })
 
-    it('THROWS on the env bundle before the deploy generates it (never a silent wrong-constants fallback)', () => {
-        expect(MULTI6_ENV_PROGRAM.ready).toBe(false)
-        expect(() => programBundleForMulti6({ program: 'multi6-env' })).toThrow(/not generated yet/)
+    it('resolves the GENERATED env bundle for the envelope pool (the deployed chipnet constants, category-pinned)', async () => {
+        /* flipped by the 2026-12-15 chipnet deploy: program-env.js is now
+           generated (category a7c68a3c…) — the bundle must carry EXACTLY
+           the deployed pins (the record + the registry agree). */
+        expect(MULTI6_ENV_PROGRAM.ready).toBe(true)
+        const bundle = programBundleForMulti6({ program: 'multi6-env' })
+        expect(bundle.envelope).toBe(true)
+        expect(bundle.categoryDisplay).toBe('a7c68a3ced4e78bb62a847b1a26099e4b596f64f7b25574a8be6338b7c24c26b')
+        expect(bundle.categoryOnchain).toBe('6bc2247c8b33e68b4a57257b4ff696b5e49960a2b147a862bb784eed3c8ac6a7')
+        /* the generated blob pins the deployed program: 7,671 B + the sha256
+           f8601793… cross-pinned against the record + the state file */
+        expect(bundle.programBlobHex.length).toBe(15342)
+        const { binToHex, hexToBin, instantiateSha256 } = await import('@bitauth/libauth')
+        const sha = await instantiateSha256()
+        expect(binToHex(sha.hash(hexToBin(bundle.programBlobHex)))).toBe('f8601793e83066b3ad1df938191c2d424dd06b5909592cf77c2fd6bcb7feaed8')
+        expect(bundle.programRHex.length).toBe(340)
+        /* the env H script is the 44-B self-selector variant (the deployed
+           gen's H is 38 B) — the packet push seam */
+        expect(bundle.hScriptHex.length).toBe(88)
+        expect(bundle.programLockingHex).toBe('aa205cdda864d104d0512d0598aeced1a631be9dbc05e3ec392d05b8c9302e9de89087')
+        expect(bundle.hLockingHex).toBe('aa20ef09ddba767ed167e50252c314d4fff046bfb15123336043f84864581126e0a087')
     })
+
+    it('the registry entry + the generated bundle agree (the deployed pool is the envelope pool)', () => {
+        const pool = getPools('chipnet').find((p) => p.id === 'chipnet-multi6-env')
+        expect(pool.program).toBe('multi6-env')
+        expect(pool.envelope).toBe(true)
+        expect(pool.assetCategory).toBe(MULTI6_ENV_PROGRAM.categoryDisplay)
+        expect(pool.lockingBytecode).toBe(MULTI6_ENV_PROGRAM.programLockingHex)
+        expect(pool.categoryOnChain).toBe(MULTI6_ENV_PROGRAM.categoryOnchain)
+        /* the registry gate: the wallet flows light up at the post-matrix flip */
+        expect(pool.walletProverCompatible).toBe(false)
+    })
+
+
 })
