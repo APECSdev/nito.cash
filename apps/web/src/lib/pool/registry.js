@@ -646,45 +646,6 @@ const POOLS = {
             notes: 'THE BLS12-381 MIGRATION POOL — deployed 2026-12-07T22:37Z (anchor 56f3a4e1… = the category; mint 659b8c35… = minting NFT + 100,000,000 FT; deploy 22258f58…; program 7,089 B sha256 2c5b2538… in the 168-B-trampoline hidden layer, chunks 4229/2200/660 on inputs 1/2/3; born guarded — the guard batch 7ee14133… minted 64 blanks, K=64). SIX inputs (fuel pair 0/1 with the deposit FT on fuel0, tokenless STEP 2, the 64-B-commitment STATE NFT 3, walkA 4, walkB 5), NO signatures, fees ~65k sats/action value-independent. The nullifier set is ON-CHAIN-ENFORCED (the sha256 depth-254 SMT through the two walk inputs — replay dies at the old walk). LIVE CONFIRMED LIFECYCLE under the BLS ceremony VK: DEPOSIT 2771bfc3… (1,000 FT → notes 400+300+300 at leaves 0..2) → TRANSFER 213d5011… (spent 0,1 → 280+210+210) → UNSHIELD 42d2d655… (400 FT paid publicly at out2, 1,000 sats; final state 600 shielded, 5 notes, 6 nullifier keys). The FULL handoff review (2026-12-08, hushyourmoney 9f49db1): 97 chain/artifact checks + snarkjs verify — every claim reproduced byte-exact (the genesis commitment from first principles, the program assembly, the actionHash recompute from the raw carrier, the 4-walk SMT replay). 58 guard blanks remain at the Hush wallet — funding asked (hushyourmoney dccdc11): 12 blanks + 500k sats + 5,000 FT to the acceptance wallet A. NO vending covenant on this pool — blanks transfer on ask only. The client port lands piecewise: the BLS Poseidon + notes + nullset SMT (lib/pool/poseidon-bls.js, notes-bls.js, nullset-smt.js — oracle-pinned by tests/unit/pool-bls-crypto.spec.js) are IN; the six-input builder + lock + the witness encoders are NEXT.',
         },
         {
-            id: 'chipnet-multi6',
-            name: 'Chipnet multi-asset pool — BLS12-381 multi6 (the fee-from-pool generation-4; the acceptance target)',
-            network: 'chipnet',
-            variant: 'bls12381-multi6',
-            stageLabel: 'Chipnet multi6',
-            lockingBytecode: 'aa20509f4d66b33a17334d70f6dab0c082d18ae39762c68c1be06ef04636f0704e8187',
-            assetCategory: '7593befdbbd0afa5b8711d4169e1d41a00986ab59ee881d4590a79e56d9c021b',
-            /* the DEPOSIT/UNSHIELD asset for the acceptance (DISPLAY hex —
-               the old single-asset BLS pool's fungible, now the chipnet
-               deposit test asset; holdings 7,000 FT at the DE outpoints). */
-            depCategory: '050b5934bea9a7713e842371d8fb233b14f5596b7339fcbf8c1c7dac58c504a9', /* OUR tPUSD (self-minted) — the FULL six-class matrix ran against it 2026-12-11 (ds/ds2/t/e/u/de, every action its own session, all green: blocks 369797-369811). The pool is asset-agnostic by design (the owner's multi-asset order) — Hush's 56f3a4e1… was the handoff-era placeholder */
-            categoryOnChain: '1b029c6de5790a59d481e89eb56a98001ad4e169411d71b8a5afd0bbfdbe9375',
-            genesisRootLE: '9748c1843548e5219269eff95885decf16c7ba4b1901276004823fae97af1809',
-            genesisStateCommitment: '9748c1843548e5219269eff95885decf16c7ba4b1901276004823fae97af1809e579b9be0b8f58daacc4f66c959ed3ec903884d1914e11e7e0c3bbf2a5627b43',
-            genesisLeafCount: 0,
-            genesisLeaves: [],
-            bootstrapNotes: [],
-            deployTxid: 'd5e33ce23871e2fd10e4587e45c2a2d240f881454797a5bda2f094cf651fb779',
-            categoryAnchorTxid: '7593befdbbd0afa5b8711d4169e1d41a00986ab59ee881d4590a79e56d9c021b',
-            shape: 'multi6-7in-bls12381',
-            txInputCount: 7,
-            outputs: 3,
-            carrierBytes: 210,
-            curve: 'bls12-381',
-            feeSats: 60000,
-            holdingsSats: 1000,
-            walkSats: 1000,
-            stepSats: 1000,
-            /* walletProverCompatible flipped TRUE 2026-12-11: the FULL
-               cross-session acceptance passed (ds/ds2/t/e/u/de + the B
-               receive/resume legs — every action its own Chrome session,
-               resuming from the persisted sealed notes, all green, blocks
-               369797-369811); the LAST chipnet entry so the defaults never
-               move to it. */
-            walletProverCompatible: true,
-            status: 'live',
-            notes: 'THE MULTI-ASSET GENERATION-4 (the owner-ruling fee-from-pool architecture: NO blanks, NO guard, NO vending, NO fee input, NO lock tx — fees carved from the actor\'s own in-pool BCH INSIDE the proof; TRANSFER = zero user inputs/outputs). Category/anchor 7593befd…, deploy d5e33ce2… @ block 367,758 (the genesis commitment 9748c184…5627b43 — category-independent, byte-identical to the mainnet pool\'s). The FIVE-CLASS MATRIX IS LIVE ON CHIPNET (Hush 2026-12-11 response, all confirmed): DS 3c9d8560… → T fe7420ff… → E 7a38fae1… (the in-proof carve) → U 7e4ee58a… (1,000 FT paid publicly) → DE 7e7d82ca… (the 9-in shape). Final state: 15 leaves, 9 live notes, 10 nullifier keys, float 424,000 sats, holdings 7,000 FT of the deposit test asset 56f3a4e1… at the DE outpoints 7e7d82ca:1-8. The proving assets: release role2-proving-assets-multi6-bls12381-v1 (zkey f58b336d…, wasm 8efdc1e0…, VK 2dead7ee… — the Worker mirror prover.nito.cash/assets/ verified). The client port: Phases A–D shipped (notes-multi6.js, multi6/wire.js, multi6/program.js — this pool\'s build e855d7ec…, multi6-action.js, multi6-witness.js — the 5-fixture byte-exact oracle, multi6-actions.js, multi6-decode.js, multi6-scan.js over the committed live fixtures tests/fixtures/pool/multi6-chipnet/). The chipnet deposit asset for the acceptance: 56f3a4e1… FT (the Hush funding offer pre-forms the DS/DE user-UTXOs byte-exactly on ask — the prep-tx pattern).',
-        },
-        {
             id: 'chipnet-multi6-env',
             name: 'Chipnet multi-asset pool — BLS12-381 multi6 ENVELOPE (design v2, the float-scriptSig carrier: automated note delivery + seed-only recovery)',
             network: 'chipnet',
@@ -722,9 +683,48 @@ const POOLS = {
                five-class matrix + the destructive-restore acceptance gate it
                (the standing pattern; the acceptance runs against a VM-local
                build flip, and the REAL flip lands with the receipts). */
-            walletProverCompatible: false,
-            status: 'deployed',
-            notes: 'THE ENVELOPE REVISION of the multi-asset generation-4 (the owner\'s 2026-12-14 ruling: THE in-action envelope IS the only path — every out-note\'s opening rides the action tx\'s BCH-float input-6 scriptSig in an ECDH-encrypted packet addressed to the owner\'s delivery point; delivery is ATOMIC, recovery is SEED-ONLY; MULTI6-ENVELOPE-CARRIER-DESIGN.md v2). Deployed 2026-12-15: anchor/category a7c68a3c…, mint 2878b867…, deploy a606d2be… (733 B) — the state NFT at deploy:0 (commitment 9748c184…5627b43, byte-identical genesis), program dust :1-3, walkA/walkB :4-5, the H-locked float 300,000 sats :6. The env program: 7,671 B sha256 f8601793… (the +108-B M-env block over the deployed generation\'s 7,563 B), locking aa205cdda864…; the walks byte-identical (walkA aa20e0144cf3…, walkB aa20e7d68f83…); the env H aa20ef09ddba… (the 6-B OP_INPUTINDEX<6> self-selector prefix over the deployed H — the float drops the 608-B packet push, tokH input 7 skips it, both share the redeem). The circuit + the three-slot ceremony assets are UNCHANGED (zkey f58b336d…, wasm 8efdc1e0…, VK 2dead7ee…; the witness is envelope-blind — verified field-by-field). The bench proof: envelope presence/magic/tail/version tampering REJECTED by the covenant, content opaque (tamper dies client-side at trial-decrypt); the full class matrix + the 64/64 liveness sweep + the 73/73 red team all green under the revision (pusd-shielded-pool e90db78/68a4477/f44ddef/80bfce6). The client port: multi6/program-env.js (GENERATED — the real category-pinned constants) + the store\'s packet builder + the scan\'s trial-decrypt recovery (nito.cash 5d848a8).',
+            walletProverCompatible: true,
+            status: 'live',
+            notes: 'THE ENVELOPE REVISION of the multi-asset generation-4 (the owner\'s 2026-12-14 ruling: THE in-action envelope IS the only path — every out-note\'s opening rides the action tx\'s BCH-float input-6 scriptSig in an ECDH-encrypted packet addressed to the owner\'s delivery point; delivery is ATOMIC, recovery is SEED-ONLY; MULTI6-ENVELOPE-CARRIER-DESIGN.md v2). Deployed 2026-12-15: anchor/category a7c68a3c…, mint 2878b867…, deploy a606d2be… (733 B) — the state NFT at deploy:0 (commitment 9748c184…5627b43, byte-identical genesis), program dust :1-3, walkA/walkB :4-5, the H-locked float 300,000 sats :6. The env program: 7,671 B sha256 f8601793… (the +108-B M-env block over the deployed generation\'s 7,563 B), locking aa205cdda864…; the walks byte-identical (walkA aa20e0144cf3…, walkB aa20e7d68f83…); the env H aa20ef09ddba… (the 6-B OP_INPUTINDEX<6> self-selector prefix over the deployed H — the float drops the 608-B packet push, tokH input 7 skips it, both share the redeem). The circuit + the three-slot ceremony assets are UNCHANGED (zkey f58b336d…, wasm 8efdc1e0…, VK 2dead7ee…; the witness is envelope-blind — verified field-by-field). The bench proof: envelope presence/magic/tail/version tampering REJECTED by the covenant, content opaque (tamper dies client-side at trial-decrypt); the full class matrix + the 64/64 liveness sweep + the 73/73 red team all green under the revision (pusd-shielded-pool e90db78/68a4477/f44ddef/80bfce6). The client port: multi6/program-env.js (GENERATED — the real category-pinned constants) + the store\'s packet builder + the scan\'s trial-decrypt recovery (nito.cash 5d848a8). THE FULL EIGHT-LEG ACCEPTANCE PASSED LIVE 2026-12-15 (every leg its own Chrome session, the cross-session discipline): DS b7ac09c4… @372,651 · DE 5e37bb89… @372,654 · T 6c678998… @372,657 · E 1233c076… @372,661 (the m6Outbox stayed EMPTY — delivery ATOMIC) · U b01f96ef… @372,665 (300 FT paid publicly) · breceive: B recovered the E\'s 300-FT note BY SCAN from the on-chain envelope in a fresh seed-only session · wipe: THE DESTRUCTIVE-RESTORE — the whole store wiped (14,111 B → 0), seed-only restore, the scan returned EVERY note (14 notes, values + spend-state exact vs the pre-wipe oracle, in-pool BCH 9,000, sealed re-formed) · bcheck: B\'s received note resumed across the session break.',
+        },
+        {
+            id: 'chipnet-multi6',
+            name: 'Chipnet multi-asset pool — BLS12-381 multi6 (the fee-from-pool generation-4; the acceptance target)',
+            network: 'chipnet',
+            variant: 'bls12381-multi6',
+            stageLabel: 'Chipnet multi6',
+            lockingBytecode: 'aa20509f4d66b33a17334d70f6dab0c082d18ae39762c68c1be06ef04636f0704e8187',
+            assetCategory: '7593befdbbd0afa5b8711d4169e1d41a00986ab59ee881d4590a79e56d9c021b',
+            /* the DEPOSIT/UNSHIELD asset for the acceptance (DISPLAY hex —
+               the old single-asset BLS pool's fungible, now the chipnet
+               deposit test asset; holdings 7,000 FT at the DE outpoints). */
+            depCategory: '050b5934bea9a7713e842371d8fb233b14f5596b7339fcbf8c1c7dac58c504a9', /* OUR tPUSD (self-minted) — the FULL six-class matrix ran against it 2026-12-11 (ds/ds2/t/e/u/de, every action its own session, all green: blocks 369797-369811). The pool is asset-agnostic by design (the owner's multi-asset order) — Hush's 56f3a4e1… was the handoff-era placeholder */
+            categoryOnChain: '1b029c6de5790a59d481e89eb56a98001ad4e169411d71b8a5afd0bbfdbe9375',
+            genesisRootLE: '9748c1843548e5219269eff95885decf16c7ba4b1901276004823fae97af1809',
+            genesisStateCommitment: '9748c1843548e5219269eff95885decf16c7ba4b1901276004823fae97af1809e579b9be0b8f58daacc4f66c959ed3ec903884d1914e11e7e0c3bbf2a5627b43',
+            genesisLeafCount: 0,
+            genesisLeaves: [],
+            bootstrapNotes: [],
+            deployTxid: 'd5e33ce23871e2fd10e4587e45c2a2d240f881454797a5bda2f094cf651fb779',
+            categoryAnchorTxid: '7593befdbbd0afa5b8711d4169e1d41a00986ab59ee881d4590a79e56d9c021b',
+            shape: 'multi6-7in-bls12381',
+            txInputCount: 7,
+            outputs: 3,
+            carrierBytes: 210,
+            curve: 'bls12-381',
+            feeSats: 60000,
+            holdingsSats: 1000,
+            walkSats: 1000,
+            stepSats: 1000,
+            /* walletProverCompatible flipped TRUE 2026-12-11: the FULL
+               cross-session acceptance passed (ds/ds2/t/e/u/de + the B
+               receive/resume legs — every action its own Chrome session,
+               resuming from the persisted sealed notes, all green, blocks
+               369797-369811); the LAST chipnet entry so the defaults never
+               move to it. */
+            walletProverCompatible: true,
+            status: 'live',
+            notes: 'THE MULTI-ASSET GENERATION-4 (the owner-ruling fee-from-pool architecture: NO blanks, NO guard, NO vending, NO fee input, NO lock tx — fees carved from the actor\'s own in-pool BCH INSIDE the proof; TRANSFER = zero user inputs/outputs). Category/anchor 7593befd…, deploy d5e33ce2… @ block 367,758 (the genesis commitment 9748c184…5627b43 — category-independent, byte-identical to the mainnet pool\'s). The FIVE-CLASS MATRIX IS LIVE ON CHIPNET (Hush 2026-12-11 response, all confirmed): DS 3c9d8560… → T fe7420ff… → E 7a38fae1… (the in-proof carve) → U 7e4ee58a… (1,000 FT paid publicly) → DE 7e7d82ca… (the 9-in shape). Final state: 15 leaves, 9 live notes, 10 nullifier keys, float 424,000 sats, holdings 7,000 FT of the deposit test asset 56f3a4e1… at the DE outpoints 7e7d82ca:1-8. The proving assets: release role2-proving-assets-multi6-bls12381-v1 (zkey f58b336d…, wasm 8efdc1e0…, VK 2dead7ee… — the Worker mirror prover.nito.cash/assets/ verified). The client port: Phases A–D shipped (notes-multi6.js, multi6/wire.js, multi6/program.js — this pool\'s build e855d7ec…, multi6-action.js, multi6-witness.js — the 5-fixture byte-exact oracle, multi6-actions.js, multi6-decode.js, multi6-scan.js over the committed live fixtures tests/fixtures/pool/multi6-chipnet/). The chipnet deposit asset for the acceptance: 56f3a4e1… FT (the Hush funding offer pre-forms the DS/DE user-UTXOs byte-exactly on ask — the prep-tx pattern).',
         },
     ],
 }

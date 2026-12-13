@@ -267,8 +267,10 @@ describe('the program bundles (multi6/programs.js)', () => {
         expect(pool.assetCategory).toBe(MULTI6_ENV_PROGRAM.categoryDisplay)
         expect(pool.lockingBytecode).toBe(MULTI6_ENV_PROGRAM.programLockingHex)
         expect(pool.categoryOnChain).toBe(MULTI6_ENV_PROGRAM.categoryOnchain)
-        /* the registry gate: the wallet flows light up at the post-matrix flip */
-        expect(pool.walletProverCompatible).toBe(false)
+        /* the registry gate: LIVE since the 2026-12-15 eight-leg acceptance
+           (the five-class matrix + breceive + the destructive-restore + bcheck
+           all green on chain — blocks 372,651-372,665) */
+        expect(pool.walletProverCompatible).toBe(true)
     })
 
 

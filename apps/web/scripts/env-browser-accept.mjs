@@ -154,7 +154,11 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const STAGE_DIR = path.join(OUT, 'local-proving')
 let server = null
 if (!process.env.ACCEPT_BASE) server = http.createServer((req, res) => {
-    let p = decodeURIComponent(req.url.split('?')[0])
+    /* a raw-'%' request URL (the app's asset fetches) makes
+       decodeURIComponent throw URIError — measured live 2026-12-15:
+       the breceive session died to exactly this. Fall back raw. */
+    let p
+    try { p = decodeURIComponent(req.url.split('?')[0]) } catch { p = req.url.split('?')[0] }
     if (p === '/' || p === '') p = '/index.html'
     let f = p.startsWith('/local-proving/') ? path.join(STAGE_DIR, p.slice('/local-proving/'.length)) : path.join(ROOT, p)
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(ROOT, 'index.html')
@@ -292,7 +296,16 @@ async function restoreOn(pg, mnemonic) {
     await pg.waitForSelector('textarea', { timeout: 30000 })
     await pg.type('textarea', mnemonic)
     await clickButton('Connect Wallet', pg)
-    await pg.waitForFunction(() => location.hash.includes('/dashboard'), { timeout: 60000 })
+    /* the restore triggers an app RELOAD — a waitForFunction bound to the
+       pre-reload frame throws 'detached Frame' (measured live 2026-12-15:
+       B's restore crashed the status run here). The retry re-binds to the
+       NEW main frame; any other error propagates. */
+    try {
+        await pg.waitForFunction(() => location.hash.includes('/dashboard'), { timeout: 60000 })
+    } catch (err) {
+        if (!/detached/i.test(String(err))) throw err
+        await pg.waitForFunction(() => location.hash.includes('/dashboard'), { timeout: 60000 })
+    }
 
     /* Re-arm the note seal — pool/unlockPool no-ops at boot when no seed is
        persisted yet, and NOTHING re-dispatches it after a wallet restore: a

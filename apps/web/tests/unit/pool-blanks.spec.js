@@ -126,7 +126,7 @@ describe('lib/pool/registry — the role-2 tagged pool', () => {
         expect(role2.walletProverCompatible).toBe(true)
         expect(role2.status).toBe('live')
         expect(role2.deprecated).toBe(true)
-        expect(getProverPool('chipnet').id).toBe('chipnet-multi6')
+        expect(getProverPool('chipnet').id).toBe('chipnet-multi6-env')
         /* Mainnet: the multi6 pool is READ-ONLY (walletProverCompatible
            false — the per-pool program constants + the owner-gated
            acceptance are pending) + the role-2 v4h is archived — so there

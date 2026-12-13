@@ -67,6 +67,10 @@ import {
 import { hexToBin } from '@bitauth/libauth'
 
 const ENTROPY = 'ab'.repeat(32)
+/* the wallet's OWN dp-derived owner — the envelope pool requires every
+   out-note dp-addressable (the packet builder refuses foreign owners);
+   the default seeded state + the scan leaves are OWN-OWNER. */
+let OWN_OWNER = 0n
 const ACCOUNTS = { BCH: { 0: { s: 'a', u: {} }, 1: { s: 'a', u: {} } }, ETH: { 0: { s: 'a' } }, SLP: { 0: { s: 'a', u: {} } } }
 const DEP = getPools('chipnet').find((p) => p.id === 'chipnet-multi6').depCategory
 const [DEP_HI, DEP_LO] = categoryLimbs(BigInt('0x' + DEP))
@@ -128,13 +132,17 @@ beforeEach(async () => {
     submitMulti6Mock.mockClear()
     buildMulti6OpMock.mockClear()
     scanMulti6Mock.mockReset()
+    const spendKey = deriveSpendKey(hexToBin(ENTROPY))
+    OWN_OWNER = await ownerPubFromDeliveryPoint(await deriveDeliveryPoint(spendKey))
     /* the leaf list is the SEEDED notes' real commitments (the in-notes ride
-       indexes 0/1 — the witness walks real merkle paths over them). */
+       indexes 0/1 — the witness walks real merkle paths over them) — OWN-
+       OWNER (the envelope pool's packet builder demands dp-addressable
+       owners on every out-note). */
     scanMulti6Mock.mockImplementation(async () => ({
         actions: [],
         leaves: [
-            String(noteCommitmentMulti6(0n, 0n, 100000n, 444n, 3001n, 5001n)),
-            String(noteCommitmentMulti6(DEP_HI, DEP_LO, 7000n, 444n, 3002n, 5002n)),
+            String(noteCommitmentMulti6(0n, 0n, 100000n, OWN_OWNER, 3001n, 5001n)),
+            String(noteCommitmentMulti6(DEP_HI, DEP_LO, 7000n, OWN_OWNER, 3002n, 5002n)),
         ],
         spentKeys: [],
         prevouts: {},
@@ -152,10 +160,14 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
-    /* restore the registry flags the envelope tests flip. */
-    const pool = getPools('chipnet').find((p) => p.id === 'chipnet-multi6')
-    pool.walletProverCompatible = false
-    pool.envelope = false
+    /* restore the registry flags the tests flip — the ENV pool is the panel's
+        pool + LIVE since the 2026-12-15 acceptance flip; the old pool stays
+        live-but-second. */
+    const envPool = getPools('chipnet').find((p) => p.id === 'chipnet-multi6-env')
+    envPool.walletProverCompatible = true
+    envPool.envelope = true
+    const oldPool = getPools('chipnet').find((p) => p.id === 'chipnet-multi6')
+    oldPool.envelope = false
 })
 
 describe('the multi6 wallet panel', () => {
@@ -208,6 +220,10 @@ describe('the multi6 wallet panel', () => {
     })
 
     it('hides the submit behind the registry gate (the honest read-only copy, audit 2026-12-14)', async () => {
+        /* the panel's pool is LIVE post-acceptance — flip it off in-test to
+           pin the gate (the afterEach restores it). */
+        const pool = getPools('chipnet').find((p) => p.id === 'chipnet-multi6-env')
+        pool.walletProverCompatible = false
         const wrapper = mountWallet()
         await waitFor(() => wrapper.vm.multi6Pool)
 
@@ -223,16 +239,16 @@ describe('the multi6 wallet panel', () => {
     })
 
     it('runs a REAL U end-to-end through the store action (the libs mocked at their boundary): shape → witness → op → saveNotes', async () => {
-        /* flip the registry flag (what the browser acceptance will do). */
-        const pool = getPools('chipnet').find((p) => p.id === 'chipnet-multi6')
-        pool.walletProverCompatible = true
-
+        /* the panel's pool is the ENV pool (LIVE since the acceptance flip) —
+           no flag to flip; the envelope path is the exercised contract. */
         const wrapper = mountWallet()
         await waitFor(() => wrapper.vm.multi6Pool)
+        expect(wrapper.vm.multi6Pool.id).toBe('chipnet-multi6-env')
 
-        /* the wallet's in-pool state: 100k BCH + 7,000 FT (real nullifiers). */
-        const bchNote = note({ value: '100000', catHi: '0', catLo: '0', rho: '3001', nk: '6001', leafIndex: 0 })
-        const tokNote = note({ value: '7000', rho: '3002', r: '5002', nk: '6002', leafIndex: 1 })
+        /* the wallet's in-pool state: 100k BCH + 7,000 FT (real nullifiers) —
+           OWN-OWNER (the envelope's packet builder demands it). */
+        const bchNote = note({ value: '100000', catHi: '0', catLo: '0', ownerPub: String(OWN_OWNER), rho: '3001', nk: '6001', leafIndex: 0 })
+        const tokNote = note({ value: '7000', ownerPub: String(OWN_OWNER), rho: '3002', r: '5002', nk: '6002', leafIndex: 1 })
         bchNote.nf = String(nullifierMulti6(6001n, 3001n))
         tokNote.nf = String(nullifierMulti6(6002n, 3002n))
         wrapper.vm.$store.commit('pool/SET_NOTES', { notes: [bchNote, tokNote] })
