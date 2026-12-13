@@ -29,23 +29,20 @@
                     Chipnet development preview — no real value
                 </div>
 
-                <div class="text-[16px] font-semibold text-fg text-center mt-[24px]">
-                    Shielded balance
-                </div>
-
-                <div class="text-[32px] font-semibold text-fg text-center mt-[8px]">
-                    {{shieldedBalance}} <small class="text-[16px] font-semibold">PUSD</small>
-                </div>
-
-                <div class="text-[13px] font-semibold text-fg-muted text-center mt-[8px]">
-                    {{getNoteCount}} note(s) · {{getLeaves.length}} tree leaf(s)
-                </div>
-
-                <!-- Note list -->
-                <div v-for="note of getNotes" :key="note.nf"
-                    class="mt-[12px] text-[13px] font-semibold text-fg-muted">
-                    <span v-if="note.spent">(spent) </span>
-                    {{fmtPusd(note.value)}} PUSD · cm {{shorten(note.cm)}}
+                <!-- THE POOL SURFACE (makeover ruling 6, 2026-12-15): the
+                     legacy single-asset "Shielded balance" figure + the raw
+                     note/leaf dump are RETIRED — the multi6 generation (the
+                     panel below) IS the pool surface: in-pool BCH as a
+                     first-class number, per-category token balances, and the
+                     five-class flows. The legacy header summed EVERY unspent
+                     note's value and formatted it as PUSD — wrong for
+                     multi6's raw token units + BCH sentinel notes.
+                     Previous-generation (pre-multi6) notes, if any remain,
+                     get ONE honest muted line (the sum stays PUSD-correct
+                     for the parked-era wallets that hold them today). -->
+                <div v-if="getNotes.some(n => !n.spent && n.catHi === undefined)" class="text-[13px] font-medium text-fg-muted text-center mt-[24px] leading-[18px]">
+                    {{shieldedBalance}} PUSD in previous-generation notes — read-only;
+                    the pool below is the live surface.
                 </div>
 
                 <!-- Your shielded payment address — the DELIVERY POINT the
