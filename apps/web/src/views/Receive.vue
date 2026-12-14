@@ -88,7 +88,7 @@
 
         <template v-if="receiveAsset !== 'USDCx'">
             <div class="flex-1 pt-[40px] px-[20px] pb-0">
-                <QR :value="getAddress('BCH')" />
+                <QR :value="receiveAddress" />
             </div>
 
             <div class="text-[22px] leading-[28px] font-normal text-fg text-center mt-[48px] break-all">
@@ -96,7 +96,15 @@
             </div>
 
             <div class="text-[14px] leading-[20px] font-medium text-fg-muted text-center mt-[16px] break-all">
-                {{getAddress('BCH')}}
+                {{receiveAddress}}
+            </div>
+
+            <!-- TOKEN-AWARE (the forum review 2796/6 ask): the address above
+                 is the z… form — the SAME wallet, re-encoded with the
+                 CashTokens type bit so token-first sender wallets accept it
+                 without an address converter. -->
+            <div class="text-[11px] leading-[15px] font-normal text-fg-muted text-center mt-[6px] px-[24px]">
+                Token-aware CashAddress — the same wallet, no address converter needed.
             </div>
 
             <!-- D1 (owner-ruled 2026-12-12): the collapsed line is
@@ -140,6 +148,12 @@
                     By default, incoming BCH is auto-swapped into PUSD, the
                     first integrated stablecoin (coming with the Cauldron
                     integration — disable in Settings; for advanced users only).
+                </div>
+                <!-- The classic (token-blind) form — for senders whose
+                     tooling only understands the plain q… address: SAME
+                     hash, SAME funds (one address, one bit). -->
+                <div class="text-[11px] leading-[15px] font-normal text-center mt-[6px] break-all">
+                    Classic (token-blind) form: {{getAddress('BCH')}}
                 </div>
                 <div class="text-[12px] leading-[16px] font-normal text-center mt-[6px]">
                     Swapping between BCH and PUSD?
@@ -321,7 +335,7 @@ import { deriveSpendKey } from '@/lib/pool/notes'
 import { deriveDeliveryPoint } from '@/lib/pool/carrier'
 import { encodeReceiveCode } from '@/lib/pool/receive-code'
 import { getPools } from '@/lib/pool/registry.js'
-import { bytesToHex, hexToBytes } from '@/lib/bch/crypto'
+import { bytesToHex, hexToBytes, tokenAwareCashAddress } from '@/lib/bch/crypto'
 import { formatPusd } from '@/lib/pusd'
 
 export default {
@@ -474,12 +488,28 @@ export default {
             aleoRecordCount: (state) => state.aleo && state.aleo.recordCount,
         }),
 
+        /* The address the transparent token tabs display. PUSD + MUSD are
+           BCH CashTokens: the card renders the TOKEN-AWARE z… form (the
+           forum review 2796/6 — token-first sender wallets refuse or demand
+           a converter for the plain q… form; the z… form is the same hash,
+           same funds — lib/bch/crypto's verified one-bit re-encode). Falls
+           back to the plain address when conversion is impossible. */
+        receiveAddress() {
+            const plain = this.getAddress('BCH')
+
+            if (!plain) {
+                return plain
+            }
+
+            return tokenAwareCashAddress(plain) || plain
+        },
+
         displayAddress() {
             /* Set abbreviation length. */
             const lenAbbr = 24
 
             /* Set (un-formatted) address. */
-            let formatted = this.getAddress('BCH')
+            let formatted = this.receiveAddress
             // console.log('FORMATTED', formatted)
 
             /* Handle pre-setup (no wallet address yet) gracefully. */
@@ -687,8 +717,9 @@ export default {
         copyAddress() {
             // console.log('COPY ADDRESS', this.getAddress)
 
-            /* Set clipboard (with current address). */
-            this.setClipboard(this.getAddress('BCH'))
+            /* Set clipboard (with the TOKEN-AWARE address the transparent
+               card displays — same funds, the sender-wallet-friendly form). */
+            this.setClipboard(this.receiveAddress)
 
             /* Display notification. */
             this.displayNotification('Link copied to clipboard')

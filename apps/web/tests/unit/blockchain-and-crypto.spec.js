@@ -44,6 +44,7 @@ import {
     toCashAddress,
     toPrivateKeyBytes,
     toPublicKeyBytes,
+    tokenAwareCashAddress,
 } from '@/lib/bch/crypto.js'
 
 const ENTROPY = 'ab'.repeat(32)
@@ -254,6 +255,38 @@ describe('lib/bch/crypto (remaining helpers)', () => {
 
         expect(one).toBeGreaterThan(0)
         expect(two).toBeGreaterThan(one)
+    })
+
+    it('tokenAwareCashAddress — the ONE-BIT re-encode (the forum review 2796/6 fix)', () => {
+        /* The LIVE proof pair (verified on-chain + byte-exact on the clean
+           gate box, libauth 3.1.0-next.8): same hash160, type bit flipped
+           p2pkh (q…) -> p2pkhWithTokens (z…, version byte 16). */
+        const classic = 'bchtest:qqntm6ckq9r87v47xsjwnddxqha4slm63v2u67zf0x'
+        const tokenAware = 'bchtest:zqntm6ckq9r87v47xsjwnddxqha4slm63vdkfqv0s4'
+
+        expect(tokenAwareCashAddress(classic)).toBe(tokenAware)
+
+        /* Idempotent: an ALREADY token-aware address passes through. */
+        expect(tokenAwareCashAddress(tokenAware)).toBe(tokenAware)
+
+        /* Same funds: the IDENTICAL locking bytecode (the send path accepts
+           both forms unchanged). */
+        expect(addressToLockingBytecode(tokenAware))
+            .toEqual(addressToLockingBytecode(classic))
+
+        /* The wallet's OWN mainnet address re-encodes on the same network
+           prefix — a deterministic q… -> z… mapping. */
+        const ours = tokenAwareCashAddress(OUR_ADDRESS)
+        expect(ours).toMatch(/^bitcoincash:z/)
+        expect(ours).not.toBe(OUR_ADDRESS)
+        expect(addressToLockingBytecode(ours)).toEqual(addressToLockingBytecode(OUR_ADDRESS))
+
+        /* Honest refusals: garbage + the non-P2PKH types return null (the
+           callers render the plain form). */
+        expect(tokenAwareCashAddress('not-an-address')).toBeNull()
+        /* A REAL P2SH cashaddr (generated via libauth on the clean box):
+           P2SH is not a receive surface here — honest null. */
+        expect(tokenAwareCashAddress('bitcoincash:pz46h2at4w46h2at4w46h2at4w46h2at4vwwel280a')).toBeNull()
     })
 
     it('builds, signs and encodes a transaction', async () => {

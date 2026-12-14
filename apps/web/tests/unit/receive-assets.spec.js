@@ -4,8 +4,11 @@
 // DEFAULTS to the SHIELDED PUSD card — the pool delivery point in OUR new
 // hush1…/hushtest1… bech32m format (NOT the transparent BCH address); the
 // transparent PUSD/MUSD + Aleo USDCx surfaces live behind the opt-in
-// "Additional assets" reveal below the address. Same real-facade mount
-// pattern as metamask-settings.spec.js.
+// "Additional assets" reveal below the address. The transparent
+// CashToken cards display the TOKEN-AWARE z… form (the forum review
+// 2796/6 fix — one address, one bit; the classic q… form rides in the
+// accept-BCH reveal). Same real-facade mount pattern as
+// metamask-settings.spec.js.
 
 import { shallowMount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -33,6 +36,7 @@ vi.mock('@/lib/bch/provider.js', () => ({
 
 import { useStore, getStoreFacade, StoreCompatPlugin, ensureStoreFacade } from '@/store'
 import { decodeReceiveCode } from '@/lib/pool/receive-code'
+import { tokenAwareCashAddress } from '@/lib/bch/crypto'
 import Receive from '@/views/Receive.vue'
 
 const ENTROPY = 'ab'.repeat(32)
@@ -224,7 +228,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         expect(wrapper.vm.deliveryPointCopied).toBe(true)
     })
 
-    it('after the reveal: the transparent PUSD card — BCH address + QR + the stablecoin-only line', async () => {
+    it('after the reveal: the transparent PUSD card — the TOKEN-AWARE (z…) address + QR + the stablecoin-only line', async () => {
         const wrapper = mountReceive()
         await openAdditional(wrapper)
 
@@ -232,10 +236,32 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         expect(wrapper.vm.receiveAsset).toBe('PUSD')
         expect(wrapper.find('.qr-stub').exists()).toBe(true)
 
+        /* THE FORUM REVIEW 2796/6 FIX: the displayed address is the
+           TOKEN-AWARE z… form — the one-bit re-encode of the SAME hash
+           (same funds), NOT the plain q… form token-first sender wallets
+           refuse or demand a converter for. */
+        const plain = wrapper.vm.getAddress('BCH')
+        expect(plain).toMatch(/^bitcoincash:q/)
+
         const address = wrapper.findAll('div')
             .map((d) => d.text())
-            .find((t) => t.startsWith('bitcoincash:'))
-        expect(address).toBeTruthy()
+            .find((t) => t.startsWith('bitcoincash:z'))
+        expect(address).toBe(tokenAwareCashAddress(plain))
+        expect(address).not.toBe(plain)
+
+        /* The computed the QR binds carries the same token-aware form. */
+        expect(wrapper.vm.receiveAddress).toBe(tokenAwareCashAddress(plain))
+
+        /* The token-aware explainer line. */
+        expect(wrapper.text()).toContain('Token-aware CashAddress')
+        expect(wrapper.text()).toContain('no address converter needed')
+
+        /* Copy copies the token-aware form (the sender-wallet-friendly
+           one — the QR's exact string). */
+        const spy = vi.spyOn(wrapper.vm, 'setClipboard').mockImplementation(() => true)
+        wrapper.vm.copyAddress()
+        expect(spy).toHaveBeenCalledWith(tokenAwareCashAddress(plain))
+        spy.mockRestore()
 
         /* The D1 collapsed line: stablecoin-only, NO BCH mention. */
         expect(collapsedNote(wrapper)).toContain('Send ParyonUSD (PUSD) to this address')
@@ -255,6 +281,11 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
 
         /* Expand — the reveal carries the signed-off copy. */
         await affordance.trigger('click')
+
+        /* The CLASSIC (token-blind) q… form rides in the reveal — for
+           senders whose tooling only understands the plain form. */
+        expect(wrapper.text()).toContain('Classic (token-blind) form')
+        expect(wrapper.text()).toContain(wrapper.vm.getAddress('BCH'))
 
         expect(wrapper.text()).toContain('This ONE address receives BOTH Bitcoin Cash (BCH) and')
         expect(wrapper.text()).toContain('ParyonUSD (PUSD) — send either to it')
@@ -277,9 +308,11 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
         const wrapper = mountReceive()
         await openAdditional(wrapper)
 
+        /* Both CashToken tabs display the SAME token-aware z… address. */
         const pusdAddress = wrapper.findAll('div')
             .map((d) => d.text())
-            .find((t) => t.startsWith('bitcoincash:'))
+            .find((t) => t.startsWith('bitcoincash:z'))
+        expect(pusdAddress).toBe(tokenAwareCashAddress(wrapper.vm.getAddress('BCH')))
 
         await tabButtons(wrapper)[1].trigger('click')
 
@@ -288,7 +321,7 @@ describe('views/Receive — the asset picker (PUSD, MUSD, USDCx)', () => {
 
         const musdAddress = wrapper.findAll('div')
             .map((d) => d.text())
-            .find((t) => t.startsWith('bitcoincash:'))
+            .find((t) => t.startsWith('bitcoincash:z'))
         expect(musdAddress).toBe(pusdAddress)
 
         /* The D2 ruling: v2 is not live — the owner's exact copy, nothing

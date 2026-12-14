@@ -28,6 +28,8 @@ import { wordlist } from '@scure/bip39/wordlists/english.js'
 import {
     publicKeyToP2pkhCashAddress,
     cashAddressToLockingBytecode,
+    decodeCashAddress,
+    encodeCashAddress,
     encodeDataPush,
     encodeTransactionBCH,
     generateSigningSerializationBCH,
@@ -177,6 +179,55 @@ export async function initSigning() {
 /* CashAddress -> raw P2PKH locking bytecode (Uint8Array). */
 export function addressToLockingBytecode(address) {
     return cashAddressToLockingBytecode(address).bytecode
+}
+
+/*
+ * CashAddress -> its TOKEN-AWARE form (CHIP-2022-02 type bits): a plain
+ * P2PKH address (`bitcoincash:q…` / `bchtest:q…`) re-encoded as
+ * `p2pkhWithTokens` (`…z…`, version byte 16).
+ *
+ * ONE address, ONE bit: the hash160 (and therefore the funds, the locking
+ * bytecode, the scripthash, the Fulcrum subscriptions) are IDENTICAL — the
+ * type bit is purely a sender-side "this address receives CashTokens"
+ * signal. Token-first sender wallets (the forum review 2796/6's ask)
+ * refuse — or demand an address converter for — the plain `q…` form; the
+ * `z…` form is the frictionless CashToken receive surface.
+ *
+ * Verified 2026-12-15 (apecsdev-namecheap, libauth 3.1.0-next.8):
+ *   - the live proof pair `bchtest:qqntm6ckq9r87v47xsjwnddxqha4slm63v2u67zf0x`
+ *     <-> `bchtest:zqntm6ckq9r87v47xsjwnddxqha4slm63vdkfqv0s4` (same hash);
+ *   - `cashAddressToLockingBytecode` ACCEPTS both forms and returns the
+ *     IDENTICAL P2PKH script (the send path is unchanged + accepts both).
+ *
+ * Returns the input unchanged when it is already token-aware; `null` for
+ * anything unparseable or non-P2PKH (callers render the plain address).
+ */
+export function tokenAwareCashAddress(address) {
+    try {
+        const decoded = decodeCashAddress(address)
+
+        /* Already token-aware — nothing to convert. */
+        if (decoded.type === 'p2pkhWithTokens') {
+            return address
+        }
+
+        /* Only the plain P2PKH form converts (P2SH inputs are not a
+           receive surface in this wallet — fall back to `null`). */
+        if (decoded.type !== 'p2pkh') {
+            return null
+        }
+
+        const { address: encoded } = encodeCashAddress({
+            payload: decoded.payload,
+            prefix: decoded.prefix,
+            type: 'p2pkhWithTokens',
+        })
+
+        return encoded
+    } catch (err) {
+        /* Invalid address — the caller falls back to the plain form. */
+        return null
+    }
 }
 
 /**
