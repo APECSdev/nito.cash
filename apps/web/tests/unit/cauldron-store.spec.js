@@ -420,7 +420,7 @@ describe('store/modules/cauldron — the three-leg engine session', () => {
         expect(quoteSwap).toHaveBeenCalledWith({
             sell: CAULDRON_STABLE_CATEGORY,
             buy: 'bch',
-            amount: 40000n,
+            amount: 41000n, /* the shortfall + the fee pad */
             side: 'buy',
         })
         expect(result.shortfallSats).toBe(40000n)
@@ -443,7 +443,7 @@ describe('store/modules/cauldron — the three-leg engine session', () => {
         expect(call.sell).toBe(CAULDRON_STABLE_CATEGORY)
         expect(call.buy).toBe('bch')
         expect(call.side).toBe('buy')
-        expect(call.amount).toBe(40000n)
+        expect(call.amount).toBe(41000n) /* the shortfall + the fee pad */
 
         /* The funding: the sellable PUSD coin + the plain-BCH coins. */
         expect(call.funding).toEqual([
@@ -522,7 +522,7 @@ describe('store/modules/cauldron — the three-leg engine session', () => {
         const call = performSwap.mock.calls[0][0]
 
         expect(call.side).toBe('buy')
-        expect(call.amount).toBe(40000n)
+        expect(call.amount).toBe(41000n) /* the shortfall + the fee pad */
 
         expect(result.performed).toBe(true)
         expect(facade().state.cauldron.swaps[0].leg).toBe('gas')

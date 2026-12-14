@@ -230,11 +230,27 @@ export function verifySwapBuild({ build, request, funding, receiveLockingBytecod
         : ourOutputs.reduce((sum, o) => sum + (o.token && binToHex(o.token.category) === request.buy ? o.token.amount : 0n), 0n)
 
     const useFeeSats = BigInt(build.use_fee_sats ?? '0')
+    /* The ACTUAL miner fee (totalIn − totalOut) — computed here for the
+     * buy-promise; step 7 still pins it to the router-reported value and
+     * the sat/B + base ceiling (a fee-inflating skim dies there). */
+    const minerFeeSats = sources.reduce((sum, s) => sum + BigInt(s.value), 0n)
+        - tx.outputs.reduce((sum, o) => sum + o.valueSatoshis, 0n)
     if (request.side === 'buy') {
         if (boughtIsBch) {
-            /* token → BCH: the BCH proceeds net of the charged fees. */
-            if (ourBchSats - routerFeeSats - affiliateFeeSats - useFeeSats < request.amount) {
-                fail(`buy promise broken: proceeds ${ourBchSats} net of fees < ${request.amount}`)
+            /* token → BCH — TWO legitimate delivery shapes, both measured
+             * against live builds: the live routed trade pays the miner
+             * fee ON TOP (from the buyer's spare BCH inputs — proceeds
+             * arrive ≥ the request, net of fees); a funding set with NO
+             * spare BCH (the wallet's stable + carrier coins) has the
+             * Router NET the miner fee from the bought BCH — the router
+             * declares it in its own fields (expected_output −
+             * miner_fee_sats == the delivered proceeds; measured live:
+             * expected 10000 / fee 452 / delivered 9548). Accept either
+             * shape: the promise holds if proceeds cover the request NET
+             * of the charged fees, OR gross of the ACTUAL miner fee. */
+            const proceedsNet = ourBchSats - routerFeeSats - affiliateFeeSats - useFeeSats
+            if (proceedsNet < request.amount && proceedsNet + minerFeeSats < request.amount) {
+                fail(`buy promise broken: proceeds ${proceedsNet} (miner fee ${minerFeeSats}) < ${request.amount}`)
             }
         } else if (ourTokenAmount < request.amount) {
             /* BCH → token: the bought-token output is unaffected by the
@@ -249,9 +265,6 @@ export function verifySwapBuild({ build, request, funding, receiveLockingBytecod
     }
 
     /* ── 7. the miner fee: actual = reported, and inside the ceiling ────── */
-    const totalIn = sources.reduce((sum, s) => sum + BigInt(s.value), 0n)
-    const totalOut = tx.outputs.reduce((sum, o) => sum + o.valueSatoshis, 0n)
-    const minerFeeSats = totalIn - totalOut
     if (minerFeeSats < 0n) fail('outputs exceed inputs (negative miner fee)')
     if (BigInt(build.miner_fee_sats ?? '0') !== minerFeeSats) {
         fail(`miner fee drift: reported ${build.miner_fee_sats}, actual ${minerFeeSats}`)

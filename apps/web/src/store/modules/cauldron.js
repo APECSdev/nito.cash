@@ -87,6 +87,16 @@ export const CAULDRON_MIN_AUTO_SWAP_SATS = 10000n
  * (300 bps — the Router's own max_fee_bps default). */
 export const CAULDRON_SLIPPAGE_BPS = 300n
 
+/* The stable→BCH buy pad: the Router NETS the miner fee from the bought
+ * BCH when the funding carries no spare BCH (measured live, T-D: the
+ * router's own fields declare it — expected_output 10000 / miner_fee_sats
+ * 452 / delivered 9548), so a bare shortfall request would arrive
+ * miner-fee-short and the send would fail downstream. Pad the request; the
+ * surplus returns as change. 1000 covers the measured 452 with margin
+ * (the verify gate still pins the actual fee to the reported value + the
+ * sat/B ceiling — a fee-inflating skim fails closed there). */
+export const CAULDRON_SWAP_FEE_PAD_SATS = 1000n
+
 /* Normalize a Fulcrum (Electrum 1.5, include_tokens) UTXO list into the
  * engine's coin shape. NOTE the recorded landmines: `tx_hash` is DISPLAY
  * order (it feeds libauth outpoints with NO reversal), and `value` is a
@@ -500,11 +510,12 @@ const actions = {
             return { shortfallSats: 0n, reason: 'covered' }
         }
 
-        /* Quote the top-up (sell the stable -> buy BCH). */
+        /* Quote the top-up (sell the stable -> buy BCH). The amount carries
+           the fee pad — the honest cost of delivering the shortfall. */
         const quote = await quoteSwap({
             sell: CAULDRON_STABLE_CATEGORY,
             buy: 'bch',
-            amount: shortfallSats,
+            amount: shortfallSats + CAULDRON_SWAP_FEE_PAD_SATS,
             side: 'buy',
         })
 
@@ -640,11 +651,14 @@ const swapStableToBch = async ({ state, commit, dispatch, rootGetters }, { neede
     commit('setBusy', true)
 
     try {
-        /* Quote the top-up (sell the stable -> buy BCH). */
+        /* Quote the top-up (sell the stable -> buy BCH). The amount carries
+           the fee pad — the router nets the miner fee from the bought BCH
+           (no spare BCH in the funding), so the bare shortfall would
+           arrive miner-fee-short. */
         const quote = await quoteSwap({
             sell: CAULDRON_STABLE_CATEGORY,
             buy: 'bch',
-            amount: shortfallSats,
+            amount: shortfallSats + CAULDRON_SWAP_FEE_PAD_SATS,
             side: 'buy',
         })
 
@@ -670,7 +684,7 @@ const swapStableToBch = async ({ state, commit, dispatch, rootGetters }, { neede
         const result = await performSwap({
             sell: CAULDRON_STABLE_CATEGORY,
             buy: 'bch',
-            amount: shortfallSats,
+            amount: shortfallSats + CAULDRON_SWAP_FEE_PAD_SATS,
             side: 'buy',
             funding: toWireFunding([...best.stable, ...best.tokenless], best.account.address),
             /* The bought BCH lands at the wallet's own address — the

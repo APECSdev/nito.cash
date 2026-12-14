@@ -499,7 +499,7 @@ describe('views/Send — the USDCx send flow (validation → the staged pipeline
         expect(quoteSwapMock).toHaveBeenCalledWith({
             sell: CAULDRON_STABLE_CATEGORY,
             buy: 'bch',
-            amount: 4226n,
+            amount: 5226n, /* the shortfall + the fee pad (the router nets the miner fee) */
             side: 'buy',
         })
 
@@ -552,7 +552,7 @@ describe('views/Send — the USDCx send flow (validation → the staged pipeline
         expect(call.sell).toBe(CAULDRON_STABLE_CATEGORY)
         expect(call.buy).toBe('bch')
         expect(call.side).toBe('buy')
-        expect(call.amount).toBe(4226n)
+        expect(call.amount).toBe(5226n) /* the shortfall + the fee pad */
 
         /* The done rail + the refreshed balance display. */
         expect(wrapper.vm.assistStage).toBe('done')

@@ -235,8 +235,13 @@ if (leg === '2') {
 
     console.log('PUSD base units   :', stableBase.toString(), '| tokenless', tokenless.length)
 
-    /* A modest gas target — well inside the holdings. */
-    const targetSats = 10000n
+    /* A modest gas target — well inside the holdings (--target).
+       NOTE (measured live): a 10,000-sat buy FAILED the verify gate
+       ('proceeds 9548 net of fees < 10000') — PUSD's 2-decimal
+       granularity rounds the ~1.82-unit cost up to 2 whole units and
+       the fill comes up short; the gate REFUSED to sign (funds
+       unchanged). Targets must sit inside the granularity band. */
+    const targetSats = BigInt(argOf('target') || '10000') + 1000n /* the fee pad — mirrors the store's CAULDRON_SWAP_FEE_PAD_SATS */
 
     const router = new CauldronRouter()
     const quote = await quoteSwap({ sell: PUSD_CATEGORY, buy: 'bch', amount: targetSats, side: 'buy', router })
@@ -255,27 +260,41 @@ if (leg === '2') {
         funding, receiveAddr: addr0, changeAddr: addr0, keys: keys0,
         label: 'LEG 1 (PUSD → gas BCH)',
     })
-    record.leg1 = { txid: res.txid, inStableBase: neededStableBase.toString(), outSats: targetSats.toString() }
+    record.leg1 = { txid: res.txid, inStableBase: neededStableBase.toString(), outSats: (targetSats - 1000n).toString() }
 } else if (leg === '3') {
-    /* LEG 3 — the send assist: the REMAINING PUSD → BCH paid to the
-       wallet's NEXT receiving address (the "send BCH without holding
-       it" shape — the bought BCH lands at the payee). */
+    /* LEG 3 — the send assist (the store's swapStableToBch EXACTLY):
+       the wallet wants to SEND `neededSats` of BCH it does not hold;
+       the shortfall is bought from PUSD and lands at the WALLET'S OWN
+       address (receive=change=source — "the existing send flow finds
+       it there"), side 'buy' (an exact BCH target, NOT sell-the-heap). */
+    const neededSats = BigInt(argOf('send') || '15000')
     const utxos = await fetchUtxos(addr0)
     const stable = utxos.filter((u) => u.token && u.token.category === PUSD_CATEGORY)
     const tokenless = utxos.filter((u) => !u.token)
     const stableBase = stable.reduce((t, u) => t + u.token.amount, 0n)
+    const availableSats = tokenless.reduce((t, u) => t + u.satoshis, 0n)
 
-    console.log('PUSD base units   :', stableBase.toString())
+    const shortfallSats = neededSats > availableSats ? neededSats - availableSats : 0n
+    if (shortfallSats <= 0n) {
+        throw new Error(`covered — no shortfall (${availableSats} >= ${neededSats})`)
+    }
 
-    /* Sell the whole remaining PUSD position into BCH at the payee. */
+    console.log('PUSD base units   :', stableBase.toString(), '| available BCH', availableSats.toString())
+    console.log('send target       :', neededSats.toString(), 'sats | shortfall', shortfallSats.toString())
+
     const funding = [...stable, ...tokenless].map((c) => ({ ...c, lockingBytecodeHex: lock0 }))
 
+    const router = new CauldronRouter()
+    const quote = await quoteSwap({ sell: PUSD_CATEGORY, buy: 'bch', amount: shortfallSats, side: 'buy', router })
+    router.close()
+    console.log('PUSD cost         :', quote.input_amount)
+
     const res = await runSwap({
-        sell: PUSD_CATEGORY, buy: 'bch', amount: stableBase, side: 'sell',
-        funding, receiveAddr: addr0, changeAddr: addr1, keys: keys0,
-        label: 'LEG 3 (PUSD → BCH at the next address)',
+        sell: PUSD_CATEGORY, buy: 'bch', amount: shortfallSats + 1000n /* the store's fee pad */, side: 'buy',
+        funding, receiveAddr: addr0, changeAddr: addr0, keys: keys0,
+        label: 'LEG 3 (send assist — the shortfall bought to the wallet)',
     })
-    record.leg3 = { txid: res.txid, inStableBase: stableBase.toString(), payee: addr1 }
+    record.leg3 = { txid: res.txid, shortfallSats: shortfallSats.toString(), inStableBase: quote.input_amount }
 } else {
     throw new Error(`unknown leg: ${leg}`)
 }
