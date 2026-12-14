@@ -150,6 +150,47 @@
                         <Toggle :on="autoSwapOn" @toggle="toggleAutoSwap" />
                     </section>
 
+                    <!-- THE DEX PREFERENCE (owner ruling 2026-12-15, forum
+                         2796/6): Cauldron is the DEFAULT swap provider;
+                         Guanaco is the alternative — BOTH are Bitcoin Cash
+                         L1 decentralized exchanges (no custodian, no
+                         bridges). The pick persists in the profile flags
+                         (`f.dx`) and governs the auto-swap legs the day the
+                         engine goes live; until then it is a stated
+                         preference + the manual-swap links. NO failover
+                         logic — ONE active provider, the user's pick. -->
+                    <section class="flex-1 px-[20px] py-[28px]">
+                        <article class="flex pt-[12px] pr-[15px] pb-[24px]">
+                            <svgicon icon="vault" width="54" height="54" :fill="false" :original="true"></svgicon>
+
+                            <div class="pl-[28px]">
+                                <h6>SWAP PROVIDER (DEX)</h6>
+                                <p class="text-[12px] leading-[18px] text-fg-muted">
+                                    Both providers are Bitcoin Cash L1 decentralized
+                                    exchanges — your keys, your coins. The pick applies
+                                    when the auto-swap engine goes live; manual swaps
+                                    work at either DEX today.
+                                </p>
+                            </div>
+                        </article>
+
+                        <div class="flex flex-col gap-[8px]">
+                            <button v-for="dex of dexOptions" :key="dex.id" type="button"
+                                class="rounded-[12px] border px-[14px] py-[10px] text-left transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)]"
+                                :class="dexPreference === dex.id ? 'border-primary bg-primary/10' : 'border-input-border bg-box-bg hover:bg-fg/4'"
+                                @click="selectDex(dex.id)">
+                                <div class="text-[14px] leading-[20px] font-semibold" :class="dexPreference === dex.id ? 'text-primary' : 'text-fg'">
+                                    {{dex.label}}
+                                    <span v-if="dex.id === 'cauldron'" class="text-[11px] font-medium text-fg-muted">(default)</span>
+                                </div>
+                                <div class="mt-[2px] text-[12px] leading-[16px] text-fg-muted">
+                                    {{dex.blurb}}
+                                    <a :href="dex.url" target="_blank" rel="noopener noreferrer" class="underline text-primary">{{dex.host}}</a>
+                                </div>
+                            </button>
+                        </div>
+                    </section>
+
                     <section class="flex-1 px-[20px] py-[28px]">
                         <article class="flex pt-[12px] pr-[15px] pb-[24px]">
                             <svgicon icon="carnival" width="54" height="54" :fill="false" :original="true"></svgicon>
@@ -474,6 +515,36 @@ export default {
             return !flags || flags.as !== false
         },
 
+        /* The DEX preference (owner ruling 2026-12-15): Cauldron DEFAULT,
+           Guanaco the alternative — both BCH L1 DEXs. Persisted in the
+           profile flags (`f.dx`); the auto-swap legs read it the day the
+           engine goes live (NO failover — ONE active provider). */
+        dexPreference() {
+            const flags = this.getFlags
+
+            return flags && flags.dx === 'guanaco' ? 'guanaco' : 'cauldron'
+        },
+
+        /* The two swap providers (the manual-swap links render inline). */
+        dexOptions() {
+            return [
+                {
+                    id: 'cauldron',
+                    label: 'Cauldron',
+                    blurb: 'PUSD liquidity pools on BCH — ',
+                    url: 'https://cauldron.quest',
+                    host: 'cauldron.quest',
+                },
+                {
+                    id: 'guanaco',
+                    label: 'Guanaco',
+                    blurb: 'Community DEX, custom fee tiers — ',
+                    url: 'https://guanaco.fi',
+                    host: 'guanaco.fi',
+                },
+            ]
+        },
+
         currencies() {
             /* Initialize currencies. */
             // FIXME: Be sure to set the (default) country id, for currencies with
@@ -757,6 +828,31 @@ export default {
                 _enabled
                     ? 'Auto-swap ON — incoming BCH converts to PUSD'
                     : 'Auto-swap OFF — incoming BCH stays BCH (advanced users only)')
+        },
+
+        /**
+         * Select the DEX Provider (owner ruling 2026-12-15)
+         *
+         * ONE active provider — the user's pick, persisted in the profile
+         * flags (`f.dx`) alongside the auto-swap flag. NO failover logic
+         * (the owner's order): the engine swaps via the chosen DEX; both
+         * are on-chain BCH DEXs.
+         */
+        selectDex(_dexId) {
+            /* Retrieve (current) flags. */
+            const flags = this.getFlags || {}
+
+            /* Persist the (new) flags (preserving the other flags). */
+            this.$store.commit('profile/setFlags', {
+                ...flags,
+                dx: _dexId === 'guanaco' ? 'guanaco' : 'cauldron',
+            })
+
+            /* Notify the user. */
+            this.displayNotification(
+                _dexId === 'guanaco'
+                    ? 'Swap provider: Guanaco'
+                    : 'Swap provider: Cauldron')
         },
 
         /**
