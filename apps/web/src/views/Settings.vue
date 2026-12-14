@@ -150,45 +150,56 @@
                         <Toggle :on="autoSwapOn" @toggle="toggleAutoSwap" />
                     </section>
 
-                    <!-- THE DEX PREFERENCE (owner ruling 2026-12-15, forum
-                         2796/6): Cauldron is the DEFAULT swap provider;
-                         Guanaco is the alternative — BOTH are Bitcoin Cash
-                         L1 decentralized exchanges (no custodian, no
-                         bridges). The pick persists in the profile flags
-                         (`f.dx`) and governs the auto-swap legs the day the
-                         engine goes live; until then it is a stated
-                         preference + the manual-swap links. NO failover
-                         logic — ONE active provider, the user's pick. -->
+                    <!-- THE DEX TOGGLES (owner ruling, revised 2026-12-15:
+                         BOTH providers ON BY DEFAULT — the user may switch
+                         EITHER one OFF; the choice is theirs). Both are
+                         Bitcoin Cash L1 decentralized exchanges running the
+                         same on-chain covenant protocol (byte-identical,
+                         proven). The toggles persist in the profile flags
+                         (`f.dxOn = { cauldron, guanaco }`) and govern the
+                         auto-swap legs the day the engine goes live; manual
+                         swaps work at either DEX today. -->
                     <section class="flex-1 px-[20px] py-[28px]">
                         <article class="flex pt-[12px] pr-[15px] pb-[24px]">
                             <svgicon icon="vault" width="54" height="54" :fill="false" :original="true"></svgicon>
 
                             <div class="pl-[28px]">
-                                <h6>SWAP PROVIDER (DEX)</h6>
+                                <h6>SWAP PROVIDERS (DEX)</h6>
                                 <p class="text-[12px] leading-[18px] text-fg-muted">
-                                    Both providers are Bitcoin Cash L1 decentralized
-                                    exchanges — your keys, your coins. The pick applies
-                                    when the auto-swap engine goes live; manual swaps
-                                    work at either DEX today.
+                                    Both providers are on by default — switch either one
+                                    off if you don't want it touching your auto-swaps;
+                                    the choice is yours. Both are Bitcoin Cash L1
+                                    decentralized exchanges running the same on-chain
+                                    covenant protocol. The toggles apply when the
+                                    auto-swap engine goes live; manual swaps work at
+                                    either DEX today.
                                 </p>
                             </div>
                         </article>
 
-                        <div class="flex flex-col gap-[8px]">
-                            <button v-for="dex of dexOptions" :key="dex.id" type="button"
-                                class="rounded-[12px] border px-[14px] py-[10px] text-left transition-colors duration-150 ease-[cubic-bezier(0.2,0,0,1)]"
-                                :class="dexPreference === dex.id ? 'border-primary bg-primary/10' : 'border-input-border bg-box-bg hover:bg-fg/4'"
-                                @click="selectDex(dex.id)">
-                                <div class="text-[14px] leading-[20px] font-semibold" :class="dexPreference === dex.id ? 'text-primary' : 'text-fg'">
-                                    {{dex.label}}
-                                    <span v-if="dex.id === 'cauldron'" class="text-[11px] font-medium text-fg-muted">(default)</span>
+                        <div class="flex flex-col gap-[10px]">
+                            <div v-for="dex of dexOptions" :key="dex.id"
+                                class="dex-row rounded-[12px] border px-[14px] py-[10px]"
+                                :class="dexEnabled(dex.id) ? 'border-primary/60 bg-primary/8' : 'border-input-border bg-box-bg'">
+                                <div class="flex items-center justify-between gap-[10px]">
+                                    <div class="flex-1">
+                                        <div class="text-[14px] leading-[20px] font-semibold" :class="dexEnabled(dex.id) ? 'text-primary' : 'text-fg'">
+                                            {{dex.label}}
+                                            <span class="text-[11px] font-medium text-fg-muted">(on by default)</span>
+                                        </div>
+                                        <div class="mt-[2px] text-[12px] leading-[16px] text-fg-muted">
+                                            {{dex.blurb}}
+                                            <a :href="dex.url" target="_blank" rel="noopener noreferrer" class="underline text-primary">{{dex.host}}</a>
+                                        </div>
+                                    </div>
+                                    <Toggle :on="dexEnabled(dex.id)" @toggle="toggleDex(dex.id)" />
                                 </div>
-                                <div class="mt-[2px] text-[12px] leading-[16px] text-fg-muted">
-                                    {{dex.blurb}}
-                                    <a :href="dex.url" target="_blank" rel="noopener noreferrer" class="underline text-primary">{{dex.host}}</a>
-                                </div>
-                            </button>
+                            </div>
                         </div>
+
+                        <p class="text-[11px] leading-[15px] mt-[8px] text-fg-muted">
+                            With both off, auto-swaps stay paused — your BCH stays BCH.
+                        </p>
                     </section>
 
                     <section class="flex-1 px-[20px] py-[28px]">
@@ -515,30 +526,20 @@ export default {
             return !flags || flags.as !== false
         },
 
-        /* The DEX preference (owner ruling 2026-12-15): Cauldron DEFAULT,
-           Guanaco the alternative — both BCH L1 DEXs. Persisted in the
-           profile flags (`f.dx`); the auto-swap legs read it the day the
-           engine goes live (NO failover — ONE active provider). */
-        dexPreference() {
-            const flags = this.getFlags
-
-            return flags && flags.dx === 'guanaco' ? 'guanaco' : 'cauldron'
-        },
-
         /* The two swap providers (the manual-swap links render inline). */
         dexOptions() {
             return [
                 {
                     id: 'cauldron',
                     label: 'Cauldron',
-                    blurb: 'PUSD liquidity pools on BCH — ',
+                    blurb: 'PUSD pools on BCH — the router-built swap path — ',
                     url: 'https://cauldron.quest',
                     host: 'cauldron.quest',
                 },
                 {
                     id: 'guanaco',
                     label: 'Guanaco',
-                    blurb: 'Community DEX, custom fee tiers — ',
+                    blurb: 'PUSD pools, custom fee tiers, GUA buyback — ',
                     url: 'https://guanaco.fi',
                     host: 'guanaco.fi',
                 },
@@ -831,28 +832,49 @@ export default {
         },
 
         /**
-         * Select the DEX Provider (owner ruling 2026-12-15)
+         * The DEX toggle state (owner ruling, revised 2026-12-15: BOTH
+         * providers ON BY DEFAULT; the user may switch either OFF).
          *
-         * ONE active provider — the user's pick, persisted in the profile
-         * flags (`f.dx`) alongside the auto-swap flag. NO failover logic
-         * (the owner's order): the engine swaps via the chosen DEX; both
-         * are on-chain BCH DEXs.
+         * Persisted in the profile flags (`f.dxOn = { cauldron, guanaco }`)
+         * alongside the auto-swap flag. A missing key = ENABLED — only an
+         * explicit `false` disables (the `as` flag's idiom).
          */
-        selectDex(_dexId) {
-            /* Retrieve (current) flags. */
-            const flags = this.getFlags || {}
+        dexEnabled(_dexId) {
+            const flags = this.getFlags
+            const on = flags && flags.dxOn
 
-            /* Persist the (new) flags (preserving the other flags). */
+            return !(on && on[_dexId] === false)
+        },
+
+        /**
+         * Toggle a DEX provider ON/OFF (the per-provider kill-switch —
+         * the user's choice, honored by the auto-swap legs).
+         */
+        toggleDex(_dexId) {
+            /* Retrieve (current) flags + the provider map. */
+            const flags = this.getFlags || {}
+            const current = flags.dxOn || {}
+            const next = current[_dexId] === false ? true : false
+
+            /* Persist the (new) flags (preserving the other flags). The
+               provider map is written EXPLICITLY (both keys) so the
+               stored state is always legible; a missing key still reads
+               as ENABLED (the `as` flag's idiom). */
             this.$store.commit('profile/setFlags', {
                 ...flags,
-                dx: _dexId === 'guanaco' ? 'guanaco' : 'cauldron',
+                dxOn: {
+                    cauldron: current.cauldron !== false,
+                    guanaco: current.guanaco !== false,
+                    [_dexId]: next,
+                },
             })
 
             /* Notify the user. */
+            const name = _dexId === 'guanaco' ? 'Guanaco' : 'Cauldron'
             this.displayNotification(
-                _dexId === 'guanaco'
-                    ? 'Swap provider: Guanaco'
-                    : 'Swap provider: Cauldron')
+                next
+                    ? `${name} enabled`
+                    : `${name} switched off — your choice`)
         },
 
         /**

@@ -1,12 +1,12 @@
 // apps/web/tests/unit/settings-dex.spec.js
 //
-// Settings → Wallet → the SWAP PROVIDER (DEX) section (owner ruling
-// 2026-12-15, from the forum review 2796/6): Cauldron is the DEFAULT swap
-// provider; Guanaco is the alternative — both Bitcoin Cash L1 DEXs. The
-// pick persists in the profile flags (`f.dx`), governs the auto-swap legs
-// the day the engine goes live, and there is NO failover logic (the
-// owner's order — ONE active provider). Same real-facade mount pattern as
-// settings-autoswap.spec.js.
+// Settings → Wallet → the SWAP PROVIDERS (DEX) section (owner ruling,
+// revised 2026-12-15: BOTH providers ON BY DEFAULT — the user may switch
+// EITHER one OFF; the choice is theirs). Both are Bitcoin Cash L1
+// decentralized exchanges running the same on-chain covenant protocol.
+// The toggles persist in the profile flags (`f.dxOn = { cauldron,
+// guanaco }`) and govern the auto-swap legs the day the engine goes
+// live. Same real-facade mount pattern as settings-autoswap.spec.js.
 
 import { shallowMount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -39,7 +39,9 @@ const ENTROPY = 'ab'.repeat(32)
 const router = { push: vi.fn(), replace: vi.fn(), back: vi.fn() }
 
 /* The Button stub MUST render its label PROP (the real Button renders
-   `label`, not slot content). Same stub set as settings-autoswap.spec.js. */
+   `label`, not slot content). The Toggle stub exposes the `on` prop as a
+   data attribute and emits `toggle` on click (the real M3 switch's
+   contract). Same stub set as settings-autoswap.spec.js. */
 const stubs = {
     Animation: true, Backup: true, Import: true, WizardConnect: true,
     SeedVault: true, Passkey: true, Warning: true, Concierge: true, Help: true, Transaction: true,
@@ -68,11 +70,12 @@ const mountSettings = () => shallowMount(Settings, {
     },
 })
 
-/* The DEX rows are RAW buttons (no component) — find by their label text. */
-const dexRow = (wrapper, label) => wrapper.findAll('button')
-    .find((b) => b.text().startsWith(label))
+/* The provider rows carry the `dex-row` marker class — one Toggle each
+   (the Wallet tab ALSO renders the auto-swap switch above, so the DEX
+   toggles are found by their ROW, never by global index). */
+const dexToggle = (wrapper, dexIndex) => wrapper.findAll('.dex-row')[dexIndex].find('.toggle-stub')
 
-describe('Settings → Wallet → the SWAP PROVIDER (DEX) section', () => {
+describe('Settings → Wallet → the SWAP PROVIDERS (DEX) toggles', () => {
     beforeEach(() => {
         window.localStorage.clear()
         delete globalThis.__nito_store_facade__
@@ -98,14 +101,14 @@ describe('Settings → Wallet → the SWAP PROVIDER (DEX) section', () => {
         await new Promise((r) => setTimeout(r, 30))
     }
 
-    it('renders both providers with their REAL external links', async () => {
+    it('renders BOTH providers with their REAL external links', async () => {
         const wrapper = mountSettings()
         await openWalletTab(wrapper)
 
-        expect(wrapper.text()).toContain('SWAP PROVIDER (DEX)')
+        expect(wrapper.text()).toContain('SWAP PROVIDERS (DEX)')
         expect(wrapper.text()).toContain('Cauldron')
-        expect(wrapper.text()).toContain('(default)')
         expect(wrapper.text()).toContain('Guanaco')
+        expect(wrapper.text()).toContain('(on by default)')
 
         /* Both DEX links open in a new tab, never leaked referrer state. */
         const cauldron = wrapper.find('a[href="https://cauldron.quest"]')
@@ -119,33 +122,80 @@ describe('Settings → Wallet → the SWAP PROVIDER (DEX) section', () => {
         expect(guanaco.attributes('rel')).toBe('noopener noreferrer')
     })
 
-    it('defaults to Cauldron with NO flags set (the owner\u2019s default)', async () => {
+    it('BOTH default ON with NO flags set (the owner\u2019s both-by-default ruling)', async () => {
         const wrapper = mountSettings()
         await openWalletTab(wrapper)
 
-        expect(wrapper.vm.dexPreference).toBe('cauldron')
+        /* Two provider rows — Cauldron first, Guanaco second — both ON. */
+        const rows = wrapper.findAll('.dex-row')
+        expect(rows.length).toBe(2)
+        expect(dexToggle(wrapper, 0).attributes('data-on')).toBe('true')
+        expect(dexToggle(wrapper, 1).attributes('data-on')).toBe('true')
+
+        expect(wrapper.vm.dexEnabled('cauldron')).toBe(true)
+        expect(wrapper.vm.dexEnabled('guanaco')).toBe(true)
     })
 
-    it('selecting Guanaco persists f.dx === \'guanaco\' + notifies; Cauldoun re-select restores it', async () => {
+    it('toggling Cauldron OFF persists f.dxOn.cauldron === false (Guanaco untouched)', async () => {
         const wrapper = mountSettings()
         await openWalletTab(wrapper)
 
+        await dexToggle(wrapper, 0).trigger('click')
+
+        const flags = getStoreFacade().getters['profile/getFlags']
+        expect(flags.dxOn.cauldron).toBe(false)
+        expect(flags.dxOn.guanaco).toBe(true)
+        expect(wrapper.vm.dexEnabled('cauldron')).toBe(false)
+        expect(wrapper.vm.dexEnabled('guanaco')).toBe(true)
+        expect(getStoreFacade().state.system.nm).toContain('Cauldron switched off')
+
+        /* Toggle it back ON — the user\u2019s choice, reversible. */
+        await dexToggle(wrapper, 0).trigger('click')
+        expect(getStoreFacade().getters['profile/getFlags'].dxOn.cauldron).toBe(true)
+    })
+
+    it('toggling Guanaco OFF persists f.dxOn.guanaco === false (Cauldron untouched)', async () => {
+        const wrapper = mountSettings()
+        await openWalletTab(wrapper)
+
+        await dexToggle(wrapper, 1).trigger('click')
+
+        const flags = getStoreFacade().getters['profile/getFlags']
+        expect(flags.dxOn.guanaco).toBe(false)
+        expect(flags.dxOn.cauldron).toBe(true)
+        expect(wrapper.vm.dexEnabled('guanaco')).toBe(false)
+        expect(getStoreFacade().state.system.nm).toContain('Guanaco switched off')
+    })
+
+    it('BOTH OFF is allowed — the honest both-off copy renders', async () => {
+        const wrapper = mountSettings()
+        await openWalletTab(wrapper)
+
+        await dexToggle(wrapper, 0).trigger('click')
+        await dexToggle(wrapper, 1).trigger('click')
+
+        const flags = getStoreFacade().getters['profile/getFlags']
+        expect(flags.dxOn.cauldron).toBe(false)
+        expect(flags.dxOn.guanaco).toBe(false)
+
+        /* The honest consequence line. */
+        expect(wrapper.text()).toContain('With both off, auto-swaps stay paused')
+    })
+
+    it('the store legs honor the toggles (the cauldronProviderEnabled gate)', async () => {
         const facade = getStoreFacade()
 
-        /* Click the Guanaco row. */
-        await dexRow(wrapper, 'Guanaco').trigger('click')
+        /* With Cauldron toggled OFF, the legs no-op with the named
+           reason (v1's execution rail is the Cauldron router; the
+           Guanaco builder is the G2 tranche). */
+        facade.commit('profile/setFlags', { dxOn: { cauldron: false, guanaco: true } })
+        expect(facade.getters['cauldron/cauldronProviderEnabled']).toBe(false)
 
-        const flags = facade.getters['profile/getFlags']
-        expect(flags.dx).toBe('guanaco')
-        expect(wrapper.vm.dexPreference).toBe('guanaco')
-        expect(facade.state.system.nm).toContain('Guanaco')
+        facade.commit('profile/setFlags', { dxOn: { cauldron: true, guanaco: false } })
+        expect(facade.getters['cauldron/cauldronProviderEnabled']).toBe(true)
 
-        /* Click back to Cauldron — ONE active provider, the user's pick. */
-        await dexRow(wrapper, 'Cauldron').trigger('click')
-
-        const flags2 = facade.getters['profile/getFlags']
-        expect(flags2.dx).toBe('cauldron')
-        expect(wrapper.vm.dexPreference).toBe('cauldron')
-        expect(facade.state.system.nm).toContain('Cauldron')
+        /* No flags at all — enabled (the default). */
+        facade.commit('profile/setFlags', {})
+        expect(facade.getters['cauldron/cauldronProviderEnabled']).toBe(true)
     })
 })

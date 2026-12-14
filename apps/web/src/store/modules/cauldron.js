@@ -14,9 +14,8 @@
 // THE STABLE-TARGET WHITELIST IS PUSD-ONLY (the STORE-layer enforcement —
 // the lib is deliberately asset-agnostic): every swap this module builds
 // trades against the ONE category constant below (the REAL mainnet
-// ParyonUSD — pool/registry.js:115,1153, verified live on the Cauldron
-// indexer 2026-12-12: 53 pools / ~476.5 BCH TVL / $0.99944 at peg /
-// BCMR decimals 2). MUSD v0/v1 are FORBIDDEN (v1 was hacked; both runs
+// ParyonUSD — pool/registry.js:115,1153, verified by a live 2026-12-12
+// probe: 53 pools / ~476.5 BCH TVL / $0.99944 at peg / BCMR decimals 2). MUSD v0/v1 are FORBIDDEN (v1 was hacked; both runs
 // ended per their own on-chain BCMRs) and MUSDv2 is not live — no second
 // stablecoin is integrated in v1 (the owner's ruling).
 //
@@ -253,7 +252,27 @@ const getters = {
         /* Set (profile) flags. */
         const flags = rootGetters['profile/getFlags']
 
-        return _state.engineEnabled === true && (!flags || flags.as !== false)
+        return _state.engineEnabled === true
+            && (!flags || flags.as !== false)
+            && _getters.cauldronProviderEnabled
+    },
+
+    /**
+     * THE PROVIDER TOGGLES (the owner's ruling, 2026-12-15): BOTH DEXs are
+     * available by default; the user may switch either one OFF in
+     * Settings — the choice is theirs (the per-DEX kill-switches). The
+     * profile flag: `f.dxOn = { cauldron: bool, guanaco: bool }` — a
+     * missing key means ENABLED; only an explicit `false` disables (the
+     * `as` flag's idiom).
+     *
+     * v1's execution rail is the Cauldron ROUTER (the Guanaco
+     * client-side builder is the G2 tranche): the legs require the
+     * CAULDRON toggle until G2 dispatches across the enabled providers.
+     */
+    cauldronProviderEnabled: (_state, _getters, _rootState, rootGetters) => {
+        const flags = rootGetters['profile/getFlags']
+
+        return !flags || !flags.dxOn || flags.dxOn.cauldron !== false
     },
 }
 
@@ -320,6 +339,13 @@ const actions = {
         const flags = rootGetters['profile/getFlags']
         if (flags && flags.as === false) {
             return { performed: false, reason: 'user-disabled' }
+        }
+
+        /* THE PROVIDER TOGGLE — v1's execution rail is the Cauldron
+           router; a Cauldron-off user (Guanaco-only until G2) honestly
+           no-ops with the named reason. */
+        if (!rootGetters['cauldron/cauldronProviderEnabled']) {
+            return { performed: false, reason: 'provider-disabled' }
         }
         if (state.busy) {
             return { performed: false, reason: 'busy' }
@@ -525,6 +551,12 @@ const swapStableToBch = async ({ state, commit, dispatch, rootGetters }, { neede
     }
     if (rootGetters['profile/getNetwork'] !== 'mainnet') {
         return { performed: false, reason: 'network' }
+    }
+
+    /* THE PROVIDER TOGGLE — v1's execution rail is the Cauldron router;
+       a Cauldron-off user (Guanaco-only until G2) honestly no-ops. */
+    if (!rootGetters['cauldron/cauldronProviderEnabled']) {
+        return { performed: false, reason: 'provider-disabled' }
     }
     if (state.busy) {
         return { performed: false, reason: 'busy' }

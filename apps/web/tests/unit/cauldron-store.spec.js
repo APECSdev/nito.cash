@@ -234,6 +234,32 @@ describe('store/modules/cauldron — the three-leg engine session', () => {
         expect(performSwap).not.toHaveBeenCalled()
     })
 
+    it('LEG 2 + LEG 3 honor the PROVIDER TOGGLES (the owner’s per-DEX kill-switches)', async () => {
+        /* Cauldron toggled OFF (Guanaco-only until the G2 builder): the
+           legs no-op with the NAMED reason — v1’s execution rail is the
+           Cauldron router. */
+        facade().commit('profile/setFlags', { dxOn: { cauldron: false, guanaco: true } })
+
+        expect(facade().getters['cauldron/cauldronProviderEnabled']).toBe(false)
+        expect(facade().getters['cauldron/canAutoSwap']).toBe(false)
+
+        const leg2 = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })
+        expect(leg2).toEqual({ performed: false, reason: 'provider-disabled' })
+
+        const leg3 = await facade().dispatch('cauldron/performSendAssist', { neededSats: 5000n, availableSats: 0n })
+        expect(leg3).toEqual({ performed: false, reason: 'provider-disabled' })
+
+        const leg1 = await facade().dispatch('cauldron/ensureGas', { requiredSats: 5000n })
+        expect(leg1).toEqual({ performed: false, reason: 'provider-disabled' })
+
+        expect(getClusterMock).not.toHaveBeenCalled()
+        expect(performSwap).not.toHaveBeenCalled()
+
+        /* Guanaco toggled OFF alone does NOT disable the Cauldron rail. */
+        facade().commit('profile/setFlags', { dxOn: { cauldron: true, guanaco: false } })
+        expect(facade().getters['cauldron/cauldronProviderEnabled']).toBe(true)
+    })
+
     it('LEG 2 no-ops seedless (no master seed = no keys)', async () => {
         facade().commit('profile/setMasterSeed', null)
 

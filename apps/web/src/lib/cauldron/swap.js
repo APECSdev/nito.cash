@@ -22,8 +22,8 @@
 //   (push(65-B sig+hashtype) + push(33-B key)).
 //
 // MAINNET-ONLY in v1: the Cauldron pools + the Router are mainnet services
-// (no testnet/chipnet deployment exists — verified across their docs and
-// the live indexer 2026-12-12). The engine's stable-target whitelist is
+// (no testnet/chipnet deployment exists — verified across their docs + a
+// live 2026-12-12 probe). The engine's stable-target whitelist is
 // PUSD-only per the owner's rulings (MUSD v0/v1 are legacy — v1 was hacked;
 // v2 is not live; both are FORBIDDEN as targets).
 
