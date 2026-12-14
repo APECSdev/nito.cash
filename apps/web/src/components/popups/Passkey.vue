@@ -15,7 +15,7 @@
                     <!-- ============ IDLE (no backup yet) ============ -->
                     <div v-if="state === 'idle' && !saved">
                         <p class="note text-[13px] leading-[20px] text-fg-muted mb-[12px] [&_strong]:text-fg">
-                            Save this wallet's 24-word recovery phrase to a
+                            Save this wallet's recovery phrase (12 or 24 words) to a
                             <strong>passkey</strong>. The phrase is encrypted with a key
                             derived from your passkey (WebAuthn PRF extension) — the key
                             never leaves your authenticator, and nothing is sent to a

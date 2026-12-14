@@ -62,8 +62,10 @@ const state = {
     /**
      * Master Seed
      *
-     * A 32-byte seed, which can be generated randomly, or by importing
-     * from an existing wallet.
+     * The wallet's master entropy: 16 bytes (12-word phrase, the default)
+     * or 32 bytes (24-word phrase, the setup option). Generated randomly
+     * (initProfile / Setup's strength picker) or imported from an existing
+     * wallet (Restore accepts 12/15/18/21/24-word BIP39 phrases).
      */
     ms: null,
 

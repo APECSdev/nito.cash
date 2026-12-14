@@ -24,8 +24,8 @@
 
      NOTHING here is a preview: every action touches the chain through the
      session store (quantumvault/*). The keys live in RAM only and re-derive
-     from the 24-word phrase alone — no extra backup, nothing key-shaped
-     persists.
+     from the seed phrase alone (12 or 24 words) — no extra backup, nothing
+     key-shaped persists.
 
      Tailwind only (Phase D): no scoped CSS, all colours via @theme tokens so
      the light/dark switch keeps working.
@@ -133,7 +133,7 @@
                         <div>Derivation: <span class="font-semibold">{{ vaultPath }}</span> (hardened-only)</div>
                         <div>Network: <span class="font-semibold uppercase">{{ vaultNetwork }}</span> &middot; P2SH20 lock</div>
                         <div class="break-all">Vault lock: <span class="font-mono text-[11px]">{{ vaultLockHex }}</span></div>
-                        <div>Keys live in RAM only — recoverable from your 24-word phrase alone.</div>
+                        <div>Keys live in RAM only — recoverable from your seed phrase alone (12 or 24 words).</div>
                     </div>
 
                     <!-- The vault's token holdings (v2): one row per category. -->
@@ -331,7 +331,7 @@
                 <div class="text-[12px] font-semibold">Re-key (post-escape hygiene)</div>
                 <p class="mt-[2px] text-[12px] leading-[16px] text-fg-muted">
                     Rotates this vault to fresh keys: derives the vault at the next account
-                    index (same 24-word seed — no new backup) and sweeps every UTXO and
+                    index (same seed phrase — no new backup) and sweeps every UTXO and
                     token holding DIRECTLY into the new lock. Funds never pass through a
                     transparent address. Recommended after any escape (the escape key becomes
                     public the moment it is used) or whenever you want fresh keys.

@@ -184,7 +184,7 @@ describe('views/Concierge/Desk/QuantumVault — the LIVE vault panel', () => {
         expect(text).toContain("m/20561'/145'/0'/100'/0'/0' (hardened-only)")
         expect(text).toContain('Network:')
         expect(text).toContain('RAM only')
-        expect(text).toContain('24-word phrase')
+        expect(text).toContain('seed phrase alone (12 or 24 words)')
         /* The vault lock renders as hex. */
         expect(text).toContain('a914')
     })

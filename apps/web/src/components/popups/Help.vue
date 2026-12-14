@@ -22,7 +22,7 @@
                 <h4 class="text-[16px] leading-[24px] font-medium text-fg mb-[4px]">Backups</h4>
                 <p class="text-[14px] leading-[20px] text-fg-muted mb-[14px]">
                     Back up your wallet early — Settings → Wallet → Create SeedVault shows the
-                    24-word recovery phrase. It is the ONLY way to restore this wallet, and
+                    recovery phrase (12 or 24 words). It is the ONLY way to restore this wallet, and
                     anyone holding it can spend your funds: never share it.
                 </p>
 

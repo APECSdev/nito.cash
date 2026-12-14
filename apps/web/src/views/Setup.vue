@@ -80,7 +80,42 @@
                     </li>
                 </ul>
 
-                <div class="mt-[20px] flex flex-col gap-[12px]">
+                <!-- Seed-phrase strength (owner ruling 2026-12-15): 12 words
+                     DEFAULT, 24 words optional — both restorable/importable
+                     (Restore accepts 12/15/18/21/24). -->
+                <div class="mt-[20px]">
+                    <div class="text-[13px] leading-[18px] font-medium text-on-primary-container">Seed phrase strength</div>
+                    <div class="mt-[8px] grid grid-cols-2 gap-[8px]">
+                        <button type="button"
+                            class="rounded-[12px] px-[10px] py-[10px] text-[13px] leading-[18px] font-semibold border"
+                            :class="seedWords === 12
+                                ? 'bg-primary text-primary-fg border-transparent'
+                                : 'bg-primary/12 text-on-primary-container border-primary/25'"
+                            @click="seedWords = 12">
+                            12 words
+                            <div class="text-[11px] leading-[15px] font-medium mt-[2px]" :class="seedWords === 12 ? 'text-primary-fg/85' : 'text-on-primary-container/70'">
+                                Default — 128-bit
+                            </div>
+                        </button>
+                        <button type="button"
+                            class="rounded-[12px] px-[10px] py-[10px] text-[13px] leading-[18px] font-semibold border"
+                            :class="seedWords === 24
+                                ? 'bg-primary text-primary-fg border-transparent'
+                                : 'bg-primary/12 text-on-primary-container border-primary/25'"
+                            @click="seedWords = 24">
+                            24 words
+                            <div class="text-[11px] leading-[15px] font-medium mt-[2px]" :class="seedWords === 24 ? 'text-primary-fg/85' : 'text-on-primary-container/70'">
+                                Stronger — 256-bit
+                            </div>
+                        </button>
+                    </div>
+                    <p class="text-[11px] leading-[15px] mt-[6px] text-on-primary-container/75">
+                        24 words doubles the recovery phrase's brute-force space. The
+                        stronger choice if you plan to use the Quantum Vault.
+                    </p>
+                </div>
+
+                <div class="mt-[16px] flex flex-col gap-[12px]">
                     <Button @click.native="create" label="Create a NEW wallet" />
 
                     <Button @click.native="$router.push('restore')" label="Connect an existing wallet with its Seed Phrase" blank />
@@ -99,6 +134,9 @@ import { mapActions, mapGetters, mapState } from 'vuex'
 /* Import components. */
 import { Button } from '@/components'
 
+/* Import the CSPRNG (the 12/24-word seed regeneration). */
+import { randomHex } from '@/lib/bch/crypto'
+
 /* Import icons. */
 import '@/compiled-icons/alarm'
 import Animation from '@/components/Animation.vue'
@@ -111,6 +149,10 @@ export default {
     data: () => {
         return {
             bitbox: null,
+
+            /* Seed-phrase strength (12 default / 24 option — the create()
+               regeneration below enforces the choice). */
+            seedWords: 12,
         }
     },
     computed: {
@@ -125,7 +167,7 @@ export default {
     },
     methods: {
         ...mapActions('profile', [
-            //
+            'updateMasterSeed',
         ]),
 
         ...mapActions('wallets', [
@@ -134,6 +176,17 @@ export default {
         ]),
 
         async create() {
+            /* Match the master seed to the chosen strength BEFORE the
+               accounts are created (the FRESH-INSTALL path only — Setup
+               redirects existing wallets to the dashboard in created();
+               the boot-time seed is CSPRNG-fresh either way, so a
+               regenerate-to-24 simply replaces an unused seed). */
+            const wantBytes = this.seedWords === 24 ? 32 : 16
+
+            if (!this.masterSeed || this.masterSeed.length !== wantBytes * 2) {
+                this.updateMasterSeed(randomHex(wantBytes))
+            }
+
             /* Create new wallet. */
             this.createWallet()
 

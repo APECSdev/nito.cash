@@ -304,7 +304,7 @@ export default {
         /**
          * Confirm Backup (Wallet Backup)
          *
-         * "Show my backup" — open the SeedVault popup (the real 24-word
+         * "Show my backup" — open the SeedVault popup (the real recovery
          * phrase + copy). The prompt hides for this session; viewing the
          * phrase + pressing Done sets the `f.bb` flag (no more prompts).
          */
