@@ -212,14 +212,16 @@ describe('views/Dashboard', () => {
         expect(wrapper.vm.walletBalance.satoshis).toBe(37035)
     })
 
-    it('navigates to every section', () => {
+    it('navigates to every section (the Receive/Send footer is GONE — the persistent bottom nav carries them)', () => {
         const wrapper = mountView(Dashboard)
 
-        wrapper.vm.loadSend()
-        expect(router.push).toHaveBeenCalledWith('send')
-
-        wrapper.vm.loadReceive()
-        expect(router.push).toHaveBeenCalledWith('receive')
+        /* The duplicated footer pair is REMOVED (the owner's ruling, forum
+           2796/6): the App shell's persistent bottom nav already carries
+           Receive + Send on every main view — the Dashboard no longer
+           mounts its own copies, and the dead methods are gone with them. */
+        expect(wrapper.vm.loadSend).toBeUndefined()
+        expect(wrapper.vm.loadReceive).toBeUndefined()
+        expect(wrapper.find('footer').exists()).toBe(false)
 
         wrapper.vm.loadSettings()
         expect(router.push).toHaveBeenCalledWith('settings')

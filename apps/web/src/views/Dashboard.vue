@@ -128,10 +128,10 @@
             </section>
         </div>
 
-        <Footer>
-            <Button @click.native="loadReceive" label="Receive" double :disabled="!masterSeed" />
-            <Button @click.native="loadSend" label="Send" double />
-        </Footer>
+        <!-- NO Receive/Send footer here (the owner's ruling, forum 2796/6):
+             the PERSISTENT BOTTOM NAV (App.vue) already carries
+             Dashboard · Receive · Send · History · Concierge on every
+             main view — the footer pair was pure duplication. -->
     </main>
 </template>
 
@@ -147,7 +147,7 @@ import { getTokenCategory } from '@/lib/bch/networks'
 import { formatPusd } from '@/lib/pusd'
 
 /* Import components. */
-import { Backup, Button, Footer, Import, SeedVault, WizardConnect } from '@/components'
+import { Backup, Import, SeedVault, WizardConnect } from '@/components'
 
 /* Import icons. */
 import '@/compiled-icons/cog'
@@ -156,8 +156,6 @@ import '@/compiled-icons/fire'
 export default {
     components: {
         Backup,
-        Button,
-        Footer,
         Import,
         SeedVault,
         WizardConnect,
@@ -252,20 +250,6 @@ export default {
         openWizardConnect() {
             console.log('[wizard] Connect wallet clicked → opening modal')
             this.showWizardConnect = true
-        },
-
-        /**
-         * Load Send Screen
-         */
-        loadSend() {
-            this.$router.push('send')
-        },
-
-        /**
-         * Load Receive Screen
-         */
-        loadReceive() {
-            this.$router.push('receive')
         },
 
         /**
