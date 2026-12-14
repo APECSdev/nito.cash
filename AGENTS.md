@@ -503,6 +503,31 @@ Items on the **immediate roadmap** (informed by a feature-parity review of the S
   AFTER the ETH send flow (eth_sendTransaction — the natural v2 of the MetaMask integration).
 
 
+## CURRENT MISSION (2026-12-15e, session end) — **T-D PASSED COMPLETE + THE ENGINE IS FLIPPED LIVE** (`8da2e71`): ALL FIVE TXS CONFIRMED ON-CHAIN; the netted-miner-fee finding shipped (`9dda678`); G2 (the Guanaco client-side builder) is the next tranche
+
+**THE COMPLETE ACCEPTANCE LEDGER** (the wallet `bitcoincash:qqq4wrcdv8hcqwevhtk4ufqdgvptks4l4vs7x5mjg4`, every tx decoded from chain — the full record: docs/CAULDRON-ENGINE-HANDOFF-2026-12-12.md §11):
+
+| Step | Tx | Block | The ledger |
+|---|---|---|---|
+| Funding | `412e6874…:0` | 981,737 | the owner funded the computed MINIMUM: 60,000 sats |
+| LEG 2 | `a16b0155…` | 981,738 | 54,614 traded → 10 PUSD base units; fee 2,171; carrier 1,000; change 2,215 — EXACT |
+| LEG 1 | `48a190f3…` | 981,741 | 2 PUSD → 10,548 sats gas (11,000 − 452 netted fee) |
+| LEG 3 | `280f27fb…` | 981,742 | 1 PUSD → 2,785 sats at the wallet (the send-assist shape) |
+| Payout | `e1da40ba…` | 981,742 | the plain app send: 15,000 sats to the wallet's next address, fee 548 |
+
+The north star DEMONSTRATED on mainnet: BCH in → PUSD (auto) → BCH bought for gas + send → **the user never held BCH unless they chose to**. Total engine fees 3,623 sats. Final wallet: 7 PUSD base units + the 1,000-sat carrier; 15,000 sats at addr1.
+
+**THE TWO ACCEPTANCE FINDINGS (both shipped, `9dda678`):**
+
+1. **THE ROUTER NETS THE MINER FEE FROM THE BOUGHT BCH** — measured twice (10,000 → 9,548; 4,000 → 3,548: a CONSTANT 452 = the miner fee; the router's own fields declare it: `expected_output`/`miner_fee_sats`). The strict shipped gate made LEG 1/3 structurally unpassable — **and refused to sign both times, funds unchanged (the gate's first two live catches)**. THE FIX: the buy-promise accepts the gross form (proceeds + the ACTUAL fee ≥ request; the fee pinned to the reported value + the ceiling in step 7) + `CAULDRON_SWAP_FEE_PAD_SATS = 1000n` on the store's three stable→BCH amounts (quote + quoteSendAssist + performSwap) so the arriving BCH covers the shortfall.
+2. **THE VM-GATE ORDERING**: the §8 gate must run POST-SIGN — the covenant inputs verify unsigned, our P2PKH input fails "empty stack" until signed. Driver order: quote → build → verify → SIGN → VM gate → broadcast.
+
+**THE FLIP (`8da2e71`)**: `CAULDRON_ENGINE_ENABLED = true` — the standing order executed ("the flip ships after it passes"). ALL rails LIVE for mainnet users: LEG 2 receipt auto-swaps (default ON), LEG 1 gas, LEG 3 send assist — mainnet-only, PUSD-whitelist-only, dust-guarded, verify + VM gated, per-DEX Settings kill-switches. Specs re-pinned: fresh-boot mirror + initCauldron re-sync + Settings default-ON all assert LIVE; the disabled-path tests force the gate OFF. **142 files / 1,407 tests green; 91.8% lines.**
+
+**SESSION LANDMINES:** the multi-source rsync FLATTENS all sources into one dir (the per-dir rsync + per-file scp is the only safe sync — a flattened sync made the box run stale code and nearly burned the acceptance); the electrum error-as-value (`{}` from get_merkle = unconfirmed); GUA utility = the buyback ONLY (verified — zero DEX functions; our product never touches it); GUA treasury: 100% of the genesis mint → ONE address holding 815,707 GUA (81.6%) + 3,074 GUA in their pools — all public on-chain.
+
+**NEXT: G2** (the Guanaco client-side builder — `a9fac41e…`'s byte shapes captured, the `feeLevel ≠ null` tier table the one unknown) → the Guanaco micro-swap acceptance → the f.dx-dispatch flip across providers.
+
 ## CURRENT MISSION (2026-12-15d, mid-T-D) — THE ACCEPTANCE IS LIVE: **LEG 2 IS BROADCAST + CHAIN-DECODED** (tx `a16b0155…`, the conservation ledger closes exactly); indexer.cauldron.quest is REMOVED 100%; BOTH DEXs ship ON BY DEFAULT with per-provider Settings kill-switches; THE GUANACO OWNERSHIP + GUA TREASURY ARE MEASURED ON-CHAIN
 
 **The state (this window):**

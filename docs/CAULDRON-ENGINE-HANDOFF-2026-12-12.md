@@ -460,7 +460,29 @@ F1 fee disclosure, the C1 NFT filter + the C5 Promise.all folded into queue.js
 with the wiring), then Phase 2 deposits, then the note-recovery items above,
 then the deferred Cauldron T-D acceptance when the owner has BCH.
 
-## 11. T-D STATUS (2026-12-15, mid-acceptance) — LEG 2 IS BROADCAST; LEGS 1 + 3 REMAIN
+## 11. T-D — PASSED COMPLETE (2026-12-15) — THE ENGINE IS FLIPPED LIVE (`8da2e71`)
+
+**ALL FIVE TXS CONFIRMED ON-CHAIN (the acceptance wallet
+`bitcoincash:qqq4wrcdv8hcqwevhtk4ufqdgvptks4l4vs7x5mjg4`):**
+
+| Step | Tx | Block | The ledger (decoded from chain) |
+|---|---|---|---|
+| Funding | `412e6874…:0` | 981,737 | the owner funded the computed MINIMUM: 60,000 sats |
+| **LEG 2** | `a16b0155…` | 981,738 | receipt auto-swap: 54,614 traded → **10 PUSD base units**; fee 2,171; carrier 1,000; change 2,215 — **exact** |
+| **LEG 1** | `48a190f3…` | 981,741 | gas top-up: 2 PUSD → **10,548 sats** (11,000 request − 452 netted fee) |
+| **LEG 3** | `280f27fb…` | 981,742 | send assist: 1 PUSD → **2,785 sats at the wallet** (3,237 − 452) |
+| Payout | `e1da40ba…` | 981,742 | the plain app send: **15,000 sats to the wallet's next address**, fee 548 |
+
+The arc demonstrated the north star on mainnet with real money: BCH in → PUSD (auto) → BCH bought back for gas + send → **the user never held BCH unless they chose to**. Total engine fees: 3,623 sats. Final wallet state: 7 PUSD base units + the 1,000-sat carrier at addr0; 15,000 sats at addr1.
+
+**THE ACCEPTANCE'S TWO REAL FINDINGS (both shipped, `9dda678`):**
+
+1. **THE ROUTER NETS THE MINER FEE FROM THE BOUGHT BCH** (measured twice, deterministic: target 10,000 → 9,548; target 4,000 → 3,548 — a constant 452; the router's own fields declare it: `expected_output 10000 / miner_fee_sats 452`). The shipped strict buy-promise made the LEG 1/3 store path structurally unpassable — **the verify gate refused to sign both times, funds unchanged, exactly as designed**. THE FIX: the buy-promise accepts the gross form (proceeds + the ACTUAL, reported-and-ceiling-checked miner fee ≥ the request) while the live-trade fees-ON-TOP fixture keeps passing; + `CAULDRON_SWAP_FEE_PAD_SATS = 1000n` on the store's three stable→BCH amounts so the arriving BCH covers the shortfall.
+2. **THE VM-GATE ORDERING** (the first LEG-1 run): the §8 BCH-2026 gate must run POST-SIGN — the signature-free covenant inputs verify unsigned, but our P2PKH funding input fails with "empty stack" until its unlockingBytecode is filled. The driver's order is now quote → build → verify → SIGN → VM gate → broadcast.
+
+**THE FLIP (`8da2e71`):** `CAULDRON_ENGINE_ENABLED = true` — the standing order executed ("the engine flip ships after it passes"). The north-star rails are LIVE for mainnet users: LEG 2 receipt auto-swaps (default ON), LEG 1 gas, LEG 3 send assist — mainnet-only, PUSD-whitelist-only, dust-guarded, verify-before-sign + VM gated, per-DEX Settings kill-switches. The specs re-pinned to the shipped reality (fresh-boot mirror + initCauldron re-sync + Settings default-ON all assert LIVE; the disabled-path tests force the gate OFF).
+
+**G2 IS NEXT** (the Guanaco client-side builder — the same driver shape, `a9fac41e…`'s byte shapes captured, `feeLevel ≠ null` tier table the one unknown), then the Guanaco micro-swap acceptance, then the f.dx-dispatch flip across providers.
 
 **The acceptance wallet** (the §8 protocol — fresh CSPRNG 24-word, app-exact derivation, the
 record OUTSIDE the repo at `/Workspace/apecsdev/.secrets/cauldron-acceptance-wallet.json`,
@@ -486,9 +508,7 @@ fee + 1,000 token-carrier + 2,215 BCH change = 60,000 sats in.** The bought stab
 ten pool recreations (outs 0-9). The quote→fill→verify→VM→sign→broadcast pipeline passed
 every gate first-try after the ordering fix.
 
-**REMAINING:** LEG 1 (sell ~1.8 base units → a 10,000-sat gas top-up) + LEG 3 (the
-remaining ~8 base units → BCH paid to the wallet's NEXT receiving address
-`bitcoincash:qzsujexfv08qeaxj5hcv5v7l30x7ul27qymu5r6epx` — the "send BCH without holding
-it" shape). Then: the golden fixture (the LEG-2 build + tx into `tests/unit/cauldron-fixture.js`),
-the engine-flag flip decision, and the Guanaco G2 tranche (same driver shape, the
-client-side builder).
+**LEG 2 was the first leg run** (the section above was written mid-acceptance; the
+complete final record — LEGs 1 + 3 + the payout + the two findings + the flip — is the
+PASSED-COMPLETE section at this header). The LEG-2 build/tx pair also became the live
+reference for the netted-fee fix's synthetic spec (cauldron-verify.spec.js' T-D shape).
