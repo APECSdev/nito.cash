@@ -459,3 +459,36 @@ them). NO manual backups (the owner's ruling), NO dedicated-infra envelope
 F1 fee disclosure, the C1 NFT filter + the C5 Promise.all folded into queue.js
 with the wiring), then Phase 2 deposits, then the note-recovery items above,
 then the deferred Cauldron T-D acceptance when the owner has BCH.
+
+## 11. T-D STATUS (2026-12-15, mid-acceptance) — LEG 2 IS BROADCAST; LEGS 1 + 3 REMAIN
+
+**The acceptance wallet** (the §8 protocol — fresh CSPRNG 24-word, app-exact derivation, the
+record OUTSIDE the repo at `/Workspace/apecsdev/.secrets/cauldron-acceptance-wallet.json`,
+staged on the clean box at `/root/.td-accept-wallet.json`):
+`bitcoincash:qqq4wrcdv8hcqwevhtk4ufqdgvptks4l4vs7x5mjg4`. The owner funded it with the
+computed MINIMUM: **60,000 sats** (tx `412e6874…:0`, confirmed @ 981,737) — BCH only; the
+acceptance bootstraps its own PUSD through LEG 2 itself.
+
+**The driver:** `apps/web/scripts/td-accept.mjs` (committed `1fd4196`) — runs the engine's
+EXACT lib path: `CauldronRouter.txBuild → verifySwapBuild → signFundingInput → THE
+PRE-BROADCAST BCH-2026 VM GATE (every input, BOTH standard modes) → our own electrum
+broadcast`, with every txid decoded back from the chain. **THE ORDERING LANDMINE (measured
+live):** the VM gate must run POST-SIGN — the signature-free covenant inputs (prefilled bare
+redeem pushes) verify unsigned, but OUR P2PKH funding input fails the VM with "empty stack"
+until its unlockingBytecode is filled. The first gate run caught exactly this.
+
+**LEG 2 — THE RECEIPT AUTO-SWAP: BROADCAST + CHAIN-DECODED (confirmation pending at
+record time):** tx `a16b015548c82000c0e060eae3eee71f5f17cab6b59ec514c32c8bf680c8207b`
+(2,164 B, 11 in / 12 out, miner fee 2,171 sats, router fee 0). The route traded 54,614 of
+the 60,000 sats across the pools; **THE LEDGER CLOSES EXACTLY: 54,614 traded + 2,171 miner
+fee + 1,000 token-carrier + 2,215 BCH change = 60,000 sats in.** The bought stable:
+**10 PUSD base units (0.10 PUSD)** at the wallet address (out10, the 1000-sat carrier);
+ten pool recreations (outs 0-9). The quote→fill→verify→VM→sign→broadcast pipeline passed
+every gate first-try after the ordering fix.
+
+**REMAINING:** LEG 1 (sell ~1.8 base units → a 10,000-sat gas top-up) + LEG 3 (the
+remaining ~8 base units → BCH paid to the wallet's NEXT receiving address
+`bitcoincash:qzsujexfv08qeaxj5hcv5v7l30x7ul27qymu5r6epx` — the "send BCH without holding
+it" shape). Then: the golden fixture (the LEG-2 build + tx into `tests/unit/cauldron-fixture.js`),
+the engine-flag flip decision, and the Guanaco G2 tranche (same driver shape, the
+client-side builder).
