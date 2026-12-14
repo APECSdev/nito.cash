@@ -226,9 +226,10 @@ export default {
             this.$store.dispatch('ledger/init')
 
             /* Initialize the Cauldron (DEX engine) session — the
-               three-leg BCH abstraction's gate sync. A pure local
-               no-op while the engine flag is code-disabled (the
-               mainnet-acceptance flip). */
+               three-leg BCH abstraction's gate sync. The engine flag
+               is LIVE since the T-D acceptance passed (2026-12-15):
+               this mirrors the shipped constant + boots the session
+               state (the swap history is session-only). */
             this.$store.dispatch('cauldron/initCauldron')
 
             /* Set locale. */

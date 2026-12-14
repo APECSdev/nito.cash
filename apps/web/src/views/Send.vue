@@ -443,9 +443,9 @@ export default {
             return ((this.walletBalance.value || 0) * balanceMultiplier) / amountMultiplier
         },
 
-        /* LEG 3 — the Cauldron send assist. GATED by the engine flag: the
-           card only exists once the Cauldron mainnet acceptance flips the
-           engine live (cauldron/isEngineEnabled — the T-D gate). */
+        /* LEG 3 — the Cauldron send assist. GATED by the engine flag
+           (cauldron/isEngineEnabled): LIVE since the T-D acceptance
+           passed (2026-12-15) — the card renders on a real shortfall. */
         isCauldronEnabled() {
             return this.$store.getters['cauldron/isEngineEnabled'] === true
         },

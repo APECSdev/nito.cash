@@ -810,9 +810,9 @@ export default {
          *
          * Persisted in the profile flags (`f.as`). DEFAULT ON — only
          * `false` disables (the cauldron store's canAutoSwap getter reads
-         * the same rule). The engine itself ships code-disabled until the
-         * Cauldron mainnet acceptance passes; the user's preference
-         * persists regardless and governs the day it flips live.
+         * the same rule). The engine flag flipped LIVE after the T-D
+         * acceptance passed (2026-12-15) — this preference now governs
+         * the live auto-swaps (mainnet-only, PUSD-only).
          */
         toggleAutoSwap(_enabled) {
             /* Retrieve (current) flags. */
