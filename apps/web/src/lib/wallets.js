@@ -26,11 +26,14 @@ export const NAKED_VAULT = 'naked-vault'
 /* The default wallet (lands here after setup). */
 export const DEFAULT_WALLET = NITO_CASH
 
-/* The four wallets, in switcher order (Cash row first, then Vault row). */
+/* The four wallets. `title` is the DISPLAY name the Dashboard tiles use
+   (the owner's ruling, forum 2796/6: clicking "My Treasury" must land on
+   a page titled "My Treasury"); `name` stays the registry identifier. */
 export const WALLETS = [
     {
         id: NITO_CASH,
         name: 'Nito Cash',
+        title: 'Nito Wallet',
         privacy: 'nito',
         kind: 'cash',
         default: true,
@@ -43,6 +46,7 @@ export const WALLETS = [
     {
         id: NAKED_CASH,
         name: 'Naked Cash',
+        title: 'Cash Wallet',
         privacy: 'naked',
         kind: 'cash',
         status: 'active',
@@ -55,6 +59,7 @@ export const WALLETS = [
     {
         id: NITO_VAULT,
         name: 'Nito Vault',
+        title: 'Nito Vault',
         privacy: 'nito',
         kind: 'vault',
         status: 'coming-soon',
@@ -66,6 +71,7 @@ export const WALLETS = [
     {
         id: NAKED_VAULT,
         name: 'Naked Vault',
+        title: 'My Treasury',
         privacy: 'naked',
         kind: 'vault',
         status: 'active',

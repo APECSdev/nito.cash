@@ -648,13 +648,37 @@ describe('views/Wallet', () => {
         expect(wrapper.vm.bchDisplay).toBe('0.00037035')
     })
 
-    it('switches between the four wallets', async () => {
+    it('titles the modal with the DASHBOARD tile name (forum 2796/6) — the 4-grid switcher is GONE', async () => {
         const wrapper = mountView(Wallet)
         await new Promise((r) => setTimeout(r, 60))
 
-        wrapper.vm.switchWallet('naked-cash')
-        expect(router.replace).toHaveBeenCalledWith('/wallets/naked-cash')
+        /* "My Treasury": the TILE name (wallets.js `title`) — the registry
+           identifier (`name`: "Naked Vault") never shows as the page title
+           (the owner's ruling: clicking "My Treasury" must land on a page
+           titled "My Treasury"). */
+        const treasury = mountView(Wallet, {
+            global: {
+                mocks: {
+                    $store: getStoreFacade(),
+                    $router: router,
+                    $route: { params: { walletId: 'naked-vault' }, query: {} },
+                    $t: (key) => key,
+                },
+                stubs,
+            },
+        })
+        await new Promise((r) => setTimeout(r, 60))
 
+        expect(treasury.vm.wallet.title).toBe('My Treasury')
+        expect(treasury.vm.wallet.name).toBe('Naked Vault')
+
+        /* The 2x2 switcher grid is REMOVED (the Dashboard tiles ARE the
+           wallet navigation now — forum 2796/6's "why is there a 4-grid
+           after clicking on a selection"). */
+        expect(wrapper.vm.switchWallet).toBeUndefined()
+        expect(wrapper.vm.wallets).toBeUndefined()
+
+        /* The footer actions still route. */
         wrapper.vm.loadReceive()
         expect(router.push).toHaveBeenCalledWith('/receive')
 

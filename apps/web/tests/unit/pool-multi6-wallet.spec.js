@@ -203,6 +203,13 @@ describe('the multi6 wallet panel', () => {
         const wrapper = mountWallet()
         await waitFor(() => wrapper.vm.multi6Pool)
 
+        /* The five-class surface lives behind the ADVANCED disclosure now
+           (the owner's ruling, forum 2796/6 — collapsed by default). */
+        expect(wrapper.vm.advancedPool).toBe(false)
+        await wrapper.findAll('button')
+            .filter((b) => b.text().includes('Advanced pool operations')).at(0).trigger('click')
+        expect(wrapper.vm.advancedPool).toBe(true)
+
         /* U: the class description swaps. */
         await wrapper.findAll('button').filter((b) => b.text() === 'Unshield').at(0).trigger('click')
         expect(wrapper.vm.multi6Class).toBe('U')
@@ -242,6 +249,12 @@ describe('the multi6 wallet panel', () => {
         await waitFor(() => wrapper.vm.multi6Pool)
 
         expect(wrapper.vm.multi6Pool.walletProverCompatible).toBe(false)
+
+        /* The gate copy lives INSIDE the Advanced disclosure now (the
+           five-class surface is collapsed by default — forum 2796/6). */
+        await wrapper.findAll('button')
+            .filter((b) => b.text().includes('Advanced pool operations')).at(0).trigger('click')
+
         expect(wrapper.text()).toContain('Read-only in this client')
         expect(wrapper.text()).toContain('LIVE on Chipnet')
         expect(wrapper.text()).toContain('owner-gated acceptance')

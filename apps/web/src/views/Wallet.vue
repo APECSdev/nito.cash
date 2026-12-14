@@ -1,23 +1,14 @@
 <template>
-    <Modal :label="wallet.name" :help="true">
+    <!-- The title is the wallet's TILE name (the owner's ruling, forum
+         2796/6: clicking "My Treasury" must land on a page titled
+         "My Treasury" — wallets.js carries the tile names as `title`). -->
+    <Modal :label="wallet.title || wallet.name" :help="true">
 
-        <!-- 2x2 wallet switcher: rows = Cash / Vault, cols = Nito / Naked. -->
-        <div class="mx-[20px] mt-[12px] grid grid-cols-2 gap-[8px]">
-            <button
-                v-for="w of wallets"
-                :key="w.id"
-                @click="switchWallet(w.id)"
-                class="rounded-[8px] px-[6px] py-[8px] text-[14px] font-semibold leading-[20px] border"
-                :class="w.id === wallet.id
-                    ? 'bg-primary text-primary-fg border-transparent'
-                    : 'bg-box-bg text-fg-muted border-input-border'"
-            >
-                {{w.name}}
-                <div class="text-[12px] font-medium leading-[13px]" :class="w.id === wallet.id ? 'text-primary-fg/90' : 'text-fg-muted'">
-                    {{w.privacy === 'nito' ? 'shielded' : 'transparent'}} · {{w.kind}}
-                </div>
-            </button>
-        </div>
+        <!-- The 2x2 wallet switcher grid is GONE (the owner's ruling,
+             forum 2796/6 — "why is there a 4-grid after clicking on a
+             selection"): the Dashboard tiles ARE the wallet navigation;
+             this modal is the SELECTED wallet's surface, not another
+             picker. -->
 
         <div class="flex-1 pt-[24px] px-[20px] pb-0">
 
@@ -120,6 +111,19 @@
                     Deposit asset: {{multi6DepLabel}}
                 </p>
 
+                <!-- ADVANCED POOL OPERATIONS (the owner's ruling, forum
+                     2796/6): the raw five-class flow surface (DS · DE ·
+                     T · E · U + raw token units) is POWER-USER territory —
+                     collapsed behind this opt-in disclosure. The balances +
+                     the fixed-fee line above stay first-class for everyone. -->
+                <button type="button"
+                    class="mt-[12px] text-[12px] leading-[16px] font-semibold text-primary underline"
+                    @click="advancedPool = !advancedPool">
+                    Advanced pool operations (DS · DE · T · E · U) {{advancedPool ? '▴' : '▾'}}
+                </button>
+
+                <template v-if="advancedPool">
+
                 <!-- The class picker. -->
                 <div class="mt-[12px] flex flex-wrap gap-[6px]">
                     <button v-for="c in multi6Classes" :key="c.id" type="button"
@@ -170,6 +174,8 @@
                 <div v-if="multi6Result" class="mt-[10px] text-[12px] font-semibold text-fg-muted break-all">
                     Broadcast — txid {{multi6Result}}
                 </div>
+
+                </template>
             </div>
 
             <!-- ==================== NAKED CASH (transparent stablecoins) ==================== -->
@@ -253,7 +259,7 @@ import { mapGetters } from 'vuex'
 import { Button, Footer, Modal } from '@/components'
 
 /* Import the wallet registry. */
-import { WALLETS, getWallet } from '@/lib/wallets'
+import { getWallet } from '@/lib/wallets'
 
 /* Import the network CashToken registry. */
 import { getTokenCategory } from '@/lib/bch/networks'
@@ -281,11 +287,13 @@ export default {
     },
     data: () => {
         return {
-            wallets: WALLETS,
             bchBalance: null,
             pusdBalanceRaw: null,
             /* The MULTI6 panel (the fee-from-pool generation): the class
                picker + its form state. NO fee input, NO lock, NO blanks. */
+            /* The ADVANCED disclosure (forum 2796/6): the five-class flow
+               surface is collapsed by default. */
+            advancedPool: false,
             multi6Class: 'DS',
             multi6Classes: [
                 { id: 'DS', label: 'Deposit · new asset' },
@@ -464,11 +472,6 @@ export default {
 
     },
     methods: {
-        /* Switch the active wallet (route param drives the view). */
-        switchWallet(id) {
-            this.$router.replace(`/wallets/${id}`)
-        },
-
         /* Submit the multi6 flow — local PRE-validation only; every runtime
            failure surfaces through the store's displayError toasts (the
            sendCrypto pattern). The amounts are RAW units: this generation
