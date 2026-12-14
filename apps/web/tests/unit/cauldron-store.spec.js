@@ -151,9 +151,11 @@ describe('store/modules/cauldron — the three-leg engine session', () => {
 
     /* ── The shipped gate + init ── */
 
-    it('ships CODE-DISABLED (the T-D acceptance pin) + the default state', () => {
-        /* The one-constant flip is the ONLY way the engine goes live. */
-        expect(CAULDRON_ENGINE_ENABLED).toBe(false)
+    it('ships LIVE (the post-T-D flip) + the default state', () => {
+        /* The one-constant flip is the ONLY way the engine goes live — it
+           flipped TRUE in the release commit after the T-D acceptance
+           passed (2026-12-15, all legs + the payout confirmed). */
+        expect(CAULDRON_ENGINE_ENABLED).toBe(true)
 
         /* A fresh boot mirrors the constant (nothing else may write it).
            The facade is CACHED on globalThis — drop it so the second boot
@@ -167,19 +169,20 @@ describe('store/modules/cauldron — the three-leg engine session', () => {
         setActivePinia(pinia)
         ensureStoreFacade(useStore())
 
-        expect(facade().state.cauldron.engineEnabled).toBe(false)
+        expect(facade().state.cauldron.engineEnabled).toBe(true)
         expect(facade().state.cauldron.ready).toBe(false)
         expect(facade().state.cauldron.busy).toBe(false)
         expect(facade().state.cauldron.swaps).toEqual([])
     })
 
     it('initCauldron: ready + the constant re-sync (a test flip RESETS)', () => {
-        /* The beforeEach flipped the gate ON; init re-syncs it OFF. */
+        /* The beforeEach's test flip now MATCHES the shipped constant —
+           init re-syncs the mirror to the constant (true). */
         const result = facade().dispatch('cauldron/initCauldron')
 
-        expect(result).toEqual({ enabled: false, ready: true })
+        expect(result).toEqual({ enabled: true, ready: true })
         expect(facade().state.cauldron.ready).toBe(true)
-        expect(facade().state.cauldron.engineEnabled).toBe(false)
+        expect(facade().state.cauldron.engineEnabled).toBe(true)
     })
 
     it('is SESSION-ONLY: the cauldron key is omitted from persistence', async () => {
@@ -204,7 +207,7 @@ describe('store/modules/cauldron — the three-leg engine session', () => {
 
     /* ── LEG 2 — the receipt auto-swap's gates (fail-closed, each reasoned) ── */
 
-    it('LEG 2 no-ops while code-disabled (the shipped default)', async () => {
+    it('LEG 2 no-ops while engine-disabled (the forced kill-switch)', async () => {
         facade().commit('cauldron/setEngineEnabled', false)
 
         const result = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })

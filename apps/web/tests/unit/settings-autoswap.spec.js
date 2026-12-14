@@ -107,7 +107,7 @@ describe('Settings → Wallet → the Cauldron auto-swap section', () => {
         expect(wrapper.text()).toContain('(Coming with the Cauldron integration.)')
     })
 
-    it('defaults ON (null flags = the owner\u2019s default-ON ruling) with the engine still code-disabled', async () => {
+    it('defaults ON (null flags = the owner\u2019s default-ON ruling) with the engine LIVE (post-T-D)', async () => {
         const wrapper = mountSettings()
         await openWalletTab(wrapper)
 
@@ -116,12 +116,12 @@ describe('Settings → Wallet → the Cauldron auto-swap section', () => {
         expect(toggle.attributes('data-on')).toBe('true')
 
         /* The engine gate is INDEPENDENT of the user preference: the master
-           flag stays code-disabled (the T-D acceptance pin) — canAutoSwap
-           stays false until the engine flips live, whatever the user sets. */
+           flag flipped LIVE after the T-D acceptance passed (2026-12-15) —
+           on mainnet with the default-ON preference, canAutoSwap is true. */
         const facade = getStoreFacade()
 
-        expect(facade.state.cauldron.engineEnabled).toBe(false)
-        expect(facade.getters['cauldron/canAutoSwap']).toBe(false)
+        expect(facade.state.cauldron.engineEnabled).toBe(true)
+        expect(facade.getters['cauldron/canAutoSwap']).toBe(true)
     })
 
     it('toggling OFF persists f.as === false + notifies; the cauldron flag semantics hold', async () => {

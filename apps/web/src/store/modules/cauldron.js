@@ -19,12 +19,14 @@
 // ended per their own on-chain BCMRs) and MUSDv2 is not live — no second
 // stablecoin is integrated in v1 (the owner's ruling).
 //
-// THE MASTER GATE: CAULDRON_ENGINE_ENABLED ships FALSE — the legs stay
-// code-disabled until the T-D mainnet micro-acceptance passes (the
-// extra-careful protocol). NO production path ever flips it at runtime;
-// the flip is a one-constant code change in the release commit AFTER the
-// acceptance. state.engineEnabled mirrors the constant, and the mutation
-// exists for the enabled-path specs (the registry-flag test pattern).
+// THE MASTER GATE: CAULDRON_ENGINE_ENABLED — flipped TRUE in the release
+// commit AFTER the T-D mainnet micro-acceptance PASSED (2026-12-15, all
+// four legs + the payout confirmed: LEG 2 a16b0155 @981,738 · LEG 1
+// 48a190f3 @981,741 · LEG 3 280f27fb @981,742 · the payout e1da40ba
+// @981,742 — the full record in docs/CAULDRON-ENGINE-HANDOFF-2026-12-12.md
+// §11). NO production path ever flips it at runtime. state.engineEnabled
+// mirrors the constant, and the mutation exists for the enabled-path
+// specs (the registry-flag test pattern).
 //
 // SESSION-ONLY STATE (the metamask/aleo/ledger/quantumvault class): the
 // whole `cauldron` key rides the persist.omit list — the swap history is
@@ -71,7 +73,7 @@ import { performSwap, quoteSwap } from '@/lib/cauldron/swap.js'
 import { formatPusd } from '@/lib/pusd.js'
 
 /* THE MASTER GATE (see the header). */
-export const CAULDRON_ENGINE_ENABLED = false
+export const CAULDRON_ENGINE_ENABLED = true
 
 /* THE stablecoin the engine trades (PUSD-only — see the header). */
 export const CAULDRON_STABLE_CATEGORY = '2469acc5afa4b10cb5b5c04afb89c3a3ffd61c5da9c01e26d00951cae2a02544'

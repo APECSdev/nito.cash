@@ -432,13 +432,17 @@ describe('views/Send — the USDCx send flow (validation → the staged pipeline
         await flushPromises()
     }
 
-    it('the assist is HIDDEN while the engine is code-disabled (the shipped default)', async () => {
+    it('the assist is HIDDEN when the engine is disabled (the kill-switch)', async () => {
         const wrapper = mountSend()
         await flushPromises()
+
+        /* Force the engine gate OFF (post-T-D the shipped constant is
+           LIVE — this pins the disabled behavior). */
+        getStoreFacade().commit('cauldron/setEngineEnabled', false)
         await seedShortfall(wrapper)
 
-        /* The shortfall is REAL — but the card does not exist until the
-           mainnet acceptance flips the engine live. */
+        /* The shortfall is REAL — but the card does not exist while the
+           engine gate is off. */
         expect(wrapper.vm.bchShortfallSats).toBe(4226n)
         expect(wrapper.vm.showSwapAssist).toBe(false)
         expect(wrapper.text()).not.toContain('swap PUSD for it via Cauldron')
