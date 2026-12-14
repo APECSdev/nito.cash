@@ -4,13 +4,15 @@ import { randomHex } from '@/lib/bch/crypto.js'
 /**
  * Initialize Wallet
  *
- * `words` sets the seed-phrase strength (owner ruling 2026-12-15):
- *   12 words (DEFAULT) = 16 bytes = 128 bits of entropy
- *   24 words (optional) = 32 bytes = 256 bits of entropy
+ * `words` sets the seed-phrase strength (owner ruling 2026-12-15, REVISED
+ * same-day: the DEFAULT is 24 — keep the whole stack level at 128-bit
+ * under Grover; the 12-word option stays available at Setup):
+ *   24 words (DEFAULT) = 32 bytes = 256 bits of entropy
+ *   12 words (option)  = 16 bytes = 128 bits of entropy
  * BIP39 carries 4 bits of entropy per word (plus the checksum); the
  * RESTORE path independently accepts 12/15/18/21/24-word phrases.
  */
-const initProfile = async ({ state, commit }, { words = 12 } = {}) => {
+const initProfile = async ({ state, commit }, { words = 24 } = {}) => {
     /* Validate profile. */
     if (state.ms && state.miv) {
         console.info('Profile already exists.') // eslint-disable-line no-console
@@ -26,8 +28,8 @@ const initProfile = async ({ state, commit }, { words = 12 } = {}) => {
      *
      * Generate a wallet master seed from random bytes.
      *
-     * 12-word (default): randomHex(16) — 128 bits of entropy.
-     * 24-word (option):  randomHex(32) — 256 bits of entropy.
+     * 24-word (default): randomHex(32) — 256 bits of entropy.
+     * 12-word (option):  randomHex(16) — 128 bits of entropy.
      *
      * !!! WARNING !!! WARNING !!! WARNING !!!
      * We MUST properly evaluate ANY and ALL weaknesses with

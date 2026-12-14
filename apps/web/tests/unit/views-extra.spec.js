@@ -218,41 +218,45 @@ describe('views/Receive (interactions)', () => {
 })
 
 describe('views/Setup (interactions)', () => {
-    it('creates a wallet and redirects to the dashboard (the 12-word DEFAULT seed)', async () => {
+    it('creates a wallet and redirects to the dashboard (the 24-word DEFAULT seed)', async () => {
         getStoreFacade().state.wallets.a = null
 
         const wrapper = mountView(Setup)
         await new Promise((r) => setTimeout(r, 40))
 
-        /* The strength picker DEFAULTS to 12 words — create() enforces
-           16-byte (32-hex-char) master entropy (the owner ruling
-           2026-12-15; Restore independently accepts 12/15/18/21/24). */
-        expect(wrapper.vm.seedWords).toBe(12)
+        /* The strength picker DEFAULTS to 24 words (the owner's REVISED
+           ruling 2026-12-15 — keep the whole stack at 128-bit under
+           Grover) — create() enforces 32-byte (64-hex-char) master
+           entropy (Restore independently accepts 12/15/18/21/24). */
+        expect(wrapper.vm.seedWords).toBe(24)
 
         wrapper.vm.create()
         await new Promise((r) => setTimeout(r, 1200))
 
         expect(getStoreFacade().state.wallets.a).toBeTruthy()
         expect(router.replace).toHaveBeenCalledWith('/dashboard')
-        expect(getStoreFacade().state.profile.ms).toHaveLength(32)
+        expect(getStoreFacade().state.profile.ms).toHaveLength(64)
+
+        /* The RESTORE-support line is stated clearly on the card. */
+        expect(wrapper.text()).toContain('12, 15, 18, 21 or 24-word phrases')
     })
 
-    it('create() regenerates the seed to the chosen 24-word (32-byte) strength', async () => {
+    it('create() regenerates the seed to the chosen 12-word (16-byte) strength', async () => {
         getStoreFacade().state.wallets.a = null
 
-        /* A boot-made 12-word seed (16 bytes / 32 hex chars). */
-        getStoreFacade().state.profile.ms = 'ab'.repeat(16)
+        /* A boot-made 24-word seed (32 bytes / 64 hex chars). */
+        getStoreFacade().state.profile.ms = 'ab'.repeat(32)
 
         const wrapper = mountView(Setup)
         await new Promise((r) => setTimeout(r, 40))
 
-        wrapper.vm.seedWords = 24
+        wrapper.vm.seedWords = 12
         wrapper.vm.create()
         await new Promise((r) => setTimeout(r, 60))
 
-        /* The seed was REPLACED with 32-byte (24-word-class) entropy. */
-        expect(getStoreFacade().state.profile.ms).toHaveLength(64)
-        expect(getStoreFacade().state.profile.ms).not.toBe('ab'.repeat(16))
+        /* The seed was REPLACED with 16-byte (12-word-class) entropy. */
+        expect(getStoreFacade().state.profile.ms).toHaveLength(32)
+        expect(getStoreFacade().state.profile.ms).not.toBe('ab'.repeat(32))
     })
 
     it('does not treat a normal visit as a sponsored wallet', async () => {

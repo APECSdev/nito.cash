@@ -80,9 +80,11 @@
                     </li>
                 </ul>
 
-                <!-- Seed-phrase strength (owner ruling 2026-12-15): 12 words
-                     DEFAULT, 24 words optional — both restorable/importable
-                     (Restore accepts 12/15/18/21/24). -->
+                <!-- Seed-phrase strength (owner ruling 2026-12-15, REVISED
+                     same-day): 24 words DEFAULT — the whole stack stays
+                     level at 128-bit under Grover; 12 words stays available.
+                     BOTH restorable: Restore accepts 12/15/18/21/24-word
+                     phrases from any BIP39 wallet. -->
                 <div class="mt-[20px]">
                     <div class="text-[13px] leading-[18px] font-medium text-on-primary-container">Seed phrase strength</div>
                     <div class="mt-[8px] grid grid-cols-2 gap-[8px]">
@@ -94,7 +96,7 @@
                             @click="seedWords = 12">
                             12 words
                             <div class="text-[11px] leading-[15px] font-medium mt-[2px]" :class="seedWords === 12 ? 'text-primary-fg/85' : 'text-on-primary-container/70'">
-                                Default — 128-bit
+                                Lighter — 128-bit
                             </div>
                         </button>
                         <button type="button"
@@ -105,13 +107,14 @@
                             @click="seedWords = 24">
                             24 words
                             <div class="text-[11px] leading-[15px] font-medium mt-[2px]" :class="seedWords === 24 ? 'text-primary-fg/85' : 'text-on-primary-container/70'">
-                                Stronger — 256-bit
+                                Default — 256-bit
                             </div>
                         </button>
                     </div>
                     <p class="text-[11px] leading-[15px] mt-[6px] text-on-primary-container/75">
-                        24 words doubles the recovery phrase's brute-force space. The
-                        stronger choice if you plan to use the Quantum Vault.
+                        24 words keeps the whole wallet — including the Quantum Vault — at
+                        128-bit security, even against a quantum attacker. Restoring accepts
+                        12, 15, 18, 21 or 24-word phrases from any BIP39 wallet.
                     </p>
                 </div>
 
@@ -150,9 +153,10 @@ export default {
         return {
             bitbox: null,
 
-            /* Seed-phrase strength (12 default / 24 option — the create()
-               regeneration below enforces the choice). */
-            seedWords: 12,
+            /* Seed-phrase strength (24 DEFAULT — the owner's revised
+               ruling 2026-12-15; 12 available — the create() regeneration
+               below enforces the choice). */
+            seedWords: 24,
         }
     },
     computed: {
