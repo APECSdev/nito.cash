@@ -25,7 +25,9 @@
 // - base https://api.guanaco.fi  (no auth, JSON, GET-only).
 // - /v1/pools?category=<64-hex> -> {pools: [{category, feeLevel, lockingBytecode,
 //   owner, satoshis: "…", tokenAmount: "…", txid, vout, version}], total, …}
-//   (the live PUSD probe: 57 pools, ~12+ BCH TVL, biggest 27.14 BCH / 4.95M PUSD).
+//   (the live PUSD probe: 57 pools, 484.36 BCH TVL — parity with Cauldron's
+//   ~476.5, NOT deeper — biggest pool 271.40 BCH / 4.95M base units = 56% of
+//   the TVL; the owner-caught arithmetic correction, 2026-12-15).
 // - PUSD IS LISTED (category 2469acc5… = our mainnet PUSD, confirmed via
 //   guanaco.fi/api/tokens' BCMR catalog: "ParyonUSD").
 // - ℹ️ the electrum caveat: their /v1/pools txid is DISPLAY order (verified
