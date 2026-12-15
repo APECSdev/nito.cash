@@ -385,3 +385,256 @@ describe('quantum vault script — the BCH_2026_05 VM gate', () => {
     expect(typeof outcome).toBe('string')
   })
 })
+
+// ---------------------------------------------------------------------------
+// THE v5 TEMPLATE (rev 5.0) — the port under the MIT grant. Every canonical
+// module against the upstream registry, every assembled script BYTE-EXACT
+// against the committed upstream-compile fixtures (tests/fixtures/quantum-vault/v5/,
+// PROVENANCE.md §"THE v5 FIXTURES"), and the upstream-pinned wire sizes.
+// ---------------------------------------------------------------------------
+
+import {
+  buildCsCdsSpendScript,
+  buildPrevoutB,
+  buildRouterB,
+  buildSighashBuilderSpendScript,
+  buildV5EscapeUnlockScript,
+  buildV5HybridUnlockScript,
+  checkModuleIntegrityV5,
+  CS_CDS_SIGHASH,
+  detectVaultTemplate,
+  HYBRID_CDS_PREFIX_V5,
+  HYBRID_CDS_V5,
+  MODULE_SHA256_V5,
+  SIGHASH_BUILDER,
+  SLHDSA_CDS_CORE_V5,
+  SLHDSA_CDS_V5,
+  SLHDSA_INIT_V5,
+  v5EscapeBranchHash,
+  v5MainBranchHash,
+  v5ParamBRoot,
+  V5_SHELL_PREFIX_HEX,
+  V5_SHELL_SUFFIX_HEX,
+} from '@/lib/quantum-vault/script.js'
+import { SLHDSA_SIG_SIZE } from '@/lib/quantum-vault/slhdsa128s.js'
+
+const V5 = join(process.cwd(), 'tests/fixtures/quantum-vault/v5')
+
+describe('quantum vault v5 script — the canonical module registry (rev 5.0)', () => {
+  it('every embedded v5 module matches its registry SHA-256 and size', () => {
+    expect(CS_CDS_SIGHASH.length).toBe(12)
+    expect(sha(CS_CDS_SIGHASH)).toBe(MODULE_SHA256_V5.cs_cds_sighash)
+    expect(HYBRID_CDS_PREFIX_V5.length).toBe(36)
+    expect(sha(HYBRID_CDS_PREFIX_V5)).toBe(MODULE_SHA256_V5.hybrid_cds_prefix)
+    expect(SLHDSA_INIT_V5.length).toBe(253)
+    expect(sha(SLHDSA_INIT_V5)).toBe(MODULE_SHA256_V5.slhdsa_init)
+    expect(SLHDSA_CDS_CORE_V5.length).toBe(317)
+    expect(sha(SLHDSA_CDS_CORE_V5)).toBe(MODULE_SHA256_V5.slhdsa_cds_core)
+    expect(SLHDSA_CDS_V5.length).toBe(570)
+    expect(sha(SLHDSA_CDS_V5)).toBe(MODULE_SHA256_V5.slhdsa_cds)
+    expect(HYBRID_CDS_V5.length).toBe(607)
+    expect(sha(HYBRID_CDS_V5)).toBe(MODULE_SHA256_V5.hybrid_cds)
+    expect(SIGHASH_BUILDER.length).toBe(270)
+    expect(sha(SIGHASH_BUILDER)).toBe(MODULE_SHA256_V5.sighash_builder)
+  })
+
+  it('the v5 splits hold: slhdsa_cds = init ‖ core; hybrid_cds = OP_8 ‖ prefix ‖ slhdsa_cds', () => {
+    expect(toHex(SLHDSA_CDS_V5)).toBe(toHex(SLHDSA_INIT_V5) + toHex(SLHDSA_CDS_CORE_V5))
+    // the 1-byte OP_8 opcode (0x58) is the minimal <0x08> scheme-tag push —
+    // exactly how the upstream template compiles param_pq_scheme_tag_1b.
+    expect(HYBRID_CDS_V5[0]).toBe(0x58)
+    expect(toHex(HYBRID_CDS_V5)).toBe('58' + toHex(HYBRID_CDS_PREFIX_V5) + toHex(SLHDSA_CDS_V5))
+  })
+
+  it('checkModuleIntegrityV5 passes (a corrupted constant can never build a spendable-looking script)', () => {
+    expect(checkModuleIntegrityV5()).toBe(true)
+  })
+
+  it('the embedded modules are byte-identical to the committed upstream-compile fixtures', () => {
+    expect(toHex(CS_CDS_SIGHASH)).toBe(readFileSync(join(V5, 'cs-cds-sighash.hex'), 'utf8').trim())
+    expect(toHex(HYBRID_CDS_PREFIX_V5)).toBe(readFileSync(join(V5, 'hybrid-cds-prefix.hex'), 'utf8').trim())
+    expect(toHex(SLHDSA_INIT_V5)).toBe(readFileSync(join(V5, 'slhdsa-init.hex'), 'utf8').trim())
+    expect(toHex(SLHDSA_CDS_CORE_V5)).toBe(readFileSync(join(V5, 'slhdsa-cds-core.hex'), 'utf8').trim())
+    expect(toHex(SIGHASH_BUILDER)).toBe(readFileSync(join(V5, 'sighash-builder.hex'), 'utf8').trim())
+  })
+})
+
+describe('quantum vault v5 script — the 69-B router_b + the 62-B shell (byte-exact vs the upstream compile)', () => {
+  // The upstream check-verifier's dummy vault: the 2-leaf Merkle root over
+  // EMPTY pubkeys — fully derivable from the embedded modules (PROVENANCE.md).
+  const empty = new Uint8Array(0)
+  const dummyRoot = v5ParamBRoot(v5MainBranchHash(empty), v5EscapeBranchHash(empty))
+  const oracleRouter = readBin(V5, 'router-b-oracle.hex')
+  const oraclePrevout = readBin(V5, 'prevout-b-oracle.hex')
+  const ROUTER_B_SHA256 = 'd5eb83befa040bba95777fdb14d312999acd7a66daf2f9ba7d3632b3916f2172'
+
+  it('derives the upstream dummy root from the empty-key branch hashes', () => {
+    expect(toHex(dummyRoot)).toBe('4fad4e4298973e28033ce0d89d053fa143b924289c53e6b3f954191d95175baf')
+  })
+
+  it('buildRouterB reproduces the canonical 69-B router byte-exact', () => {
+    const router = buildRouterB(dummyRoot)
+    expect(router.length).toBe(69)
+    expect(toHex(router)).toBe(toHex(oracleRouter))
+    // the SHA-256 the canonical 62-B shell embeds as its leader_router_hash
+    expect(sha(router)).toBe(ROUTER_B_SHA256)
+  })
+
+  it('buildPrevoutB reproduces the canonical 62-B shell byte-exact (prefix ‖ SHA256(router_b) ‖ suffix)', () => {
+    const prevout = buildPrevoutB(buildRouterB(dummyRoot))
+    expect(prevout.length).toBe(62)
+    expect(toHex(prevout)).toBe(toHex(oraclePrevout))
+    expect(toHex(prevout.subarray(0, 6))).toBe(V5_SHELL_PREFIX_HEX)
+    expect(toHex(prevout.subarray(6, 38))).toBe(ROUTER_B_SHA256)
+    expect(toHex(prevout.subarray(38))).toBe(V5_SHELL_SUFFIX_HEX)
+  })
+
+  it('rejects malformed router/shell inputs', () => {
+    expect(() => buildRouterB(new Uint8Array(31))).toThrow(/paramBRoot must be 32 bytes/)
+    expect(() => buildPrevoutB(new Uint8Array(68))).toThrow(/routerB must be 69 bytes/)
+  })
+})
+
+describe('quantum vault v5 script — the Layer-3 spend_scripts', () => {
+  const mid = bin('ab'.repeat(32))
+  const secpPk = bin('03' + '11'.repeat(32))
+  const digest = bin('cd'.repeat(32))
+
+  it('buildCsCdsSpendScript assembles the 92-B Mode-1 spend_script byte-exact (F = 850)', () => {
+    const ss = buildCsCdsSpendScript({ mid, ht: 0x61, secpPk })
+    expect(ss.length).toBe(92)
+    expect(toHex(ss)).toBe(
+      '000252038088' // <0> <850> OP_NUM2BIN OP_EQUALVERIFY
+      + '20' + 'ab'.repeat(32) // <mid>
+      + '0161' // <ht>
+      + '21' + '03' + '11'.repeat(32) // <secp_pk>
+      + '0c' + toHex(CS_CDS_SIGHASH) // <cs_cds_sighash> (12 B -> 1-byte push)
+      + '5389538a' // <3> OP_DEFINE <3> OP_INVOKE
+    )
+  })
+
+  it('omits the filler check when F = 0 (the blank form)', () => {
+    const ss = buildCsCdsSpendScript({ mid, ht: 0x61, secpPk, fillerBytes: 0 })
+    expect(ss.length).toBe(86) // 92 - 6
+    expect(toHex(ss.subarray(0, 1))).toBe('20') // straight into the <mid> push
+  })
+
+  it('buildSighashBuilderSpendScript assembles the Mode-2 spend_script byte-exact (313 B at F = 850)', () => {
+    const ss = buildSighashBuilderSpendScript({ digest })
+    expect(ss.length).toBe(313)
+    expect(toHex(ss)).toBe(
+      '000252038088' // the filler check
+      + '4d' + '0e01' // OP_PUSHDATA2 <270 LE>
+      + toHex(SIGHASH_BUILDER)
+      + '20' + 'cd'.repeat(32) // <sighash_digest>
+      + '88' // OP_EQUALVERIFY
+    )
+  })
+
+  it('rejects malformed spend_script inputs', () => {
+    expect(() => buildCsCdsSpendScript({ mid: new Uint8Array(31), ht: 0x61, secpPk })).toThrow(/mid must be 32 bytes/)
+    expect(() => buildCsCdsSpendScript({ mid, ht: 0x61, secpPk: new Uint8Array(32) })).toThrow(/secpPk must be 33 bytes/)
+    expect(() => buildCsCdsSpendScript({ mid, ht: 256, secpPk })).toThrow(/ht must be a byte/)
+    expect(() => buildSighashBuilderSpendScript({ digest: new Uint8Array(31) })).toThrow(/digest must be 32 bytes/)
+  })
+})
+
+describe('quantum vault v5 script — the unlocking wire shapes', () => {
+  const mid = bin('ab'.repeat(32))
+  const secpPk = bin('03' + '11'.repeat(32))
+  const compoundPk = bin('02' + '22'.repeat(32) + '08' + '33'.repeat(32)) // secp33 ‖ 0x08 ‖ slh32
+  const escPk = bin('44'.repeat(32))
+  const dummyRoot = v5ParamBRoot(v5MainBranchHash(new Uint8Array(0)), v5EscapeBranchHash(new Uint8Array(0)))
+  const routerB = buildRouterB(dummyRoot)
+  const prevoutB = buildPrevoutB(routerB)
+  const spendScript = buildCsCdsSpendScript({ mid, ht: 0x61, secpPk })
+  const escSpendScript = buildCsCdsSpendScript({ mid, ht: 0x61, secpPk: bin('02' + '55'.repeat(32)) })
+  const compoundSig = Uint8Array.from([0x40, ...new Uint8Array(64), ...new Uint8Array(SLHDSA_SIG_SIZE)])
+  const escSig = new Uint8Array(SLHDSA_SIG_SIZE)
+  const escBranchHash = v5EscapeBranchHash(escPk)
+  const mainBranchHash = v5MainBranchHash(compoundPk)
+
+  it('buildV5HybridUnlockScript produces the upstream-pinned 9,780-B Mode-1 wire shape (F = 850)', () => {
+    const unlock = buildV5HybridUnlockScript({
+      secpTxSig: new Uint8Array(64),
+      compoundSig,
+      compoundPk,
+      spendScript,
+      escBranchHash,
+      routerB,
+      prevoutB,
+    })
+    // secp_tx_sig(65) + filler(853) + compound_sig(7924) + compound_pk(67)
+    // + spend_script(94: PUSHDATA1) + <1>(1) + esc_bh(33) + hybrid_cds(610)
+    // + router_b(70) + prevout_b(63) = 9,780 — the upstream's asserted size.
+    expect(unlock.length).toBe(9780)
+    // the stack order pins: the deepest push is the 64-B secp_tx_sig…
+    expect(unlock[0]).toBe(64)
+    // …and the LAST push is the 62-B shell (the P2SH redeem; 1-byte push 0x3e).
+    expect(toHex(unlock.subarray(unlock.length - 63))).toBe('3e' + toHex(prevoutB))
+  })
+
+  it('buildV5EscapeUnlockScript emits the ephemeral secp leg for Mode 1 and omits it for Mode 2', () => {
+    const mode1 = buildV5EscapeUnlockScript({
+      secpTxSig: new Uint8Array(64),
+      escSig,
+      escPk,
+      spendScript: escSpendScript,
+      mainBranchHash,
+      routerB,
+      prevoutB,
+    })
+    expect(mode1[0]).toBe(64) // deepest push = secp_tx_sig (Mode 1)
+    const mode2 = buildV5EscapeUnlockScript({
+      escSig,
+      escPk,
+      spendScript: escSpendScript,
+      mainBranchHash,
+      routerB,
+      prevoutB,
+    })
+    expect(mode2.length).toBe(mode1.length - 65) // exactly the secp_tx_sig push drops
+    expect(mode2[0]).toBe(0x4d) // deepest push = OP_PUSHDATA2 (the 850-B filler)
+  })
+
+  it('buildV5HybridUnlockScript omits the secp leg for the Mode-2 (sighash_builder) hybrid', () => {
+    const mode2Hybrid = buildV5HybridUnlockScript({
+      compoundSig,
+      compoundPk,
+      spendScript: buildSighashBuilderSpendScript({ digest: bin('cd'.repeat(32)) }),
+      escBranchHash,
+      routerB,
+      prevoutB,
+    })
+    expect(mode2Hybrid[0]).toBe(0x4d) // deepest push = the filler, no secp_tx_sig
+    // the secp_tx_sig push (65) drops; the 92-B Mode-1 spend_script push (93,
+    // 1-byte header) swaps for the 313-B Mode-2 form (315, PUSHDATA1 header).
+    expect(mode2Hybrid.length).toBe(9780 - 65 + 315 - 93)
+  })
+
+  it('rejects malformed unlock inputs (every leg length-pinned)', () => {
+    const base = { escSig, escPk, spendScript: escSpendScript, mainBranchHash, routerB, prevoutB }
+    expect(() => buildV5EscapeUnlockScript({ ...base, secpTxSig: new Uint8Array(63) })).toThrow(/secpTxSig must be 64 bytes/)
+    expect(() => buildV5EscapeUnlockScript({ ...base, escSig: new Uint8Array(7855) })).toThrow(`escSig must be ${SLHDSA_SIG_SIZE} bytes`)
+    expect(() => buildV5EscapeUnlockScript({ ...base, escPk: new Uint8Array(31) })).toThrow(/escPk must be 32 bytes/)
+    expect(() => buildV5EscapeUnlockScript({ ...base, mainBranchHash: new Uint8Array(31) })).toThrow(/mainBranchHash must be 32 bytes/)
+    expect(() => buildV5EscapeUnlockScript({ ...base, routerB: new Uint8Array(68) })).toThrow(/routerB must be 69 bytes/)
+    expect(() => buildV5EscapeUnlockScript({ ...base, prevoutB: new Uint8Array(61) })).toThrow(/prevoutB must be 62 bytes/)
+    const hy = { secpTxSig: new Uint8Array(64), compoundSig, compoundPk, spendScript, escBranchHash, routerB, prevoutB }
+    expect(() => buildV5HybridUnlockScript({ ...hy, secpTxSig: new Uint8Array(63) })).toThrow(/secpTxSig must be 64 bytes/)
+    expect(() => buildV5HybridUnlockScript({ ...hy, compoundSig: new Uint8Array(7921) })).toThrow(/compoundSig must be 0x40/)
+    expect(() => buildV5HybridUnlockScript({ ...hy, compoundSig: Uint8Array.from([0x41, ...new Uint8Array(7920)]) })).toThrow(/compoundSig must be 0x40/)
+    expect(() => buildV5HybridUnlockScript({ ...hy, compoundPk: new Uint8Array(65) })).toThrow(/compoundPk must be 66 bytes/)
+  })
+})
+
+describe('quantum vault — template detection (the rev3 -> v5 migration seam)', () => {
+  it('classifies a redeemScript by its template', () => {
+    const router = buildRouterB(v5ParamBRoot(v5MainBranchHash(new Uint8Array(0)), v5EscapeBranchHash(new Uint8Array(0))))
+    expect(detectVaultTemplate(buildPrevoutB(router))).toBe('v5')
+    expect(detectVaultTemplate(onchainRouter)).toBe('rev3') // the live mainnet vault's 317-B prevout_0
+    expect(detectVaultTemplate(new Uint8Array(62))).toBe(null) // 62 B but not the shell prefix
+    expect(detectVaultTemplate(new Uint8Array(0))).toBe(null)
+    expect(detectVaultTemplate(undefined)).toBe(null)
+  })
+})

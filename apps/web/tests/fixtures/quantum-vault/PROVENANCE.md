@@ -78,3 +78,49 @@ implementation must VERIFY the on-chain signatures (the oracles include real sig
 msg-hash triples — we cannot re-sign them without their secret keys, but a correct
 independent implementation must accept them). Specs resolve these files via
 `import.meta.url` — NEVER absolute paths (the pool-prover-pin precedent).
+
+---
+
+# THE v5 FIXTURES (added 2026-12-17 — the rev-5.0 port, Tranche 1)
+
+**What this is.** The canonical rev-5.0 template modules + the dummy-vault
+`router_b`/`prevout_b` compiles, as the byte-level ground truth for the v5 port
+(the 2026-12-14 owner's order; the full dossier:
+`docs/SESSION-HANDOFF-2026-12-14-PQVAULT-V5-UPGRADE.md`, the working map:
+`docs/PQVAULT-V5-MODULE-MAP.md`).
+
+**Where from.** The upstream SPEC repo `github.com/A60AB5450353F40E/pqcash`
+tag `rev5.0` (commit `824e181`), cloned at `/Workspace/apecsdev/pqcash`.
+The `.hex` files are the `walletTemplateToCompilerBCH` compilation of the
+upstream template `templates/pq-vault-v5-slhdsa-128s.template.json`, produced
+with OUR pinned `@bitauth/libauth` `3.1.0-next.8` and cross-verified against
+the upstream's own digest verifier
+(`templates/pq-vault-v5-slhdsa-128s.template.check.mjs` — exit PASS: every
+module SHA-256 equal, the shell byte-exact, routers at spec sizes, both module
+splits verified). Licensing: the rev5.0 readme itself declares MIT No
+Attribution (Last Edit 2026-12-14), on top of @mainnet_pat's public Dec-12
+grant; attribution lines stand.
+
+**The dummy vault.** `router-b-oracle.hex` / `prevout-b-oracle.hex` are the
+upstream check's dummy-parameter compile: `param_b_root` =
+`4fad4e4298973e28033ce0d89d053fa143b924289c53e6b3f954191d95175baf` — the
+2-leaf Merkle root over EMPTY pubkeys, i.e.
+`SHA256(SHA256(SHA256(hybrid_cds)‖SHA256('')) ‖ SHA256(SHA256(slhdsa_cds)‖SHA256('')))`
+(derived + verified 2026-12-17). `SHA256(router_b)` =
+`d5eb83befa040bba95777fdb14d312999acd7a66daf2f9ba7d3632b3916f2172` — the
+exact `leader_router_hash` the canonical 62-B shell embeds.
+
+## v5 file inventory
+
+- `v5/cs-cds-sighash.hex` — Mode 1's constant 12-B scriptCode gadget (Fn <3>).
+- `v5/hybrid-cds-prefix.hex` — the 36-B zero-OP_CHECKSIG hybrid CDS adapter.
+- `v5/slhdsa-init.hex` / `v5/slhdsa-cds-core.hex` — the optimized 253-B + 317-B
+  SLH-DSA verifier split (570-B 1-shot: init ‖ core).
+- `v5/sighash-builder.hex` — Mode 2's 270-B 'PQV-SH\x05\x00' zero-CS builder.
+- `v5/router-b-oracle.hex` — the 69-B Profile-B router (dummy root above).
+- `v5/prevout-b-oracle.hex` — the 62-B immutable shell (dummy vault).
+
+Usage: the v5 script builders must reproduce `router-b-oracle.hex` /
+`prevout-b-oracle.hex` byte-exactly from the pinned root, and every embedded
+module must hash-equal the upstream registry (MODULE_SHA256_V5 in
+`apps/web/src/lib/quantum-vault/script.js`).
