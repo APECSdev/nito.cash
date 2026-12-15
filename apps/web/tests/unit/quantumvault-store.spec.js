@@ -20,11 +20,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useStore, StoreCompatPlugin, ensureStoreFacade, getStoreFacade } from '@/store'
 import piniaPersist from 'pinia-plugin-persistedstate'
-import { QV_ESCAPE_FEE, QV_WITHDRAW_FEE } from '@/store/modules/quantumvault.js'
+import { QV_ESCAPE_FEE, QV_TEMPLATE, QV_V5_ESCAPE_FEE, QV_V5_WITHDRAW_FEE, QV_WITHDRAW_FEE } from '@/store/modules/quantumvault.js'
 
 /* ── The fake keyset (the derivation boundary mock) ── */
 
-const { deriveMock, fakeKeys, fakeKeysV1 } = vi.hoisted(() => {
+const { deriveMock, fakeKeys, fakeKeysV1, fakeKeysV5, fakeKeysV1V5 } = vi.hoisted(() => {
     const U = (n, fill) => Uint8Array.from({ length: n }, () => fill)
     const fakeKeys = {
         path: "m/20561'/145'/0'/100'/0'/0'",
@@ -42,9 +42,24 @@ const { deriveMock, fakeKeys, fakeKeysV1 } = vi.hoisted(() => {
         escPkHash: U(32, 0x0b),
         lockingType: 'p2sh20',
     }
+    /* The SAME keyset's v5 (rev-5.0) template params — the shared-keyset
+       property (only the script parameters differ). */
+    const fakeV5 = {
+        template: 'v5',
+        routerB: U(70, 0x0c),
+        prevoutB: U(63, 0x0d),
+        vaultLock: Uint8Array.from([0xa9, 0x14, ...U(20, 0x0e), 0x87]),
+        compoundPk: U(66, 0x09),
+        mainBranchHash: U(32, 0x0f),
+        escBranchHash: U(32, 0x10),
+        paramBRoot: U(32, 0x12),
+        lockingType: 'p2sh20',
+    }
+    const fakeKeysV5 = { ...fakeKeys, v5: fakeV5 }
     /* A SECOND keyset (account 1) — a distinct lock, the re-key target. */
     const fakeKeysV1 = { ...fakeKeys, vaultLock: Uint8Array.from([0xa9, 0x14, ...U(20, 0x11), 0x87]) }
-    return { deriveMock: vi.fn(() => fakeKeys), fakeKeys, fakeKeysV1 }
+    const fakeKeysV1V5 = { ...fakeKeysV1, v5: { ...fakeV5, vaultLock: Uint8Array.from([0xa9, 0x14, ...U(20, 0x13), 0x87]) } }
+    return { deriveMock: vi.fn(() => fakeKeys), fakeKeys, fakeKeysV1, fakeKeysV5, fakeKeysV1V5 }
 })
 
 vi.mock('@/lib/quantum-vault/derivation.js', () => ({
@@ -53,7 +68,7 @@ vi.mock('@/lib/quantum-vault/derivation.js', () => ({
 
 /* ── The tx-builder boundary mock ── */
 
-const { verifyGate, fundMock, withdrawMock, escapeMock } = vi.hoisted(() => ({
+const { verifyGate, fundMock, withdrawMock, escapeMock, withdrawV5Mock, escapeV5Mock } = vi.hoisted(() => ({
     verifyGate: vi.fn(() => true),
     fundMock: vi.fn(async () => ({
         transaction: { version: 2, locktime: 0, inputs: [{ unlockingBytecode: new Uint8Array(1) }], outputs: [] },
@@ -61,12 +76,16 @@ const { verifyGate, fundMock, withdrawMock, escapeMock } = vi.hoisted(() => ({
     })),
     withdrawMock: vi.fn(async () => ({ transaction: {}, sourceOutputs: [{ lockingBytecode: new Uint8Array(23), valueSatoshis: 60000n }] })),
     escapeMock: vi.fn(async () => ({ transaction: {}, sourceOutputs: [{ lockingBytecode: new Uint8Array(23), valueSatoshis: 60000n }] })),
+    withdrawV5Mock: vi.fn(async () => ({ transaction: {}, sourceOutputs: [{ lockingBytecode: new Uint8Array(23), valueSatoshis: 60000n }] })),
+    escapeV5Mock: vi.fn(async () => ({ transaction: {}, sourceOutputs: [{ lockingBytecode: new Uint8Array(23), valueSatoshis: 60000n }] })),
 }))
 
 vi.mock('@/lib/quantum-vault/vault-tx.js', () => ({
     buildVaultFundTx: (...a) => fundMock(...a),
     buildVaultWithdrawTx: (...a) => withdrawMock(...a),
     buildVaultEscapeTx: (...a) => escapeMock(...a),
+    buildVaultWithdrawTxV5: (...a) => withdrawV5Mock(...a),
+    buildVaultEscapeTxV5: (...a) => escapeV5Mock(...a),
     verifyVaultSpend: (...a) => verifyGate(...a),
     /* A FAITHFUL stub of the Fulcrum->libauth normalization (the real one is
        vector-pinned in quantum-vault-tx.spec.js — the store flows only need
@@ -104,6 +123,14 @@ vi.mock('@/lib/bch/crypto.js', async (importOriginal) => ({
     ...(await importOriginal()),
     encodeTransactionToHex: vi.fn(() => '00ffdead'),
 }))
+
+/* The rev-3.0 lock's Electrum scripthash (the store's own math — sha256 of
+   the lock, byte-reversed) for the scan-probe test's per-lock mocking. */
+import { instantiateSha256 } from '@bitauth/libauth'
+const rev3Scripthash = async () => {
+    const sha256 = await instantiateSha256()
+    return [...sha256.hash(fakeKeys.vaultLock)].reverse().map((b) => b.toString(16).padStart(2, '0')).join('')
+}
 
 /* ── The real store (the repo's standard facade pattern) ── */
 
@@ -448,6 +475,171 @@ describe('store/modules/quantumvault — the Quantum Vault session', () => {
     it('the live-measured fee constants are pinned (the byte-oracle economics)', () => {
         expect(QV_WITHDRAW_FEE).toBe(11542)
         expect(QV_ESCAPE_FEE).toBe(11519)
+    })
+
+    /* ── v5: the template flag + the scan-probe binding + the template
+       dispatch (the rev-5.0 port — the flag stays 'rev3' until the chipnet
+       acceptance; the finance-rail discipline). ───────────────────── */
+
+    it('the template flag stays rev-3.0 + the v5 fees are pinned (the byte-oracle)', () => {
+        /* The ONE-constant release rule: QV_TEMPLATE flips to 'v5' only in
+           the release commit AFTER the chipnet acceptance. */
+        expect(QV_TEMPLATE).toBe('rev3')
+        /* The v5 byte-oracle: the 9,780-B hybrid unlock in its 9,895-B
+           1-in/2-out tx; the 9,644-B escape in its 9,727-B 1-in/1-out —
+           both at the 1.15 sat/B rate the rev-3.0 constants measured. */
+        expect(QV_V5_WITHDRAW_FEE).toBe(11380)
+        expect(QV_V5_ESCAPE_FEE).toBe(11187)
+    })
+
+    it('init binds the flag template\'s params (rev3 by default; the v5 params ride in keys.v5)', async () => {
+        deriveMock.mockImplementation(() => fakeKeysV5)
+        await seedVault()
+        const state = facade().state.quantumvault
+        expect(state.template).toBe('rev3')
+        expect(state.params.router).toBeTruthy()
+        expect(state.params.routerB).toBeUndefined()
+        /* The shared-keyset property: the v5 params rode the SAME
+           derivation (no second SLH keygen pass). */
+        expect(state.keys.v5.routerB).toBeTruthy()
+        expect(state.keys.v5.vaultLock).not.toEqual(state.params.vaultLock)
+    })
+
+    it('the scan probe: an empty scan at the flag\'s lock binds the session to the OTHER template\'s funded lock', async () => {
+        deriveMock.mockImplementation(() => fakeKeysV5)
+        await seedVault()
+        /* The flag's (rev3) lock scans EMPTY; the v5 lock holds funds. The
+           scripthash call order: the rev3 lock first, then the probe. */
+        cluster.request.mockImplementation(async (method, scripthash) => {
+            const rev3Hash = await rev3Scripthash()
+            if (scripthash === rev3Hash) return []
+            return [{ tx_hash: 'v5-in', tx_pos: 0, value: 40000, height: 900 }]
+        })
+
+        const utxos = await facade().dispatch('quantumvault/scanVaultUtxos')
+
+        expect(utxos).toEqual([{ txid: 'v5-in', vout: 0, satoshis: 40000, height: 900 }])
+        const state = facade().state.quantumvault
+        /* The session BOUND to v5 — the migration seam (a rev-3.0 vault
+           stays spendable after a future flag flip, and vice versa). */
+        expect(state.template).toBe('v5')
+        expect(state.params.routerB).toBeTruthy()
+        expect(state.params.vaultLock).toEqual(fakeKeysV5.v5.vaultLock)
+        expect(facade().getters['quantumvault/vaultTemplate']).toBe('v5')
+    })
+
+    it('a v5 session withdraws through the v5 wire (the router_b/prevout_b shell + the v5 fee)', async () => {
+        deriveMock.mockImplementation(() => fakeKeysV5)
+        await seedVault()
+        facade().commit('quantumvault/SET_TEMPLATE', {
+            template: 'v5',
+            params: fakeKeysV5.v5,
+        })
+        seedUtxos([{ txid: 'v5-a', vout: 0, satoshis: 60000, height: 900 }])
+
+        await facade().dispatch('quantumvault/withdraw', { satoshis: 20000, recipientAddress: RECIPIENT })
+
+        /* The rev-3.0 builder was NOT called. */
+        expect(withdrawMock).not.toHaveBeenCalled()
+        const [args] = withdrawV5Mock.mock.calls[0]
+        expect(args.routerB).toEqual(fakeKeysV5.v5.routerB)
+        expect(args.prevoutB).toEqual(fakeKeysV5.v5.prevoutB)
+        expect(args.vaultUtxo.lockingBytecode).toEqual(fakeKeysV5.v5.vaultLock)
+        /* The re-vaulted remainder carries the V5 byte-oracle fee. */
+        expect(args.outputs[1].satoshis).toBe(60000 - 20000 - QV_V5_WITHDRAW_FEE)
+        expect(verifyGate).toHaveBeenCalled()
+        expect(cluster.broadcast).toHaveBeenCalledWith('00ffdead')
+    })
+
+    it('a v5 escape sweeps a HOLDING whole (sats AND payload to the recipient — the token-aware Mode-1 path)', async () => {
+        deriveMock.mockImplementation(() => fakeKeysV5)
+        await seedVault()
+        facade().commit('quantumvault/SET_TEMPLATE', {
+            template: 'v5',
+            params: fakeKeysV5.v5,
+        })
+        seedUtxos([{ txid: 'v5-bch', vout: 0, satoshis: 12000, height: 900 }])
+        facade().commit('quantumvault/SET_HOLDINGS', [{
+            txid: 'v5-tok',
+            vout: 1,
+            satoshis: 40000,
+            height: 900,
+            categoryHex: 'ab'.repeat(32),
+            amount: 4321n,
+            token: { category: Uint8Array.from({ length: 32 }, () => 0xab), amount: 4321n },
+            nft: null,
+        }])
+
+        await facade().dispatch('quantumvault/escape', {
+            recipientAddress: RECIPIENT,
+            holdingTxid: 'v5-tok',
+            holdingVout: 1,
+        })
+
+        expect(escapeMock).not.toHaveBeenCalled()
+        const [args] = escapeV5Mock.mock.calls[0]
+        expect(args.vaultUtxo.token.amount).toBe(4321n)
+        expect(args.routerB).toEqual(fakeKeysV5.v5.routerB)
+        /* The WHOLE exit: the payout carries sats AND the payload. */
+        expect(args.outputs[0].satoshis).toBe(40000 - QV_V5_ESCAPE_FEE)
+        expect(args.outputs[0].token.amount).toBe(4321n)
+        expect(verifyGate).toHaveBeenCalled()
+        expect(cluster.broadcast).toHaveBeenCalledWith('00ffdead')
+    })
+
+    it('a rev3 session still refuses a holdings escape honestly (the token-blind upstream rail)', async () => {
+        await seedVault()
+        seedUtxos([{ txid: 'bch-a', vout: 0, satoshis: 12000, height: 900 }])
+        facade().commit('quantumvault/SET_HOLDINGS', [{
+            txid: 'tok-a',
+            vout: 0,
+            satoshis: 40000,
+            height: 900,
+            categoryHex: 'ab'.repeat(32),
+            amount: 7n,
+            token: { category: Uint8Array.from({ length: 32 }, () => 0xab), amount: 7n },
+            nft: null,
+        }])
+
+        await expect(facade().dispatch('quantumvault/escape', {
+            recipientAddress: RECIPIENT,
+            holdingTxid: 'tok-a',
+            holdingVout: 0,
+        })).rejects.toThrow(/token-blind/)
+        expect(escapeMock).not.toHaveBeenCalled()
+        expect(escapeV5Mock).not.toHaveBeenCalled()
+        expect(cluster.broadcast).not.toHaveBeenCalled()
+    })
+
+    it('a v5 re-key sweeps through the v5 wire but lands the funds at the FLAG template\'s next lock (the migration seam)', async () => {
+        /* The session is v5-bound (a pre-flip acceptance vault); the flag is
+           still rev3 — the sweeps spend through the v5 builders but the
+           next index's lock is the flag's (pre-flip: rev3; post-flip: v5 —
+           the old vault migrates across the template boundary). */
+        deriveMock.mockImplementation((args) => args?.account === 1 ? fakeKeysV1V5 : fakeKeysV5)
+        await seedVault()
+        facade().commit('quantumvault/SET_TEMPLATE', {
+            template: 'v5',
+            params: fakeKeysV5.v5,
+        })
+        /* The scan inside the re-key finds the vault UTXO at the session's
+           (v5) lock — seeded through the cluster mock (the re-key always
+           re-scans first, never a stale list). */
+        cluster.request.mockImplementation(async () => [
+            { tx_hash: 'v5-a', tx_pos: 0, value: 60000, height: 900 },
+        ])
+
+        await facade().dispatch('quantumvault/rekey')
+
+        expect(withdrawMock).not.toHaveBeenCalled()
+        const [args] = withdrawV5Mock.mock.calls[0]
+        expect(args.routerB).toEqual(fakeKeysV5.v5.routerB)
+        /* The sweep's output lock is the NEXT index's FLAG-template lock. */
+        expect(args.outputs[0].lockingBytecode).toEqual(fakeKeysV1.vaultLock)
+        /* The v5 fee rode the sweep. */
+        expect(args.outputs[0].satoshis).toBe(60000 - QV_V5_WITHDRAW_FEE)
+        expect(verifyGate).toHaveBeenCalled()
+        expect(cluster.broadcast).toHaveBeenCalledWith('00ffdead')
     })
 
     /* ── v2: the CashToken holdings flows ──────────────────────────────── */

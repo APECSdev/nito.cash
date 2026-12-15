@@ -286,7 +286,7 @@
                 </div>
 
                 <p class="mt-[6px] text-[11px] leading-[16px] text-fg-muted">
-                    Fee: {{ withdrawFee }} sats (mainnet-measured) &middot; the PQ signature takes ~10-20 s in-browser.
+                    Fee: {{ withdrawFee }} sats ({{ isV5 ? 'byte-oracle on the v5 wire' : 'mainnet-measured' }}) &middot; the PQ signature takes ~10-20 s in-browser.
                     <span v-if="holdingsList.length > 0">A token target re-vaults its full payload with the remainder.</span>
                 </p>
             </div>
@@ -302,6 +302,21 @@
                 </p>
 
                 <div class="mt-[8px] flex flex-wrap items-end gap-[8px]">
+                    <!-- v5 only: the Mode-1 escape is token-aware (the
+                         ephemeral-key path) — a holding sweeps sats AND
+                         payload WHOLE. rev-3.0 keeps no picker here (its
+                         escape is token-blind; holdings exit via the
+                         hybrid withdrawal). -->
+                    <label v-if="isV5 && holdingsList.length > 0" class="flex flex-col gap-[4px]">
+                        <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-fg-muted">Sweep target</span>
+                        <select v-model="escapeTarget" class="input-base w-[170px]">
+                            <option value="bch">BCH (largest UTXO)</option>
+                            <option v-for="holding of holdingsList" :key="holding.txid + ':' + holding.vout" :value="holding.txid + ':' + holding.vout">
+                                {{ shortCategory(holding.categoryHex) }} ({{ holding.amount.toString() }})
+                            </option>
+                        </select>
+                    </label>
+
                     <label class="flex min-w-0 flex-1 flex-col gap-[4px]">
                         <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-fg-muted">Recipient</span>
                         <input
@@ -320,9 +335,14 @@
                 </div>
 
                 <p class="mt-[6px] text-[11px] leading-[16px] text-fg-muted">
-                    Fee: {{ escapeFee }} sats (mainnet-measured) &middot; sweeps the largest vault UTXO (balance &minus; fee).
-                    BCH only — the escape's on-chain commitment builder is token-blind, so token holdings exit through the
-                    hybrid withdrawal instead.
+                    Fee: {{ escapeFee }} sats ({{ isV5 ? 'byte-oracle on the v5 wire' : 'mainnet-measured' }}) &middot; sweeps the largest vault UTXO (balance &minus; fee).
+                    <template v-if="isV5">
+                        Token-aware — the v5 escape sweeps a holding's sats AND payload whole (the ephemeral-key Q-Day path).
+                    </template>
+                    <template v-else>
+                        BCH only — the escape's on-chain commitment builder is token-blind, so token holdings exit through the
+                        hybrid withdrawal instead.
+                    </template>
                 </p>
             </div>
 
@@ -351,7 +371,7 @@
                 </div>
 
                 <p class="mt-[6px] text-[11px] leading-[16px] text-fg-muted">
-                    Fee: {{ withdrawFee }} sats per swept UTXO (mainnet-measured) &middot; the sweep spends one
+                    Fee: {{ withdrawFee }} sats per swept UTXO ({{ isV5 ? 'byte-oracle on the v5 wire' : 'mainnet-measured' }}) &middot; the sweep spends one
                     two-lock withdrawal per vault UTXO, payloads riding — vault #{{ accountIndex }} ends empty
                     and this panel switches to #{{ accountIndex + 1 }}. A failed sweep is resumable: re-run it.
                 </p>
@@ -378,7 +398,7 @@
                 </div>
 
                 <div class="mt-[8px] flex flex-col gap-[6px] text-[11px] leading-[15px]">
-                    <div v-for="row of facts" :key="row.k" class="flex gap-[10px]">
+                    <div v-for="row of factRows" :key="row.k" class="flex gap-[10px]">
                         <div class="w-[86px] shrink-0 font-semibold">{{ row.k }}</div>
                         <div class="min-w-0 flex-1 text-fg-muted">{{ row.v }}</div>
                     </div>
@@ -416,8 +436,13 @@ import { mapActions, mapState } from 'vuex'
 /* Import components. */
 import { Button } from '@/components'
 
-/* The live-measured fee constants (the byte-oracle economics). */
-import { QV_ESCAPE_FEE, QV_WITHDRAW_FEE } from '@/store/modules/quantumvault.js'
+/* The fee constants (the byte-oracle economics — template-split). */
+import {
+    QV_ESCAPE_FEE,
+    QV_V5_ESCAPE_FEE,
+    QV_V5_WITHDRAW_FEE,
+    QV_WITHDRAW_FEE,
+} from '@/store/modules/quantumvault.js'
 
 export default {
     components: {
@@ -436,24 +461,18 @@ export default {
             depositTokenCategory: '',
             /* 'bch' = the largest tokenless UTXO, or 'txid:vout' = a holding. */
             withdrawTarget: 'bch',
+            /* The v5 escape's target (same convention — only rendered when
+               the session is v5 AND holdings exist). */
+            escapeTarget: 'bch',
 
-            /* The vault record (the REAL product figures). */
+            /* The vault record (the REAL product figures) — the Costs row is
+               template-bound (the computed factRows swaps it). */
             facts: [
                 { k: 'Scheme', v: "100' — Universal Hybrid + Q-Day Escape (live on mainnet)" },
                 { k: 'PQ key', v: 'SLH-DSA-SHA2-128s (FIPS 205) · stateless · 32-B public key · 7,856-B signature · SHA-256 only' },
                 { k: 'Locks', v: "Withdraw = Schnorr AND SLH-DSA · Escape = SLH-DSA only (hidden until used)" },
                 { k: 'Derivation', v: "m/20561'/coin'/account'/100'/0'/index'/leg' — hardened-only, from your wallet's own seed" },
                 { k: 'Format', v: 'P2SH20 · every spend VM-gated on BCH_2026_05 before broadcast' },
-                { k: 'Costs', v: '11,542 sats per withdrawal · 11,519 per escape (~1.15 sat/B, mainnet-measured)' },
-            ],
-
-            /* What the vault does NOT give you (yet). */
-            boundaries: [
-                "The escape key is HIDDEN until used — an escape spend reveals it. Use the normal two-lock withdrawal whenever you can.",
-                'SLH-DSA is stateless: there is no signature counter to lose, and reuse/restores are safe.',
-                'The PQ signature is 7,856 B of hash-tree math — a spend takes ~10-20 s in-browser.',
-                'One vault UTXO per action (largest first) — repeat the action for multiple deposits.',
-                'CashTokens in the vault are held as vault holdings — moved out through the hybrid withdrawal (the escape is token-blind); NFT-carrying deposits are refused, never burned.',
             ],
         }
     },
@@ -493,12 +512,49 @@ export default {
             return Number.isInteger(sats) && sats >= 546 ? sats : null
         },
 
-        /* The fee lines. */
+        /* The session's template binding (the flag's default or the
+           scan-probed one — drives the fees + the copy below). */
+        isV5() {
+            return this.$store.getters['quantumvault/vaultTemplate'] === 'v5'
+        },
+
+        /* The fee lines (template-split: the rev-3.0 constants are
+           live-measured on mainnet; the v5 constants are the byte-oracle
+           over the v5 wire shapes). */
         withdrawFee() {
-            return QV_WITHDRAW_FEE
+            return this.isV5 ? QV_V5_WITHDRAW_FEE : QV_WITHDRAW_FEE
         },
         escapeFee() {
-            return QV_ESCAPE_FEE
+            return this.isV5 ? QV_V5_ESCAPE_FEE : QV_ESCAPE_FEE
+        },
+
+        /* The vault record's rows — the Costs row is template-bound. */
+        factRows() {
+            return [
+                ...this.facts,
+                {
+                    k: 'Costs',
+                    v: this.isV5
+                        ? `${QV_V5_WITHDRAW_FEE.toLocaleString('en-US')} sats per withdrawal · ${QV_V5_ESCAPE_FEE.toLocaleString('en-US')} per escape (byte-oracle on the v5 wire shapes, ~1.15 sat/B)`
+                        : `${QV_WITHDRAW_FEE.toLocaleString('en-US')} sats per withdrawal · ${QV_ESCAPE_FEE.toLocaleString('en-US')} per escape (~1.15 sat/B, mainnet-measured)`,
+                },
+            ]
+        },
+
+        /* What the vault does NOT give you (yet) — the token leg is
+           template-split: rev-3.0's escape is token-blind (the honest
+           pointer to the hybrid withdrawal); v5's Mode-1 escape is
+           token-aware (holdings sweep whole through it too). */
+        boundaries() {
+            return [
+                "The escape key is HIDDEN until used — an escape spend reveals it. Use the normal two-lock withdrawal whenever you can.",
+                'SLH-DSA is stateless: there is no signature counter to lose, and reuse/restores are safe.',
+                'The PQ signature is 7,856 B of hash-tree math — a spend takes ~10-20 s in-browser.',
+                'One vault UTXO per action (largest first) — repeat the action for multiple deposits.',
+                this.isV5
+                    ? 'CashTokens in the vault are held as vault holdings — they exit WHOLE through the hybrid withdrawal OR the token-aware v5 escape; NFT-carrying deposits are refused, never burned.'
+                    : 'CashTokens in the vault are held as vault holdings — moved out through the hybrid withdrawal (the escape is token-blind); NFT-carrying deposits are refused, never burned.',
+            ]
         },
 
         /* v2: the vault's token holdings (the grouped display rows + the
@@ -607,15 +663,22 @@ export default {
         },
 
         /**
-         * The Q-Day escape — the mapped store action.
+         * The Q-Day escape — the mapped store action. v5 only: a holding
+         * target sweeps sats AND payload whole (the token-aware Mode-1
+         * path); rev-3.0 stays BCH-only (the honest refusal lives in the
+         * store action).
          */
         async handleEscape() {
             if (!this.escapeTo) {
                 return
             }
-            /* See handleCreate — the store already displayed the error. The
-               escape is BCH-only (token-blind upstream) — holdings exit via
-               the hybrid withdrawal. */
+            /* See handleCreate — the store already displayed the error. */
+            if (this.isV5 && this.escapeTarget !== 'bch') {
+                const [holdingTxid, vout] = this.escapeTarget.split(':')
+                const holdingVout = Number.parseInt(vout, 10)
+                await this.escape({ recipientAddress: this.escapeTo, holdingTxid, holdingVout }).catch(() => {})
+                return
+            }
             await this.escape({ recipientAddress: this.escapeTo }).catch(() => {})
         },
 

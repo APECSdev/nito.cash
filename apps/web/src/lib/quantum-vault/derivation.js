@@ -27,7 +27,7 @@
 
 import { derivePath, hdNodeFromEntropy } from '@/lib/bch/crypto.js'
 import { SLHDSA_SEED_SIZE, slhKeygenSeeded } from './slhdsa128s.js'
-import { deriveVaultParams } from './vault-tx.js'
+import { deriveVaultParams, deriveVaultParamsV5 } from './vault-tx.js'
 
 /* The scheme-100' path components (the upstream registry: 100' = the
    recommended default — the (secp AND SLH) OR SLH-escape hybrid). */
@@ -117,6 +117,9 @@ export const deriveVaultLegNodes = ({ entropyHex, network = 'mainnet', account =
  *   slhSecretKey/slhPublicKey     — the PQ main leg
  *   escSlhSecretKey/escSlhPublicKey — the HIDDEN Q-Day escape leg
  *   router/vaultLock/compoundPk/compoundPkHash/escPkHash — deriveVaultParams
+ *   v5 (the rev-5.0 template params: routerB/prevoutB/vaultLock — the
+ *       SAME keyset, only the script parameters differ; see
+ *       deriveVaultParamsV5 in vault-tx.js)
  *
  * The secret keys NEVER leave RAM (the session-only store module holds them;
  * nothing key-shaped persists).
@@ -135,6 +138,16 @@ export const deriveQuantumVaultKeys = ({ entropyHex, network = 'mainnet', accoun
         escSlhPublicKey: slhEsc.publicKey,
     })
 
+    /* The rev-5.0 template (v5) rides the SAME keyset — the 2 SLH keygens
+       are shared; only the on-chain script parameters differ (the Profile-B
+       router_b/prevout_b shell, P2SH20 of hash256(prevout_b)). Additive:
+       the top-level spread stays the rev-3.0 shape the live vaults use. */
+    const v5 = deriveVaultParamsV5({
+        secpPublicKey: legs.secp.publicKey,
+        slhPublicKey: slhMain.publicKey,
+        escSlhPublicKey: slhEsc.publicKey,
+    })
+
     return {
         path: legs.path,
         network: legs.network,
@@ -145,5 +158,6 @@ export const deriveQuantumVaultKeys = ({ entropyHex, network = 'mainnet', accoun
         escSlhSecretKey: slhEsc.secretKey,
         escSlhPublicKey: slhEsc.publicKey,
         ...params,
+        v5,
     }
 }

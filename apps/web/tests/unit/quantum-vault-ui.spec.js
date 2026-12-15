@@ -44,7 +44,7 @@ vi.mock('@/lib/quantum-vault/derivation.js', () => ({
     deriveQuantumVaultKeys: (...a) => deriveMock(...a),
 }))
 
-const { verifyGate, fundMock, withdrawMock, escapeMock } = vi.hoisted(() => ({
+const { verifyGate, fundMock, withdrawMock, escapeMock, withdrawV5Mock, escapeV5Mock } = vi.hoisted(() => ({
     verifyGate: vi.fn(() => true),
     fundMock: vi.fn(async () => ({
         transaction: { version: 2, locktime: 0, inputs: [{ unlockingBytecode: new Uint8Array(1) }], outputs: [] },
@@ -52,12 +52,16 @@ const { verifyGate, fundMock, withdrawMock, escapeMock } = vi.hoisted(() => ({
     })),
     withdrawMock: vi.fn(async () => ({ transaction: {}, sourceOutputs: [{}] })),
     escapeMock: vi.fn(async () => ({ transaction: {}, sourceOutputs: [{}] })),
+    withdrawV5Mock: vi.fn(async () => ({ transaction: {}, sourceOutputs: [{}] })),
+    escapeV5Mock: vi.fn(async () => ({ transaction: {}, sourceOutputs: [{}] })),
 }))
 
 vi.mock('@/lib/quantum-vault/vault-tx.js', () => ({
     buildVaultFundTx: (...a) => fundMock(...a),
     buildVaultWithdrawTx: (...a) => withdrawMock(...a),
     buildVaultEscapeTx: (...a) => escapeMock(...a),
+    buildVaultWithdrawTxV5: (...a) => withdrawV5Mock(...a),
+    buildVaultEscapeTxV5: (...a) => escapeV5Mock(...a),
     verifyVaultSpend: (...a) => verifyGate(...a),
     tokenFromFulcrum: (tokenData) => {
         if (!tokenData || typeof tokenData.category !== 'string') throw new Error(`vault-tx: malformed token_data: ${JSON.stringify(tokenData)}`)
@@ -392,6 +396,41 @@ describe('views/Concierge/Desk/QuantumVault — the LIVE vault panel', () => {
         const vaultLock = getStoreFacade().state.quantumvault.params.vaultLock
         const [vaultOut] = fundArgs.outputs.filter((o) => o.lockingBytecode === vaultLock)
         expect(vaultOut.token.amount).toBe(700n)
+    })
+
+    it('renders the v5 template copy when the session binds v5 (the token-aware escape + the byte-oracle fees)', async () => {
+        cluster.request.mockImplementation(async () => [
+            { tx_hash: 'vault-bch', tx_pos: 0, value: 50000, height: 800 },
+            { tx_hash: 'v5-tok', tx_pos: 1, value: 40000, height: 800, token_data: { category: 'ab'.repeat(32), amount: '77' } },
+        ])
+        const wrapper = await mountPanel()
+
+        /* Bind the session to v5 (the scan-probe path in the store suite;
+           here the template mutation directly). */
+        getStoreFacade().commit('quantumvault/SET_TEMPLATE', {
+            template: 'v5',
+            params: {
+                template: 'v5',
+                routerB: new Uint8Array(70),
+                prevoutB: new Uint8Array(63),
+                vaultLock: Uint8Array.from([0xa9, 0x14, ...new Uint8Array(20), 0x87]),
+                lockingType: 'p2sh20',
+            },
+        })
+        await wrapper.vm.$nextTick()
+
+        const text = wrapper.text()
+        /* The v5 fee lines (the byte-oracle) + the token-aware copy. */
+        expect(text).toContain('Fee: 11380 sats')
+        expect(text).toContain('Fee: 11187 sats')
+        expect(text).toContain('11,380 sats per withdrawal')
+        expect(text).toContain('Token-aware')
+        expect(text).toContain('ephemeral-key Q-Day path')
+        expect(text).toContain('they exit WHOLE through the hybrid withdrawal OR the token-aware v5 escape')
+        /* The rev-3.0 token-blind copy is GONE in a v5 session. */
+        expect(text).not.toContain('token-blind')
+        /* The escape card gains the sweep-target picker (v5 + holdings). */
+        expect(wrapper.findAll('select').length).toBe(2)
     })
 
     it('disables the action buttons while the store is busy', async () => {

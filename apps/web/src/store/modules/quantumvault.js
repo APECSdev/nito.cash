@@ -34,12 +34,13 @@
 //                     recomputation — the hybrid branch is token-agnostic).
 //                     The plain BCH withdrawal stays TOKENLESS-ONLY.
 //   escape           — the pure-PQ Q-Day sweep (SLH only, 0 SigChecks) —
-//                     BCH ONLY, honestly: the escape's pinned on-chain
-//                     'HYB-MIG' commitment builder recomputes a digest over
-//                     the whole tx and is TOKEN-BLIND (measured: the builder
-//                     aborts on token-bearing sources, the digest pin fails)
-//                     — a holdings target is REFUSED with the honest
-//                     pointer to the hybrid withdrawal. NEVER a silent burn.
+//                     TEMPLATE-SPLIT: on rev-3.0 the escape is BCH ONLY,
+//                     honestly (the pinned 'HYB-MIG' commitment builder is
+//                     TOKEN-BLIND — a holdings target is REFUSED with the
+//                     honest pointer to the hybrid withdrawal, never a
+//                     silent burn); on v5 (rev-5.0) the Mode-1 escape is
+//                     TOKEN-AWARE (the ephemeral-key path) — a holdings
+//                     target sweeps satoshis AND payload WHOLE.
 //   rekey            — v2: the post-escape hygiene flow. Derives the vault
 //                     at the NEXT account index (a fresh keyset + lock, the
 //                     same 24-word seed) and sweeps EVERY UTXO + token
@@ -64,8 +65,10 @@ import { getCluster } from '@/lib/bch/provider.js'
 import { deriveQuantumVaultKeys } from '@/lib/quantum-vault/derivation.js'
 import {
     buildVaultEscapeTx,
+    buildVaultEscapeTxV5,
     buildVaultFundTx,
     buildVaultWithdrawTx,
+    buildVaultWithdrawTxV5,
     verifyVaultSpend,
     tokenFromFulcrum,
 } from '@/lib/quantum-vault/vault-tx.js'
@@ -73,6 +76,22 @@ import {
 /* The live-measured vault spend fees (see the module header). */
 export const QV_WITHDRAW_FEE = 11542
 export const QV_ESCAPE_FEE = 11519
+
+/* The vault template flag — the finance-rail discipline: the product stays
+   on the rev-3.0 template (the live mainnet + chipnet vaults) until the v5
+   chipnet acceptance lands; the flip to 'v5' is the ONE-constant release
+   commit (never runtime flippable). The session BOUNDS to whichever
+   template's lock actually holds the account index's funds (the scan probe
+   below) — a pre-flip rev-3.0 vault stays spendable after the flip. */
+export const QV_TEMPLATE = 'rev3'
+
+/* The v5 fees — the byte-oracle over the v5 wire shapes at the same 1.15
+   sat/B rate the rev-3.0 constants were live-measured at: the 9,780-B
+   hybrid unlock in its 9,895-B 1-in/2-out tx = 11,380; the 9,644-B Mode-1
+   escape in its 9,727-B 1-in/1-out tx = 11,187. Refined to the live
+   measurement at the flag-flip commit (the chipnet acceptance broadcasts). */
+export const QV_V5_WITHDRAW_FEE = 11380
+export const QV_V5_ESCAPE_FEE = 11187
 
 /* The standard BCH dust threshold (a vault output below this is unspendable). */
 const DUST = 546
@@ -97,11 +116,34 @@ const vaultScripthash = async (lockingBytecode) => {
     return [...hash].reverse().map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+/* The public script params of a keyset's template: the rev-3.0 top level
+   (router/vaultLock/…) or the v5 set under keys.v5 (routerB/prevoutB/…).
+   The SAME keyset feeds BOTH — only the on-chain script differs. */
+const paramsForTemplate = (keys, template) => {
+    if (template === 'v5') {
+        return keys.v5
+    }
+    return {
+        router: keys.router,
+        vaultLock: keys.vaultLock,
+        compoundPk: keys.compoundPk,
+        compoundPkHash: keys.compoundPkHash,
+        escPkHash: keys.escPkHash,
+        lockingType: keys.lockingType,
+    }
+}
+
 const state = () => ({
-    /* RAM-ONLY: the full derived keyset (see deriveQuantumVaultKeys). */
+    /* RAM-ONLY: the full derived keyset (see deriveQuantumVaultKeys — carries
+       BOTH templates' script params under `v5`; the top level is rev-3.0). */
     keys: null,
-    /* The public script parameters (router/vaultLock/compoundPk/…). */
+    /* The public script parameters (router/vaultLock/compoundPk/…) of the
+       ACTIVE template (the flag's, or the scan-probed binding). */
     params: null,
+    /* The session's template binding: 'rev3' | 'v5' — the flag's default,
+       rebound by the scan probe when the OTHER template's lock holds the
+       index's funds (the migration seam). */
+    template: null,
     /* The network + seed fingerprint the keys were derived for, + the
        vault's account index (v2: the m/20561'/coin'/ACCOUNT'/100' multiplier
        — each index is a distinct vault; re-key walks it forward). */
@@ -121,17 +163,17 @@ const state = () => ({
 const mutations = {
     SET_KEYS(state, keys) {
         state.keys = keys
-        state.params = {
-            router: keys.router,
-            vaultLock: keys.vaultLock,
-            compoundPk: keys.compoundPk,
-            compoundPkHash: keys.compoundPkHash,
-            escPkHash: keys.escPkHash,
-            lockingType: keys.lockingType,
-        }
         state.network = keys.network
         state.seedFingerprint = keys.seedFingerprint
         state.accountIndex = keys.accountIndex ?? 0
+        state.template = QV_TEMPLATE
+        state.params = paramsForTemplate(keys, QV_TEMPLATE)
+    },
+    SET_TEMPLATE(state, { template, params }) {
+        /* The scan-probe binding (the migration seam): the session adopts
+           the template whose lock actually holds the index's funds. */
+        state.template = template
+        state.params = params
     },
     SET_UTXOS(state, utxos) {
         /* Display-order utxos: [{ txid, vout, satoshis, height }] + the total. */
@@ -153,6 +195,7 @@ const mutations = {
     RESET(state) {
         state.keys = null
         state.params = null
+        state.template = null
         state.network = null
         state.seedFingerprint = null
         state.accountIndex = 0
@@ -226,35 +269,62 @@ const actions = {
             await dispatch('init')
         }
         const cluster = await getCluster(rootGetters['profile/getNetwork'])
-        const scripthash = await vaultScripthash(state.params.vaultLock)
 
         /* Electrum's scripthash listunspent WITH include_tokens — normalize
            the raw Fulcrum field names (tx_hash/tx_pos/value — the multi6
            landmine) and split by the token_data presence. */
-        const raw = await cluster.request('blockchain.scripthash.listunspent', scripthash, 'include_tokens')
-        const all = Array.isArray(raw) ? raw : []
-        const utxos = all
-            .filter((utxo) => !utxo.token_data)
-            .map((utxo) => ({
-                txid: utxo.tx_hash,
-                vout: utxo.tx_pos,
-                satoshis: utxo.value,
-                height: utxo.height,
-            }))
-        const holdings = all
-            .filter((utxo) => utxo.token_data)
-            .map((utxo) => ({
-                txid: utxo.tx_hash,
-                vout: utxo.tx_pos,
-                satoshis: utxo.value,
-                height: utxo.height,
-                categoryHex: utxo.token_data.category,
-                amount: BigInt(utxo.token_data.amount ?? 0),
-                /* The libauth shape — ready for the builders (display-order
-                   category, bigint amount, the nft commitment as bytes). */
-                token: tokenFromFulcrum(utxo.token_data),
-                nft: utxo.token_data.nft ?? null,
-            }))
+        const scanLock = async (vaultLock) => {
+            const scripthash = await vaultScripthash(vaultLock)
+            const raw = await cluster.request('blockchain.scripthash.listunspent', scripthash, 'include_tokens')
+            const all = Array.isArray(raw) ? raw : []
+            const utxos = all
+                .filter((utxo) => !utxo.token_data)
+                .map((utxo) => ({
+                    txid: utxo.tx_hash,
+                    vout: utxo.tx_pos,
+                    satoshis: utxo.value,
+                    height: utxo.height,
+                }))
+            const holdings = all
+                .filter((utxo) => utxo.token_data)
+                .map((utxo) => ({
+                    txid: utxo.tx_hash,
+                    vout: utxo.tx_pos,
+                    satoshis: utxo.value,
+                    height: utxo.height,
+                    categoryHex: utxo.token_data.category,
+                    amount: BigInt(utxo.token_data.amount ?? 0),
+                    /* The libauth shape — ready for the builders (display-order
+                       category, bigint amount, the nft commitment as bytes). */
+                    token: tokenFromFulcrum(utxo.token_data),
+                    nft: utxo.token_data.nft ?? null,
+                }))
+            return { utxos, holdings }
+        }
+
+        const { utxos, holdings } = await scanLock(state.params.vaultLock)
+
+        /* THE TEMPLATE PROBE (the migration seam): an EMPTY scan at the
+           active template's lock probes the OTHER template's lock of the
+           SAME keyset (no extra SLH keygens — the params ride in
+           state.keys). When the funds live there, the session BOUNDS to
+           that template — a rev-3.0 vault stays spendable after the flag
+           flips to v5 (and a v5 acceptance vault stays visible before
+           it). A funded lock is never orphaned by a template change. */
+        if (utxos.length === 0 && holdings.length === 0) {
+            const altTemplate = state.template === 'v5' ? 'rev3' : 'v5'
+            const altParams = state.keys ? paramsForTemplate(state.keys, altTemplate) : null
+            if (altParams?.vaultLock) {
+                const altScan = await scanLock(altParams.vaultLock)
+                if (altScan.utxos.length > 0 || altScan.holdings.length > 0) {
+                    commit('SET_TEMPLATE', { template: altTemplate, params: altParams })
+                    commit('SET_UTXOS', altScan.utxos)
+                    commit('SET_HOLDINGS', altScan.holdings)
+                    return altScan.utxos
+                }
+            }
+        }
+
         commit('SET_UTXOS', utxos)
         commit('SET_HOLDINGS', holdings)
         return utxos
@@ -487,11 +557,13 @@ const actions = {
                 vaultUtxo = { ...vaultUtxo, lockingBytecode: state.params.vaultLock }
             }
 
-            /* The live shape: payout + the re-vaulted remainder, fee 11,542.
-               A holdings target RE-EMITS the full token payload on the
-               re-vaulted remainder (never burned; the payout stays plain
-               BCH — the token moves WITH the vault, not to the recipient). */
-            const remainder = vaultUtxo.satoshis - satoshis - QV_WITHDRAW_FEE
+            /* The live shape: payout + the re-vaulted remainder — the
+               template's fee constant (rev-3.0: live-measured 11,542; v5:
+               the byte-oracle 11,380). A holdings target RE-EMITS the full
+               token payload on the re-vaulted remainder (never burned; the
+               payout stays plain BCH — the token moves WITH the vault, not
+               to the recipient). */
+            const remainder = vaultUtxo.satoshis - satoshis - (state.template === 'v5' ? QV_V5_WITHDRAW_FEE : QV_WITHDRAW_FEE)
             if (reVaultToken && remainder < TOKEN_DUST) {
                 throw new Error(`The re-vaulted remainder would carry the tokens with only ${remainder} sats — a token-carrying output needs at least ${TOKEN_DUST}. Withdraw a smaller amount.`)
             }
@@ -510,15 +582,30 @@ const actions = {
                 },
             ]
 
-            const { transaction, sourceOutputs } = await buildVaultWithdrawTx({
-                vaultUtxo: { ...vaultUtxo, lockingBytecode: state.params.vaultLock },
-                router: state.params.router,
-                secpPrivateKey: state.keys.secpPrivateKey,
-                secpPublicKey: state.keys.secpPublicKey,
-                slhSecretKey: state.keys.slhSecretKey,
-                slhPublicKey: state.keys.slhPublicKey,
-                outputs,
-            })
+            /* The template dispatch: the v5 wire (9,780-B unlock, the
+               router_b/prevout_b shell) or the live rev-3.0 rail. */
+            const isV5 = state.template === 'v5'
+            const { transaction, sourceOutputs } = isV5
+                ? await buildVaultWithdrawTxV5({
+                    vaultUtxo: { ...vaultUtxo, lockingBytecode: state.params.vaultLock },
+                    routerB: state.params.routerB,
+                    prevoutB: state.params.prevoutB,
+                    secpPrivateKey: state.keys.secpPrivateKey,
+                    secpPublicKey: state.keys.secpPublicKey,
+                    slhSecretKey: state.keys.slhSecretKey,
+                    slhPublicKey: state.keys.slhPublicKey,
+                    escSlhPublicKey: state.keys.escSlhPublicKey,
+                    outputs,
+                })
+                : await buildVaultWithdrawTx({
+                    vaultUtxo: { ...vaultUtxo, lockingBytecode: state.params.vaultLock },
+                    router: state.params.router,
+                    secpPrivateKey: state.keys.secpPrivateKey,
+                    secpPublicKey: state.keys.secpPublicKey,
+                    slhSecretKey: state.keys.slhSecretKey,
+                    slhPublicKey: state.keys.slhPublicKey,
+                    outputs,
+                })
 
             /* THE GATE before the broadcast (the standing discipline). */
             const gate = verifyVaultSpend(transaction, sourceOutputs, 0, true)
@@ -575,9 +662,14 @@ const actions = {
                 await dispatch('scanVaultUtxos')
             }
 
-            /* v2: a holdings target CANNOT escape — the pinned on-chain
-               commitment builder is token-blind (see the action doc). The
-               honest refusal, never a silent burn. */
+            const isV5 = state.template === 'v5'
+
+            /* The v5 Mode-1 escape is TOKEN-AWARE (the ephemeral-key path —
+               the first-ever token-sweeping Q-Day escape): a holdings target
+               sweeps satoshis AND payload WHOLE to the recipient. The
+               rev-3.0 rail keeps the honest token-blind refusal below. */
+            let vaultUtxo
+            let payoutToken = null
             if (holdingTxid !== undefined) {
                 const holding = state.holdings.find(
                     (h) => h.txid === holdingTxid && h.vout === holdingVout
@@ -585,28 +677,56 @@ const actions = {
                 if (!holding) {
                     throw new Error('That holding is not in the vault scan (re-scan and pick from the list).')
                 }
-                throw new Error('The Q-Day escape covers plain BCH only — the escape\'s on-chain commitment builder is token-blind (measured: it cannot authorize a token spend). Withdraw token holdings through the hybrid two-lock withdrawal instead (the same vault panel, the Sweep target picker).')
+                if (!isV5) {
+                    throw new Error('The Q-Day escape covers plain BCH only — the escape\'s on-chain commitment builder is token-blind (measured: it cannot authorize a token spend). Withdraw token holdings through the hybrid two-lock withdrawal instead (the same vault panel, the Sweep target picker).')
+                }
+                vaultUtxo = {
+                    txid: holding.txid,
+                    vout: holding.vout,
+                    satoshis: holding.satoshis,
+                    lockingBytecode: state.params.vaultLock,
+                    token: holding.token,
+                }
+                payoutToken = holding.token
+            } else {
+                vaultUtxo = [...state.utxos].sort((a, b) => b.satoshis - a.satoshis)[0]
+                if (!vaultUtxo) {
+                    throw new Error('The Quantum Vault holds no spendable UTXOs.')
+                }
+                vaultUtxo = { ...vaultUtxo, lockingBytecode: state.params.vaultLock }
             }
 
-            const vaultUtxo = [...state.utxos].sort((a, b) => b.satoshis - a.satoshis)[0]
-            if (!vaultUtxo) {
-                throw new Error('The Quantum Vault holds no spendable UTXOs.')
-            }
-
-            /* The live escape's shape: the full balance minus the fee. */
-            const payout = vaultUtxo.satoshis - QV_ESCAPE_FEE
-            if (payout < DUST) {
+            /* The escape's shape: the full balance minus the template's fee
+               constant. A token payout carries its carrier minimum (a
+               token-carrying output needs >= 1,000 sats — TOKEN_DUST). */
+            const payout = vaultUtxo.satoshis - (isV5 ? QV_V5_ESCAPE_FEE : QV_ESCAPE_FEE)
+            if (payout < (payoutToken ? TOKEN_DUST : DUST)) {
                 throw new Error('The vault balance cannot cover the escape fee.')
             }
-            const outputs = [{ satoshis: payout, lockingBytecode: recipientLock }]
+            const outputs = [{
+                satoshis: payout,
+                lockingBytecode: recipientLock,
+                ...(payoutToken ? { token: payoutToken } : {}),
+            }]
 
-            const { transaction, sourceOutputs } = await buildVaultEscapeTx({
-                vaultUtxo: { ...vaultUtxo, lockingBytecode: state.params.vaultLock },
-                router: state.params.router,
-                escSlhSecretKey: state.keys.escSlhSecretKey,
-                escSlhPublicKey: state.keys.escSlhPublicKey,
-                outputs,
-            })
+            const { transaction, sourceOutputs } = isV5
+                ? await buildVaultEscapeTxV5({
+                    vaultUtxo,
+                    routerB: state.params.routerB,
+                    prevoutB: state.params.prevoutB,
+                    escSlhSecretKey: state.keys.escSlhSecretKey,
+                    escSlhPublicKey: state.keys.escSlhPublicKey,
+                    secpPublicKey: state.keys.secpPublicKey,
+                    slhPublicKey: state.keys.slhPublicKey,
+                    outputs,
+                })
+                : await buildVaultEscapeTx({
+                    vaultUtxo: { ...vaultUtxo, lockingBytecode: state.params.vaultLock },
+                    router: state.params.router,
+                    escSlhSecretKey: state.keys.escSlhSecretKey,
+                    escSlhPublicKey: state.keys.escSlhPublicKey,
+                    outputs,
+                })
 
             const gate = verifyVaultSpend(transaction, sourceOutputs, 0, true)
             if (gate !== true) {
@@ -639,6 +759,13 @@ const actions = {
      * two-lock posture (and rotates any index you no longer trust) without
      * moving funds through a transparent address.
      *
+     * TEMPLATE TARGETING (the migration seam): the sweeps spend through the
+     * SESSION's template (the lock the funds sit in), but the NEXT index's
+     * lock is always derived at QV_TEMPLATE — when the flag flips to v5,
+     * an old rev-3.0 vault re-keys INTO a v5 vault (the funds cross the
+     * template boundary through the same two-lock rails, never a
+     * transparent address).
+     *
      * FAILURE = RESUMABLE: a mid-sweep error leaves the already-swept UTXOs
      * at the NEXT index's lock (deterministically derivable — same seed);
      * the panel stays on the old vault, and re-running the re-key sweeps
@@ -663,30 +790,45 @@ const actions = {
 
             /* The NEXT index's vault (the full derivation: 2 SLH keygens).
                The account index is the vault multiplier — same seed, same
-               words, a fresh keyset + lock per index (the m/20561' design). */
+               words, a fresh keyset + lock per index (the m/20561' design).
+               The new lock is the FLAG template's (the migration seam). */
             const nextIndex = state.accountIndex + 1
             const entropyHex = rootState.profile.ms
             const network = rootGetters['profile/getNetwork'] || 'mainnet'
             const nextKeys = deriveQuantumVaultKeys({ entropyHex, network, account: nextIndex })
-            const newLock = nextKeys.vaultLock
+            const newLock = paramsForTemplate(nextKeys, QV_TEMPLATE).vaultLock
+            const isV5 = state.template === 'v5'
+            const sweepFee = isV5 ? QV_V5_WITHDRAW_FEE : QV_WITHDRAW_FEE
             const sweptTxids = []
 
             /* The BCH legs: one withdrawal per UTXO — the FULL balance minus
                the live fee, paid to the new lock (no re-vault output). */
             for (const utxo of bchUtxos.sort((a, b) => b.satoshis - a.satoshis)) {
-                const payout = utxo.satoshis - QV_WITHDRAW_FEE
+                const payout = utxo.satoshis - sweepFee
                 if (payout < DUST) {
                     continue /* a dust UTXO cannot cover its own sweep — it stays (the honest skip, counted below). */
                 }
-                const { transaction, sourceOutputs } = await buildVaultWithdrawTx({
-                    vaultUtxo: { ...utxo, lockingBytecode: state.params.vaultLock },
-                    router: state.params.router,
-                    secpPrivateKey: state.keys.secpPrivateKey,
-                    secpPublicKey: state.keys.secpPublicKey,
-                    slhSecretKey: state.keys.slhSecretKey,
-                    slhPublicKey: state.keys.slhPublicKey,
-                    outputs: [{ satoshis: payout, lockingBytecode: newLock }],
-                })
+                const { transaction, sourceOutputs } = isV5
+                    ? await buildVaultWithdrawTxV5({
+                        vaultUtxo: { ...utxo, lockingBytecode: state.params.vaultLock },
+                        routerB: state.params.routerB,
+                        prevoutB: state.params.prevoutB,
+                        secpPrivateKey: state.keys.secpPrivateKey,
+                        secpPublicKey: state.keys.secpPublicKey,
+                        slhSecretKey: state.keys.slhSecretKey,
+                        slhPublicKey: state.keys.slhPublicKey,
+                        escSlhPublicKey: state.keys.escSlhPublicKey,
+                        outputs: [{ satoshis: payout, lockingBytecode: newLock }],
+                    })
+                    : await buildVaultWithdrawTx({
+                        vaultUtxo: { ...utxo, lockingBytecode: state.params.vaultLock },
+                        router: state.params.router,
+                        secpPrivateKey: state.keys.secpPrivateKey,
+                        secpPublicKey: state.keys.secpPublicKey,
+                        slhSecretKey: state.keys.slhSecretKey,
+                        slhPublicKey: state.keys.slhPublicKey,
+                        outputs: [{ satoshis: payout, lockingBytecode: newLock }],
+                    })
                 const gate = verifyVaultSpend(transaction, sourceOutputs, 0, true)
                 if (gate !== true) {
                     throw new Error(`Quantum Vault: the re-key withdrawal failed the pre-broadcast VM gate: ${gate}`)
@@ -699,25 +841,43 @@ const actions = {
                full payload to the new lock (the token exit path, re-vaulted
                at the NEW lock). */
             for (const holding of holdings) {
-                const payout = holding.satoshis - QV_WITHDRAW_FEE
+                const payout = holding.satoshis - sweepFee
                 if (payout < TOKEN_DUST) {
                     continue /* the carrier minimum cannot be met — the holding stays (honest, counted). */
                 }
-                const { transaction, sourceOutputs } = await buildVaultWithdrawTx({
-                    vaultUtxo: {
-                        txid: holding.txid,
-                        vout: holding.vout,
-                        satoshis: holding.satoshis,
-                        lockingBytecode: state.params.vaultLock,
-                        token: holding.token,
-                    },
-                    router: state.params.router,
-                    secpPrivateKey: state.keys.secpPrivateKey,
-                    secpPublicKey: state.keys.secpPublicKey,
-                    slhSecretKey: state.keys.slhSecretKey,
-                    slhPublicKey: state.keys.slhPublicKey,
-                    outputs: [{ satoshis: payout, lockingBytecode: newLock, token: holding.token }],
-                })
+                const { transaction, sourceOutputs } = isV5
+                    ? await buildVaultWithdrawTxV5({
+                        vaultUtxo: {
+                            txid: holding.txid,
+                            vout: holding.vout,
+                            satoshis: holding.satoshis,
+                            lockingBytecode: state.params.vaultLock,
+                            token: holding.token,
+                        },
+                        routerB: state.params.routerB,
+                        prevoutB: state.params.prevoutB,
+                        secpPrivateKey: state.keys.secpPrivateKey,
+                        secpPublicKey: state.keys.secpPublicKey,
+                        slhSecretKey: state.keys.slhSecretKey,
+                        slhPublicKey: state.keys.slhPublicKey,
+                        escSlhPublicKey: state.keys.escSlhPublicKey,
+                        outputs: [{ satoshis: payout, lockingBytecode: newLock, token: holding.token }],
+                    })
+                    : await buildVaultWithdrawTx({
+                        vaultUtxo: {
+                            txid: holding.txid,
+                            vout: holding.vout,
+                            satoshis: holding.satoshis,
+                            lockingBytecode: state.params.vaultLock,
+                            token: holding.token,
+                        },
+                        router: state.params.router,
+                        secpPrivateKey: state.keys.secpPrivateKey,
+                        secpPublicKey: state.keys.secpPublicKey,
+                        slhSecretKey: state.keys.slhSecretKey,
+                        slhPublicKey: state.keys.slhPublicKey,
+                        outputs: [{ satoshis: payout, lockingBytecode: newLock, token: holding.token }],
+                    })
                 const gate = verifyVaultSpend(transaction, sourceOutputs, 0, true)
                 if (gate !== true) {
                     throw new Error(`Quantum Vault: the re-key holding sweep failed the pre-broadcast VM gate: ${gate}`)
@@ -762,6 +922,9 @@ const actions = {
 const getters = {
     /* The vault's BCH balance (sats). */
     vaultBalance: (state) => state.totalSats,
+    /* The session's template binding ('rev3' | 'v5') — the flag's default
+       or the scan-probed one (the panel's copy flips on it). */
+    vaultTemplate: (state) => state.template,
     /* True when the vault is ready to spend (keys + params derived). */
     ready: (state) => !!state.keys && !!state.params,
     /* The RAW holdings list (one entry per token-bearing vault UTXO) —

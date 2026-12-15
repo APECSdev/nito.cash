@@ -158,6 +158,20 @@ describe('quantum vault — the full keyset (the one heavy derivation)', () => {
             const routerHex = toHex(keys.router)
             expect(routerHex).not.toContain(toHex(keys.escSlhPublicKey))
             expect(routerHex).toContain(toHex(hash256(keys.escSlhPublicKey)))
+
+            /* The v5 (rev-5.0) template params ride the SAME keyset —
+               only the script parameters differ (the shared-keyset
+               property: no second SLH keygen pass at scan/spend time). */
+            expect(keys.v5.template).toBe('v5')
+            expect(keys.v5.routerB.length).toBe(69)
+            expect(keys.v5.prevoutB.length).toBe(62)
+            expect(keys.v5.vaultLock.length).toBe(23)
+            expect(keys.v5.vaultLock).not.toEqual(keys.vaultLock)
+            expect(toHex(keys.v5.compoundPk)).toBe(toHex(keys.compoundPk))
+            /* The escape-privacy invariant holds on the v5 shell too (only
+               the branch-hash commitment enters router_b). */
+            const routerBHex = toHex(keys.v5.routerB)
+            expect(routerBHex).not.toContain(toHex(keys.escSlhPublicKey))
         },
         120000
     )
