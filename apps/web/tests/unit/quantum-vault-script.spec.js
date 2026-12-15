@@ -519,13 +519,12 @@ describe('quantum vault v5 script — the Layer-3 spend_scripts', () => {
     expect(toHex(ss.subarray(0, 1))).toBe('20') // straight into the <mid> push
   })
 
-  it('buildSighashBuilderSpendScript assembles the Mode-2 spend_script byte-exact (313 B at F = 850)', () => {
+  it('buildSighashBuilderSpendScript assembles the Mode-2 spend_script byte-exact (310 B at F = 850)', () => {
     const ss = buildSighashBuilderSpendScript({ digest })
-    expect(ss.length).toBe(313)
+    expect(ss.length).toBe(310)
     expect(toHex(ss)).toBe(
       '000252038088' // the filler check
-      + '4d' + '0e01' // OP_PUSHDATA2 <270 LE>
-      + toHex(SIGHASH_BUILDER)
+      + toHex(SIGHASH_BUILDER) // the 270-B builder INLINE (executable, never pushed)
       + '20' + 'cd'.repeat(32) // <sighash_digest>
       + '88' // OP_EQUALVERIFY
     )
@@ -607,9 +606,9 @@ describe('quantum vault v5 script — the unlocking wire shapes', () => {
       prevoutB,
     })
     expect(mode2Hybrid[0]).toBe(0x4d) // deepest push = the filler, no secp_tx_sig
-    // the secp_tx_sig push (65) drops; the 92-B Mode-1 spend_script push (93,
-    // 1-byte header) swaps for the 313-B Mode-2 form (315, PUSHDATA1 header).
-    expect(mode2Hybrid.length).toBe(9780 - 65 + 315 - 93)
+    // the secp_tx_sig push (65) drops; the 92-B Mode-1 spend_script push (94,
+    // PUSHDATA1 header) swaps for the 310-B Mode-2 form (313, PUSHDATA2 header).
+    expect(mode2Hybrid.length).toBe(9780 - 65 + 313 - 94)
   })
 
   it('rejects malformed unlock inputs (every leg length-pinned)', () => {

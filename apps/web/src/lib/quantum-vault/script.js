@@ -588,7 +588,10 @@ export const buildCsCdsSpendScript = ({
 
 /**
  * Build the Mode-2 spend_script (sighash_builder): the zero-OP_CHECKSIG
- * fallback — `filler_check ‖ sighash_builder ‖ <digest> OP_EQUALVERIFY`.
+ * fallback — `filler_check ‖ sighash_builder ‖ <digest> OP_EQUALVERIFY`
+ * (310 B at F = 850). The 270-B builder rides INLINE as executable bytecode
+ * (NOT a data push — it IS the script; unlike Mode 1's cs_cds_sighash there is
+ * no OP_DEFINE/OP_INVOKE wrapper: the builder executes in place).
  *
  * - `digest` = the 'PQV-SH\x05\x00' SHA256-S16 commitment (see vault-tx.js).
  * - The signer MUST enforce the CashTokens introspection refusal rule off-chain.
@@ -600,7 +603,7 @@ export const buildSighashBuilderSpendScript = ({
   if (digest?.length !== 32) throw new Error(`digest must be 32 bytes, got ${digest?.length}`)
   return cat(
     v5FillerCheck(fillerBytes),
-    pushBytes(SIGHASH_BUILDER),
+    SIGHASH_BUILDER,
     pushBytes(digest),
     Uint8Array.of(OP_EQUALVERIFY)
   )

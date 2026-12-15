@@ -46,7 +46,24 @@ import {
   instantiateSha256,
   sha256,
 } from '@bitauth/libauth'
-import { buildVaultOutputLock, buildPrevout0, buildEscapeUnlockScript, buildHybridUnlockScript } from './script.js'
+import { randomBytes } from '@noble/hashes/utils.js'
+import {
+  buildVaultOutputLock,
+  buildPrevout0,
+  buildEscapeUnlockScript,
+  buildHybridUnlockScript,
+  buildCsCdsSpendScript,
+  buildPrevoutB,
+  buildRouterB,
+  buildSighashBuilderSpendScript,
+  buildV5EscapeUnlockScript,
+  buildV5HybridUnlockScript,
+  CS_CDS_SIGHASH,
+  V5_FILLER_BYTES,
+  v5EscapeBranchHash,
+  v5MainBranchHash,
+  v5ParamBRoot,
+} from './script.js'
 import { buildHybMigDigest } from './hyb-mig.js'
 import { SLHDSA_SECKEY_SIZE, SLHDSA_SIG_SIZE, slhSign } from './slhdsa128s.js'
 
@@ -435,4 +452,473 @@ export const vaultTxId = (transaction) => {
   const out = new Uint8Array(hash.length)
   for (let i = 0; i < hash.length; i++) out[i] = hash[hash.length - 1 - i]
   return Array.from(out).map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * THE v5 TEMPLATE (upstream revision 5.0) — the rev-3.0 builders above stay
+ * untouched for every existing vault; everything below is the additive v5
+ * port (the blueprint: docs/PQVAULT-V5-MODULE-MAP.md §4-5).
+ *
+ * THE v5 SIGNING MODEL (the module map, pinned against the upstream oracle):
+ * - Mode 1 (cs_cds_sighash): mid = SHA256(BIP-143 preimage with scriptCode =
+ *   the CONSTANT 12-B module, ht = 0x61). The 64-B secp_tx_sig is Schnorr over
+ *   SHA256(mid) = hash256(preimage) — the digest the on-chain OP_CHECKSIG
+ *   recomputes with that scriptCode. The PQ legs sign the RAW 69-B
+ *   outpoint-pinned payload SHA256(spend_script) ‖ curr_txhash ‖ LE5(curr_vout)
+ *   (the SLH-DSA message is NEVER pre-hashed in v5 — FIPS 205 H_msg does its
+ *   own hashing; the secp CDS leg inside compound_sig signs SHA256(payload)).
+ * - Mode 1 ESCAPE (THE TOKEN HEADLINE): the secp leg is a THROWAWAY pair
+ *   (P_eph, q = 1) generated per spend and DISCARDED — the PQ signature over
+ *   SHA256(mid) is the only real authorization (the upstream Theorem 1: the
+ *   CS+CDS binding holds even with d_eph public), while OP_CHECKSIG still
+ *   COMPUTES the token-aware SIGHASH_UTXOS digest.
+ * - Mode 2 (sighash_builder): zero OP_CHECKSIG — the 'PQV-SH\x05\x00'
+ *   SHA256-S16 commitment is mirrored off-chain and pinned on-chain. BCH-only
+ *   in v1 (the honest refusal — the introspection-refusal rule is a signer
+ *   obligation; we refuse token legs outright, never a silent burn).
+ * - Every spend is two-pass placeholder-exact (all sigs fixed-length → the
+ *   fee over pass 1 equals the final fee; BIP-143 replaces the current
+ *   input's unlock with the scriptCode, so placeholders never contaminate).
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+/** BCH OP_NUM2BIN sign-magnitude little-endian, BigInt-capable, padded to
+ * exactly `len` bytes (the positive-value form: identical to unsigned LE for
+ * the 32-bit wire fields and satoshi amounts — the upstream's encoding). */
+const v5Num2Bin = (value, len) => {
+  const out = new Uint8Array(len)
+  let v = BigInt(value)
+  if (v === 0n) return out
+  if (v < 0n) throw new Error(`vault-tx v5: negative values are never encoded here: ${value}`)
+  for (let i = 0; i < len; i++) {
+    out[i] = Number(v & 0xffn)
+    v >>= 8n
+  }
+  if (v !== 0n) throw new Error(`vault-tx v5: value ${value} overflows ${len} bytes`)
+  if (out[len - 1] & 0x80) throw new Error(`vault-tx v5: value ${value} needs a sign pad byte at ${len} bytes`)
+  return out
+}
+
+/**
+ * Derive the full v5 vault parameter set from the three public keys — the
+ * Profile-B instantiation: the 69-B router_b over the 2-leaf Merkle root of
+ * (hybrid_cds, compound_pk) + (slhdsa_cds, esc_pk), the 62-B shell, and the
+ * P2SH20 (product default) / P2SH32 lock.
+ *
+ * @returns {{ template: 'v5', routerB, prevoutB, vaultLock, compoundPk,
+ *   mainBranchHash, escBranchHash, paramBRoot, lockingType }}
+ */
+export const deriveVaultParamsV5 = ({
+  secpPublicKey,
+  slhPublicKey,
+  escSlhPublicKey,
+  pqTag = 0x08,
+  lockingType = 'p2sh20',
+}) => {
+  if (secpPublicKey?.length !== 33) throw new Error(`secpPublicKey must be 33 bytes, got ${secpPublicKey?.length}`)
+  if (slhPublicKey?.length !== 32) throw new Error(`slhPublicKey must be 32 bytes, got ${slhPublicKey?.length}`)
+  if (escSlhPublicKey?.length !== 32) throw new Error(`escSlhPublicKey must be 32 bytes, got ${escSlhPublicKey?.length}`)
+
+  const compoundPk = cat(secpPublicKey, Uint8Array.of(pqTag), slhPublicKey)
+  const mainBranchHash = v5MainBranchHash(compoundPk)
+  const escBranchHash = v5EscapeBranchHash(escSlhPublicKey)
+  const paramBRoot = v5ParamBRoot(mainBranchHash, escBranchHash)
+  const routerB = buildRouterB(paramBRoot)
+  const prevoutB = buildPrevoutB(routerB)
+  const vaultLock = buildVaultOutputLock(prevoutB, lockingType)
+  return { template: 'v5', routerB, prevoutB, vaultLock, compoundPk, mainBranchHash, escBranchHash, paramBRoot, lockingType }
+}
+
+/**
+ * The Mode-1 mid: SHA256(BIP-143 preimage with scriptCode = the constant 12-B
+ * cs_cds_sighash, ht). `digest` = SHA256(mid) = hash256(preimage) — the
+ * Schnorr message the on-chain OP_CHECKSIGVERIFY recomputes under that
+ * scriptCode. SIGHASH_UTXOS (0x61's 0x20 bit) makes every leg token-aware.
+ */
+export const buildV5CsCdsMid = async ({ transaction, sourceOutputs, inputIndex = 0, sighashType = PQ_SIGHASH_TYPE }) => {
+  const { sha256: sha256Wasm } = await cryptoInstances()
+  const preimage = generateSigningSerializationBCH(
+    { inputIndex, sourceOutputs, transaction },
+    { coveredBytecode: CS_CDS_SIGHASH, signingSerializationType: Uint8Array.of(sighashType) },
+    sha256Wasm
+  )
+  const mid = sha256.hash(preimage)
+  const digest = hash256(preimage, sha256Wasm)
+  return { preimage, mid, digest }
+}
+
+/**
+ * The fixed 69-B Layer-2 CDS payload every v5 PQ leg signs (the RAW message —
+ * never pre-hashed): SHA256(spend_script) ‖ curr_txhash (display) ‖ LE5(curr_vout).
+ */
+export const buildV5SignedMsg = (spendScript, transaction, inputIndex = 0) => {
+  const curr = transaction.inputs[inputIndex]
+  const msg = cat(
+    sha256.hash(spendScript),
+    Uint8Array.from(curr.outpointTransactionHash).reverse(), // display order
+    v5Num2Bin(curr.outpointIndex, 5)
+  )
+  if (msg.length !== 69) throw new Error(`vault-tx v5: signed message must be 69 bytes, got ${msg.length}`)
+  return msg
+}
+
+/* ── Mode 2: the 'PQV-SH\x05\x00' SHA256-S16 commitment (the off-chain mirror) ──
+ *
+ * Ported from the upstream oracle (their test's s16Hash + digest composer,
+ * VM-verified end-to-end incl. the CashTokens + sign-bit boundary vectors).
+ * Token category byte order: the VM introspection pushes the category
+ * REVERSED relative to libauth's token.category field (probed live on our
+ * pinned libauth 3.1.0-next.8, 2026-12-17 — matches the upstream mirror). */
+const PQV_SH_TAG = Uint8Array.of(0x50, 0x51, 0x56, 0x2d, 0x53, 0x48, 0x05, 0x00) // 'PQV-SH\x05\x00'
+
+/** SHA256-S16: state starts as LE32(ivNum); each record appends; whenever
+ * len(state) > 1,014 flush as SHA256(state[0..1014] ‖ 0x00) ‖ state[1014..];
+ * finalize SHA256(state ‖ LE8(payload_len) ‖ 0x01) — payload_len EXCLUDES the 32-B IV. */
+const s16Hash = (ivNum, chunks) => {
+  let state = v5Num2Bin(ivNum, 32)
+  let len = 0n
+  for (const data of chunks) {
+    len += BigInt(data.length)
+    let off = 0
+    while (data.length - off > 1014 - state.length) {
+      const space = 1014 - state.length
+      state = cat(state, data.subarray(off, off + space), Uint8Array.of(0x00))
+      state = sha256.hash(state)
+      off += space
+    }
+    state = cat(state, data.subarray(off))
+  }
+  return sha256.hash(cat(state, v5Num2Bin(len, 8), Uint8Array.of(0x01)))
+}
+
+/** One S16 stream record for an output-like object (source output or tx
+ * output): 41-B BCH-only `LE8(val) ‖ 0x00 ‖ SHA256(bc)` or 114-B token-bearing
+ * `LE8(val) ‖ 0x01 ‖ LE8(tamt) ‖ pad33(cat) ‖ SHA256(comm) ‖ SHA256(bc)`. */
+const s16TxOutRecord = (out) => {
+  if (!out.token) {
+    return cat(v5Num2Bin(out.valueSatoshis, 8), Uint8Array.of(0x00), sha256.hash(out.lockingBytecode))
+  }
+  const capByte = out.token.nft?.capability === 'mutable'
+    ? 0x01
+    : out.token.nft?.capability === 'minting'
+      ? 0x02
+      : 0x00
+  // pad33(category): append 0x00 then keep the first 33 bytes — the category
+  // in the VM's push order (reversed vs libauth's field).
+  const pad33Cat = cat(Uint8Array.from(out.token.category).reverse(), Uint8Array.of(capByte)).subarray(0, 33)
+  const comm = out.token.nft?.commitment ?? new Uint8Array(0)
+  return cat(
+    v5Num2Bin(out.valueSatoshis, 8),
+    Uint8Array.of(0x01),
+    v5Num2Bin(out.token.amount ?? 0n, 8),
+    pad33Cat,
+    sha256.hash(comm),
+    sha256.hash(out.lockingBytecode)
+  )
+}
+
+/**
+ * The Mode-2 'PQV-SH\x05\x00' full-transaction commitment digest (163-B
+ * preimage under SHA-256): three SHA256-S16 streams over the input wire
+ * records (42 B each), the prevout records, and the output records — all
+ * folded high-index-first — bound to the current input's outpoint.
+ */
+export const buildPqvShDigest = (transaction, sourceOutputs, inputIndex = 0) => {
+  const { inputs, outputs } = transaction
+  if (inputs.length !== sourceOutputs.length) {
+    throw new Error(`vault-tx v5: ${inputs.length} inputs but ${sourceOutputs.length} source outputs`)
+  }
+  const inRecs = []
+  const prevRecs = []
+  for (let i = inputs.length - 1; i >= 0; i--) {
+    inRecs.push(cat(
+      Uint8Array.from(inputs[i].outpointTransactionHash).reverse(),
+      v5Num2Bin(inputs[i].outpointIndex, 5),
+      v5Num2Bin(inputs[i].sequenceNumber >>> 0, 5)
+    ))
+    prevRecs.push(s16TxOutRecord(sourceOutputs[i]))
+  }
+  const outRecs = []
+  for (let j = outputs.length - 1; j >= 0; j--) outRecs.push(s16TxOutRecord(outputs[j]))
+  const curr = inputs[inputIndex]
+  return sha256.hash(cat(
+    PQV_SH_TAG,
+    v5Num2Bin(transaction.version, 5),
+    v5Num2Bin(transaction.locktime >>> 0, 5),
+    v5Num2Bin(inputIndex, 4),
+    v5Num2Bin(inputs.length, 4),
+    v5Num2Bin(outputs.length, 4),
+    Uint8Array.from(curr.outpointTransactionHash).reverse(),
+    v5Num2Bin(curr.outpointIndex, 5),
+    s16Hash(1, inRecs),
+    s16Hash(2, prevRecs),
+    s16Hash(3, outRecs)
+  ))
+}
+
+/* ── the Mode-1 hybrid WITHDRAW (secp256k1 AND SLH-DSA, token-aware) ─────── */
+
+/**
+ * Build + fully sign a v5 Profile-B hybrid spend (Mode 1, cs_cds_sighash).
+ * Two passes, byte-size-exact (every signature fixed-length — the fee over
+ * the placeholder equals the final fee; the preimage never sees the unlock).
+ *
+ * @param {object} vaultUtxo - { txid (display-order hex) | txidBytes, vout,
+ *   satoshis, lockingBytecode, token? } — the v5 vault UTXO to spend.
+ * @param {Uint8Array} routerB / prevoutB - the vault's v5 scripts
+ *   (deriveVaultParamsV5).
+ * @param {Uint8Array} secpPrivateKey / secpPublicKey - the classical leg.
+ * @param {Uint8Array} slhSecretKey / slhPublicKey - the PQ main leg.
+ * @param {Uint8Array} escSlhPublicKey | escBranchHash - the hidden escape
+ *   key (its branch hash is the Merkle sibling on the hybrid path).
+ * @param {Array} outputs - [{ satoshis, lockingBytecode }] (caller sizes the fee).
+ * @param {Uint8Array} [slhSignature] - precomputed SLH-DSA sig over the RAW
+ *   69-B signed message (the off-thread option — must sign signedMsg, NOT a hash).
+ */
+export const buildVaultWithdrawTxV5 = async ({
+  vaultUtxo,
+  routerB,
+  prevoutB,
+  secpPrivateKey,
+  secpPublicKey,
+  slhSecretKey,
+  slhPublicKey,
+  escSlhPublicKey = null,
+  escBranchHash = null,
+  pqTag = 0x08,
+  outputs,
+  sighashType = PQ_SIGHASH_TYPE,
+  fillerBytes = V5_FILLER_BYTES,
+  slhOptions,
+  slhSignature,
+  version = PQ_TX_VERSION,
+  locktime = PQ_TX_LOCKTIME,
+}) => {
+  if (secpPrivateKey?.length !== 32) throw new Error(`secpPrivateKey must be 32 bytes, got ${secpPrivateKey?.length}`)
+  if (slhSecretKey?.length !== SLHDSA_SECKEY_SIZE) {
+    throw new Error(`slhSecretKey must be ${SLHDSA_SECKEY_SIZE} bytes, got ${slhSecretKey?.length}`)
+  }
+  const escBh = escBranchHash ?? (escSlhPublicKey ? v5EscapeBranchHash(escSlhPublicKey) : null)
+  if (escBh?.length !== 32) throw new Error('the hybrid withdraw needs the escape branch hash (escSlhPublicKey or escBranchHash)')
+
+  const compoundPk = cat(secpPublicKey, Uint8Array.of(pqTag), slhPublicKey)
+
+  // pass 1: the placeholder unlock — every push below is length-exact, so the
+  // fee computed over this shape is the final fee.
+  const placeholderUnlock = buildV5HybridUnlockScript({
+    secpTxSig: new Uint8Array(64),
+    compoundSig: cat(Uint8Array.of(0x40), new Uint8Array(64 + SLHDSA_SIG_SIZE)), // length- AND prefix-exact
+    compoundPk,
+    spendScript: buildCsCdsSpendScript({ mid: new Uint8Array(32), ht: sighashType, secpPk: secpPublicKey, fillerBytes }),
+    escBranchHash: escBh,
+    routerB,
+    prevoutB,
+    fillerBytes,
+  })
+  const transaction = assembleTx({
+    inputs: [vaultInput(vaultUtxo, placeholderUnlock)],
+    outputs: rawOutputs(outputs),
+    version,
+    locktime,
+  })
+  const sourceOutputs = [vaultSource(vaultUtxo)]
+
+  // pass 2: the real Mode-1 mid + the full signature set.
+  const { mid, digest } = await buildV5CsCdsMid({ transaction, sourceOutputs, inputIndex: 0, sighashType })
+  const spendScript = buildCsCdsSpendScript({ mid, ht: sighashType, secpPk: secpPublicKey, fillerBytes })
+  const signedMsg = buildV5SignedMsg(spendScript, transaction, 0)
+
+  const { secp256k1 } = await cryptoInstances()
+  const secpTxSig = secp256k1.signMessageHashSchnorr(secpPrivateKey, digest)
+  if (typeof secpTxSig === 'string') throw new Error(`Schnorr signing failed: ${secpTxSig}`)
+  const secpCdsSig = secp256k1.signMessageHashSchnorr(secpPrivateKey, sha256.hash(signedMsg))
+  if (typeof secpCdsSig === 'string') throw new Error(`Schnorr CDS signing failed: ${secpCdsSig}`)
+
+  // the PQ main leg: SLH-DSA over the RAW 69-B payload (never pre-hashed).
+  const slhSig = slhSignature ?? slhSign(slhSecretKey, signedMsg, slhOptions)
+  if (slhSig?.length !== SLHDSA_SIG_SIZE) {
+    throw new Error(`slhSignature must be ${SLHDSA_SIG_SIZE} bytes, got ${slhSig?.length}`)
+  }
+
+  const compoundSig = cat(Uint8Array.of(0x40), secpCdsSig, slhSig)
+  const unlockScript = buildV5HybridUnlockScript({
+    secpTxSig, compoundSig, compoundPk, spendScript, escBranchHash: escBh, routerB, prevoutB, fillerBytes,
+  })
+  transaction.inputs[0].unlockingBytecode = unlockScript
+
+  return { transaction, sourceOutputs, mid, digest, signedMsg, spendScript, compoundSig, unlockScript }
+}
+
+/* ── the Mode-1 TOKEN-AWARE Q-DAY ESCAPE (the ephemeral P_eph headline) ───── */
+
+/**
+ * Build + fully sign a v5 pure-PQ escape (Mode 1, cs_cds_sighash with the
+ * throwaway ephemeral pair) — THE token-aware escape: SIGHASH_UTXOS commits
+ * the source outputs' token prefixes, so a token-bearing vault UTXO exits
+ * WHOLE (the category + amount re-emit on the outputs — no burn, no blind).
+ *
+ * The ephemeral key is generated here (CSPRNG — the cashshuffle throwaway
+ * precedent) and DISCARDED at return; pass `ephPrivateKey` only for
+ * deterministic tests/acceptance vectors. The PQ escape signature over the
+ * 69-B payload is the ONLY real authorization (Theorem 1 binds the ephemeral
+ * OP_CHECKSIG to the PQ-signed mid even with d_eph public).
+ *
+ * @param {Uint8Array} mainBranchHash | (secpPublicKey, slhPublicKey) - the
+ *   hybrid branch hash (the Merkle sibling on the escape path).
+ */
+export const buildVaultEscapeTxV5 = async ({
+  vaultUtxo,
+  routerB,
+  prevoutB,
+  escSlhSecretKey,
+  escSlhPublicKey,
+  secpPublicKey = null,
+  slhPublicKey = null,
+  mainBranchHash = null,
+  pqTag = 0x08,
+  outputs,
+  sighashType = PQ_SIGHASH_TYPE,
+  fillerBytes = V5_FILLER_BYTES,
+  ephPrivateKey = null,
+  slhOptions,
+  escSignature,
+  version = PQ_TX_VERSION,
+  locktime = PQ_TX_LOCKTIME,
+}) => {
+  if (escSlhSecretKey?.length !== SLHDSA_SECKEY_SIZE) {
+    throw new Error(`escSlhSecretKey must be ${SLHDSA_SECKEY_SIZE} bytes, got ${escSlhSecretKey?.length}`)
+  }
+  const mainBh = mainBranchHash
+    ?? ((secpPublicKey && slhPublicKey) ? v5MainBranchHash(cat(secpPublicKey, Uint8Array.of(pqTag), slhPublicKey)) : null)
+  if (mainBh?.length !== 32) {
+    throw new Error('the escape needs the hybrid branch hash (mainBranchHash, or secpPublicKey + slhPublicKey)')
+  }
+
+  const { secp256k1 } = await cryptoInstances()
+  const ephPriv = ephPrivateKey ?? randomBytes(32) // discarded at return — never persisted, never returned
+  const ephPub = secp256k1.derivePublicKeyCompressed(ephPriv)
+  if (typeof ephPub === 'string') throw new Error(`ephemeral key derivation failed: ${ephPub}`)
+
+  // pass 1: the placeholder (length-exact — secp_tx_sig 64, esc_sig 7,856,
+  // spend_script 92 at F=850: every push fixed).
+  const placeholderUnlock = buildV5EscapeUnlockScript({
+    secpTxSig: new Uint8Array(64),
+    escSig: new Uint8Array(SLHDSA_SIG_SIZE),
+    escPk: escSlhPublicKey,
+    spendScript: buildCsCdsSpendScript({ mid: new Uint8Array(32), ht: sighashType, secpPk: ephPub, fillerBytes }),
+    mainBranchHash: mainBh,
+    routerB,
+    prevoutB,
+    fillerBytes,
+  })
+  const transaction = assembleTx({
+    inputs: [vaultInput(vaultUtxo, placeholderUnlock)],
+    outputs: rawOutputs(outputs),
+    version,
+    locktime,
+  })
+  const sourceOutputs = [vaultSource(vaultUtxo)]
+
+  // pass 2: the Mode-1 mid under the ephemeral pk, then the signature set.
+  const { mid, digest } = await buildV5CsCdsMid({ transaction, sourceOutputs, inputIndex: 0, sighashType })
+  const spendScript = buildCsCdsSpendScript({ mid, ht: sighashType, secpPk: ephPub, fillerBytes })
+  const signedMsg = buildV5SignedMsg(spendScript, transaction, 0)
+
+  const secpTxSig = secp256k1.signMessageHashSchnorr(ephPriv, digest)
+  if (typeof secpTxSig === 'string') throw new Error(`ephemeral Schnorr signing failed: ${secpTxSig}`)
+  const escSig = escSignature ?? slhSign(escSlhSecretKey, signedMsg, slhOptions)
+  if (escSig?.length !== SLHDSA_SIG_SIZE) {
+    throw new Error(`escSignature must be ${SLHDSA_SIG_SIZE} bytes, got ${escSig?.length}`
+    )
+  }
+
+  const unlockScript = buildV5EscapeUnlockScript({
+    secpTxSig, escSig, escPk: escSlhPublicKey, spendScript, mainBranchHash: mainBh, routerB, prevoutB, fillerBytes,
+  })
+  transaction.inputs[0].unlockingBytecode = unlockScript
+
+  return { transaction, sourceOutputs, mid, digest, signedMsg, spendScript, unlockScript, ephPublicKey: ephPub }
+}
+
+/* ── the Mode-2 zero-OP_CHECKSIG escape (the deprecation-proof fallback) ── */
+
+/**
+ * Build + fully sign a v5 pure-PQ escape via Mode 2 (sighash_builder,
+ * 'PQV-SH\x05\x00', zero OP_CHECKSIG) — the path that survives full
+ * secp256k1 deprecation. BCH-ONLY in v1, honestly refused on any token leg
+ * (the upstream's introspection-refusal rule is a signer obligation; the
+ * conservative whole-refusal never burns silently — the hybrid withdrawal
+ * and the Mode-1 escape both move tokens whole).
+ *
+ * The 'PQV-SH\x05\x00' commitment folds only outpoints/sequences/values/
+ * bytecode/token-source fields — never any unlocking bytecode — so the
+ * two-pass placeholder is byte-size-exact.
+ */
+export const buildVaultEscapeTxV5Mode2 = async ({
+  vaultUtxo,
+  routerB,
+  prevoutB,
+  escSlhSecretKey,
+  escSlhPublicKey,
+  secpPublicKey = null,
+  slhPublicKey = null,
+  mainBranchHash = null,
+  pqTag = 0x08,
+  outputs,
+  fillerBytes = V5_FILLER_BYTES,
+  slhOptions,
+  escSignature,
+  version = PQ_TX_VERSION,
+  locktime = PQ_TX_LOCKTIME,
+}) => {
+  if (escSlhSecretKey?.length !== SLHDSA_SECKEY_SIZE) {
+    throw new Error(`escSlhSecretKey must be ${SLHDSA_SECKEY_SIZE} bytes, got ${escSlhSecretKey?.length}`)
+  }
+  const mainBh = mainBranchHash
+    ?? ((secpPublicKey && slhPublicKey) ? v5MainBranchHash(cat(secpPublicKey, Uint8Array.of(pqTag), slhPublicKey)) : null)
+  if (mainBh?.length !== 32) {
+    throw new Error('the escape needs the hybrid branch hash (mainBranchHash, or secpPublicKey + slhPublicKey)')
+  }
+  /* THE HONEST TOKEN REFUSAL (the signer-side rule, conservatively whole). */
+  if (vaultUtxo.token) {
+    throw new Error('the Mode-2 escape is BCH-only (the sighash_builder commitment is token-shaped) — move token holdings through the hybrid withdrawal or the Mode-1 escape')
+  }
+  for (const out of outputs ?? []) {
+    if (out.token) {
+      throw new Error('the Mode-2 escape is BCH-only (the sighash_builder commitment is token-shaped) — refuse token outputs')
+    }
+  }
+
+  // pass 1: the placeholder (esc_sig 7,856 + spend_script 313 at F=850 — fixed).
+  const placeholderUnlock = buildV5EscapeUnlockScript({
+    escSig: new Uint8Array(SLHDSA_SIG_SIZE),
+    escPk: escSlhPublicKey,
+    spendScript: buildSighashBuilderSpendScript({ digest: new Uint8Array(32), fillerBytes }),
+    mainBranchHash: mainBh,
+    routerB,
+    prevoutB,
+    fillerBytes,
+  })
+  const transaction = assembleTx({
+    inputs: [vaultInput(vaultUtxo, placeholderUnlock)],
+    outputs: rawOutputs(outputs),
+    version,
+    locktime,
+  })
+  const sourceOutputs = [vaultSource(vaultUtxo)]
+
+  // pass 2: the 'PQV-SH\x05\x00' commitment over the assembled tx, the PQ sig.
+  const digest = buildPqvShDigest(transaction, sourceOutputs, 0)
+  const spendScript = buildSighashBuilderSpendScript({ digest, fillerBytes })
+  const signedMsg = buildV5SignedMsg(spendScript, transaction, 0)
+  const escSig = escSignature ?? slhSign(escSlhSecretKey, signedMsg, slhOptions)
+  if (escSig?.length !== SLHDSA_SIG_SIZE) {
+    throw new Error(`escSignature must be ${SLHDSA_SIG_SIZE} bytes, got ${escSig?.length}`)
+  }
+
+  const unlockScript = buildV5EscapeUnlockScript({
+    escSig, escPk: escSlhPublicKey, spendScript, mainBranchHash: mainBh, routerB, prevoutB, fillerBytes,
+  })
+  transaction.inputs[0].unlockingBytecode = unlockScript
+
+  return { transaction, sourceOutputs, digest, signedMsg, spendScript, unlockScript }
 }

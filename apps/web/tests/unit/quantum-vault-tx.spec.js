@@ -478,3 +478,265 @@ describe('quantum vault tx — token-bearing spends (the v2 holdings, VM-gated)'
     120000
   )
 })
+
+// ---------------------------------------------------------------------------
+// THE v5 TEMPLATE (rev 5.0) — the port's gold lifecycle, VM-gated on the real
+// BCH_2026_05 machine with FRESH keys and OUR OWN FIPS 205 signer (no on-chain
+// v5 vectors exist yet — we are the first production deployment; the rev-3
+// oracle above stays the legacy template's ground truth).
+// ---------------------------------------------------------------------------
+
+import {
+  buildPqvShDigest,
+  buildVaultEscapeTxV5,
+  buildVaultEscapeTxV5Mode2,
+  buildVaultWithdrawTxV5,
+  buildV5SignedMsg,
+  deriveVaultParamsV5,
+} from '@/lib/quantum-vault/vault-tx.js'
+import { detectVaultTemplate } from '@/lib/quantum-vault/script.js'
+
+describe('quantum vault v5 tx — the Profile-B gold lifecycle (Mode 1 + Mode 2, VM-gated)', () => {
+  let secp
+  let secpPriv
+  let secpPub
+  let slhMain
+  let slhEsc
+  let params
+  let routerB
+  let prevoutB
+  let vaultLock
+  let compoundPk
+  let vaultUtxo
+
+  beforeAll(async () => {
+    secp = await instantiateSecp256k1()
+    secpPriv = Uint8Array.from({ length: 32 }, (_, i) => 0x40 + i)
+    secpPub = secp.derivePublicKeyCompressed(secpPriv)
+    slhMain = slhKeygenSeeded(Uint8Array.from({ length: 48 }, (_, i) => 0x21 + i))
+    slhEsc = slhKeygenSeeded(Uint8Array.from({ length: 48 }, (_, i) => 0xb1 + i))
+
+    params = deriveVaultParamsV5({
+      secpPublicKey: secpPub,
+      slhPublicKey: slhMain.publicKey,
+      escSlhPublicKey: slhEsc.publicKey,
+    })
+    routerB = params.routerB
+    prevoutB = params.prevoutB
+    vaultLock = params.vaultLock
+    compoundPk = params.compoundPk
+
+    expect(params.template).toBe('v5')
+    expect(params.lockingType).toBe('p2sh20') // the product default
+    expect(vaultLock.length).toBe(23)
+    expect(prevoutB.length).toBe(62)
+    expect(routerB.length).toBe(69)
+    expect(detectVaultTemplate(prevoutB)).toBe('v5')
+    // the branch hashes round-trip through the helpers
+    expect(params.mainBranchHash.length).toBe(32)
+    expect(params.escBranchHash.length).toBe(32)
+
+    vaultUtxo = {
+      txid: toHex(readBin(ORACLE, 'escape-push7-317B.hex')).slice(0, 64), // any prevout hash
+      vout: 0,
+      satoshis: 100000,
+      lockingBytecode: vaultLock,
+    }
+  }, 120000)
+
+  it(
+    'WITHDRAW (Mode 1, cs_cds_sighash): secp AND SLH legs, change re-vaulted — the 9,780-B wire shape, VM-gated both modes',
+    async () => {
+      const payoutLock = p2pkhLock(secpPub)
+      const result = await buildVaultWithdrawTxV5({
+        vaultUtxo,
+        routerB,
+        prevoutB,
+        secpPrivateKey: secpPriv,
+        secpPublicKey: secpPub,
+        slhSecretKey: slhMain.secretKey,
+        slhPublicKey: slhMain.publicKey,
+        escSlhPublicKey: slhEsc.publicKey,
+        outputs: [
+          { satoshis: 50000, lockingBytecode: payoutLock },
+          { satoshis: 38500, lockingBytecode: vaultLock }, // the re-vault
+        ],
+      })
+      // the upstream-pinned Profile-B Mode-1 unlock size (F = 850)
+      expect(result.unlockScript.length).toBe(9780)
+      expect(result.transaction.inputs[0].unlockingBytecode.length).toBe(9780)
+      expect(result.signedMsg.length).toBe(69)
+      expect(result.spendScript.length).toBe(92)
+
+      // our SLH signer signed the RAW 69-B payload (never pre-hashed)
+      const slhSig = result.compoundSig.slice(65)
+      expect(slhSig.length).toBe(7856)
+      expect(slhVerify(slhMain.publicKey, slhSig, result.signedMsg)).toBe(true)
+
+      // THE GATE: the v5 on-chain scripts accept our fresh signatures
+      expect(verifyVaultSpend(result.transaction, result.sourceOutputs, 0, true)).toBe(true)
+      expect(verifyVaultSpend(result.transaction, result.sourceOutputs, 0, false)).toBe(true)
+      expect(vaultTxId(result.transaction)).toMatch(/^[0-9a-f]{64}$/)
+    },
+    240000
+  )
+
+  it(
+    'THE TOKEN-AWARE Q-DAY ESCAPE (Mode 1, ephemeral P_eph): a token-bearing vault UTXO exits WHOLE — VM-gated both modes',
+    async () => {
+      const category = sha256.hash(Uint8Array.of(0x71, 0x05)) // any 32-B category
+      const tokenVaultUtxo = {
+        ...vaultUtxo,
+        vout: 1,
+        satoshis: 60000,
+        token: { category, amount: 1234n },
+      }
+      const destLock = p2pkhLock(secpPub)
+      const result = await buildVaultEscapeTxV5({
+        vaultUtxo: tokenVaultUtxo,
+        routerB,
+        prevoutB,
+        escSlhSecretKey: slhEsc.secretKey,
+        escSlhPublicKey: slhEsc.publicKey,
+        secpPublicKey: secpPub,
+        slhPublicKey: slhMain.publicKey,
+        outputs: [
+          { satoshis: 59000, lockingBytecode: destLock, token: { category, amount: 1234n } }, // re-emitted WHOLE
+        ],
+        ephPrivateKey: Uint8Array.from({ length: 32 }, (_, i) => 0x77 - i), // deterministic for the vector
+      })
+      expect(result.ephPublicKey.length).toBe(33)
+      expect(result.unlockScript.length).toBe(9644) // secp_tx_sig(65) + filler(853) + esc_sig(7859) + esc_pk(33) + spend_script(94) + <0>(1) + main_bh(33) + slhdsa_cds(573) + router_b(70) + prevout_b(63)
+      // the ephemeral key NEVER rides the result (it is discarded at signing; only the public key does)
+      expect(result.signedMsg.length).toBe(69)
+
+      // THE GATE — the leg NOBODY has ever run on-chain: tokens exit through
+      // the pure-PQ escape, SIGHASH_UTXOS binding the source token prefix.
+      expect(verifyVaultSpend(result.transaction, result.sourceOutputs, 0, true)).toBe(true)
+      expect(verifyVaultSpend(result.transaction, result.sourceOutputs, 0, false)).toBe(true)
+    },
+    240000
+  )
+
+  it(
+    'ESCAPE (Mode 2, sighash_builder): zero OP_CHECKSIG, BCH-only — VM-gated both modes + the S16 flush path',
+    async () => {
+      const destLock = p2pkhLock(secpPub)
+      const result = await buildVaultEscapeTxV5Mode2({
+        vaultUtxo,
+        routerB,
+        prevoutB,
+        escSlhSecretKey: slhEsc.secretKey,
+        escSlhPublicKey: slhEsc.publicKey,
+        secpPublicKey: secpPub,
+        slhPublicKey: slhMain.publicKey,
+        outputs: [{ satoshis: 90000, lockingBytecode: destLock }],
+      })
+      // the Mode-2 unlock: no secp leg, the 310-B spend_script
+      expect(result.spendScript.length).toBe(310)
+      expect(result.unlockScript[0]).toBe(0x4d) // deepest push = the filler (no secp_tx_sig)
+      expect(result.signedMsg.length).toBe(69)
+
+      // THE GATE
+      expect(verifyVaultSpend(result.transaction, result.sourceOutputs, 0, true)).toBe(true)
+      expect(verifyVaultSpend(result.transaction, result.sourceOutputs, 0, false)).toBe(true)
+
+      // the S16 flush path: 40 plain outputs overflow Stream 3 past the
+      // 1,014-B flush boundary — the mirror must match the on-chain fold.
+      const many = Array.from({ length: 40 }, (_, i) => ({ satoshis: 1000, lockingBytecode: destLock }))
+      const flushed = await buildVaultEscapeTxV5Mode2({
+        vaultUtxo: { ...vaultUtxo, satoshis: 50000 + 40 * 1000 },
+        routerB,
+        prevoutB,
+        escSlhSecretKey: slhEsc.secretKey,
+        escSlhPublicKey: slhEsc.publicKey,
+        secpPublicKey: secpPub,
+        slhPublicKey: slhMain.publicKey,
+        outputs: many,
+      })
+      expect(verifyVaultSpend(flushed.transaction, flushed.sourceOutputs, 0, true)).toBe(true)
+    },
+    240000
+  )
+
+  it('MODE-2 honest token refusal: token-bearing sources and token outputs are refused, never burned', { timeout: 120000 }, async () => {
+    const category = sha256.hash(Uint8Array.of(0x99))
+    await expect(buildVaultEscapeTxV5Mode2({
+      vaultUtxo: { ...vaultUtxo, token: { category, amount: 5n } },
+      routerB,
+      prevoutB,
+      escSlhSecretKey: slhEsc.secretKey,
+      escSlhPublicKey: slhEsc.publicKey,
+      secpPublicKey: secpPub,
+      slhPublicKey: slhMain.publicKey,
+      outputs: [{ satoshis: 90000, lockingBytecode: p2pkhLock(secpPub) }],
+    })).rejects.toThrow(/BCH-only/)
+    await expect(buildVaultEscapeTxV5Mode2({
+      vaultUtxo,
+      routerB,
+      prevoutB,
+      escSlhSecretKey: slhEsc.secretKey,
+      escSlhPublicKey: slhEsc.publicKey,
+      secpPublicKey: secpPub,
+      slhPublicKey: slhMain.publicKey,
+      outputs: [{ satoshis: 90000, lockingBytecode: p2pkhLock(secpPub), token: { category, amount: 5n } }],
+    })).rejects.toThrow(/BCH-only/)
+  })
+
+  it('the PQV-SH commitment is unlock-independent and count-checked', { timeout: 240000 }, async () => {
+    const destLock = p2pkhLock(secpPub)
+    const result = await buildVaultEscapeTxV5Mode2({
+      vaultUtxo,
+      routerB,
+      prevoutB,
+      escSlhSecretKey: slhEsc.secretKey,
+      escSlhPublicKey: slhEsc.publicKey,
+      secpPublicKey: secpPub,
+      slhPublicKey: slhMain.publicKey,
+      outputs: [{ satoshis: 90000, lockingBytecode: destLock }],
+    })
+    // the digest over the FINAL tx re-computes identical — no unlocking bytecode folds in
+    expect(toHex(buildPqvShDigest(result.transaction, result.sourceOutputs, 0))).toBe(toHex(result.digest))
+    // mutating any output mutates the commitment
+    const mutated = { ...result.transaction, outputs: [{ ...result.transaction.outputs[0], valueSatoshis: 89999n }] }
+    expect(toHex(buildPqvShDigest(mutated, result.sourceOutputs, 0))).not.toBe(toHex(result.digest))
+    // count mismatch is refused
+    expect(() => buildPqvShDigest(result.transaction, [], 0)).toThrow(/source outputs/)
+  })
+
+  it('negative controls: wrong-key and corrupted signatures fail the VM gate', async () => {
+    const destLock = p2pkhLock(secpPub)
+    // the WRONG escape key signing a Mode-1 escape (the branch hash pin must reject it)
+    const wrongKey = slhKeygenSeeded(Uint8Array.from({ length: 48 }, (_, i) => 0xe1 + i))
+    const good = await buildVaultEscapeTxV5({
+      vaultUtxo,
+      routerB,
+      prevoutB,
+      escSlhSecretKey: slhEsc.secretKey,
+      escSlhPublicKey: slhEsc.publicKey,
+      secpPublicKey: secpPub,
+      slhPublicKey: slhMain.publicKey,
+      outputs: [{ satoshis: 90000, lockingBytecode: destLock }],
+      ephPrivateKey: Uint8Array.from({ length: 32 }, (_, i) => 0x55 + i),
+    })
+    expect(verifyVaultSpend(good.transaction, good.sourceOutputs, 0, true)).toBe(true)
+    // flip one byte inside the on-chain SLH sig -> the VM must refuse
+    const badUnlock = Uint8Array.from(good.unlockScript)
+    badUnlock[65 + 3 + 100] ^= 0x01 // inside the esc_sig push payload
+    const badTx = { ...good.transaction, inputs: [{ ...good.transaction.inputs[0], unlockingBytecode: badUnlock }] }
+    expect(verifyVaultSpend(badTx, good.sourceOutputs, 0, true)).not.toBe(true)
+    // the wrong escape key on the same shape (esc_pk pinned in the unlock) must fail
+    const wrong = await buildVaultEscapeTxV5({
+      vaultUtxo,
+      routerB,
+      prevoutB,
+      escSlhSecretKey: wrongKey.secretKey,
+      escSlhPublicKey: wrongKey.publicKey,
+      secpPublicKey: secpPub,
+      slhPublicKey: slhMain.publicKey,
+      outputs: [{ satoshis: 90000, lockingBytecode: destLock }],
+      ephPrivateKey: Uint8Array.from({ length: 32 }, (_, i) => 0x55 + i),
+    })
+    expect(verifyVaultSpend(wrong.transaction, wrong.sourceOutputs, 0, true)).not.toBe(true)
+  }, 360000)
+})
