@@ -221,23 +221,31 @@ assists sends.
   never a work item again.
 - Proving assets serve from `prover.nito.cash/assets/` (the Worker mirror).
 
-### The Quantum Vault — complete + production-live
+### The Quantum Vault — v5 (rev-5.0) LIVE on nito.cash; the mainnet proof run is IN FLIGHT
 
-The scheme-100′ `Schnorr + SLH-DSA (Q-Day Escape)` vault (clean-room from FIPS 205), live
-at Concierge Door 01 over `src/lib/quantum-vault/` + `store/modules/quantumvault.js`.
-Chipnet AND mainnet lifecycles confirmed (mainnet block 981,367: deposit → withdraw →
-escape, ledger exact). v2 ALL SHIPPED: CashToken holdings (token-blind escape refused
-honestly), multi-account indexes, the post-escape re-key rotation, the 2-sha-midstate
-signing speedup. **The naming rule:** "Quantum Vault" everywhere — NONE of the upstream's
-identifiers anywhere, internal paths included.
-**NEXT (the owner's order, 2026-12-14) — THE v5 UPGRADE:** port onto the upstream's
-rev-5.0 template (MIT granted in public by @mainnet_pat, 2026-12-12 — "assume it is
-mit, will add later"; the repo LICENSE file is still pending) and prove it live: the
-FIRST production v5 deployment anywhere + the FIRST TOKEN-AWARE Q-DAY ESCAPE on
-mainnet (Mode 1's ephemeral-q=1 path sweeping real CashTokens) = the REAL PROOF for
-@bitcoincashautist that their v5 WORKS. **READ `docs/SESSION-HANDOFF-2026-12-14-
-PQVAULT-V5-UPGRADE.md` FIRST** — the full dossier (the sources, the architecture map,
-the agreed scope, the acceptance plan + the @bca proof package, the landmines).
+The scheme-100′ `Schnorr + SLH-DSA (Q-Day Escape)` vault, live at Concierge Door 01
+over `src/lib/quantum-vault/` + `store/modules/quantumvault.js`. **THE v5 UPGRADE
+SHIPPED (2026-12-17): `QV_TEMPLATE = 'v5'` is the product default** (the flag flip
+`6e3dd22`, the ONE-constant release after the finance-rail gate) — nito.cash runs the
+upstream rev-5.0 template (MIT-0 declared in the rev-5.0 readme) in production, the
+FIRST production v5 deployment anywhere. The rev-3.0 rail stays fully spendable: the
+scan probe binds the session to whichever template's lock holds the index's funds.
+**THE CHIPNET v5 ACCEPTANCE — ALL CONFIRMED ON-CHAIN:** the first v5-class spend ever
+(`c7f42a9a…` @375,379, the 9,644-B escape unlock accepted by consensus) + the full
+product-panel lifecycle (withdraw `2ad749e1…`, token deposit `bafef485…`, escape
+`d1d955bd…`, **THE FIRST TOKEN-AWARE Q-DAY ESCAPE EVER `f9af1feb…` @375,393** — sats
+AND payload WHOLE through the ephemeral-key path) + the boundary-crossing rekey
+(`69903304…` @375,421: a rev-3.0-bound session re-keyed into the v5 flag lock).
+**THE MAINNET RUN (Tranche 5) is MID-FLIGHT:** the self-funded wallet
+(`qr9ayewl…`, 76,939 sats — NO external funding needed) minted its own proof category
+`590b3043…` (anchor+mint confirmed @mainnet block 981,775, 1M fungible units at the
+wallet) — the five panel legs (deposit → withdraw → token deposit → escape → THE
+MAINNET TOKEN-AWARE ESCAPE) run NEXT. **READ
+`docs/SESSION-HANDOFF-2026-12-17-PQVAULT-V5-MAINNET.md` FIRST** — the exact
+continuation recipe + the @bca proof package plan; the full dossier:
+`docs/PQVAULT-V5-MODULE-MAP.md` (the port map, the acceptance ledger, the landmines).
+**The naming rule:** "Quantum Vault" everywhere — NONE of the upstream's identifiers
+anywhere, internal paths included.
 
 ### Ledger (BCH) — v1.1 shipped
 
@@ -283,16 +291,21 @@ the default (256-bit; Restore accepts 12/15/18/21/24); token-aware `z…` receiv
 
 ## WHAT REMAINS (all owner-gated — confirm before starting)
 
-1. **PQAI Phase 2 deposits** — when the owner calls it.
-2. **The 2026-12-04 chipnet multi-wallet test mission** (WizardConnect NULLFAIL re-verify
+1. **THE v5 MAINNET PROOF RUN — MID-FLIGHT** (the owner's standing order 2026-12-17:
+   "100% thru until we can post to bca that we've run v5 on Mainnet"): the five panel
+   legs on mainnet + the @bca proof post — the exact recipe in
+   `docs/SESSION-HANDOFF-2026-12-17-PQVAULT-V5-MAINNET.md`. Everything through the
+   mainnet genesis is DONE + confirmed; the legs are the continuation.
+2. **PQAI Phase 2 deposits** — when the owner calls it.
+3. **The 2026-12-04 chipnet multi-wallet test mission** (WizardConnect NULLFAIL re-verify
    first) — `docs/SESSION-HANDOFF-2026-12-04-CHIPNET-WALLET-TESTING.md`.
-3. **A mainnet multi6 envelope deployment** — DEFERRED FOR FUNDS (never start without the
+4. **A mainnet multi6 envelope deployment** — DEFERRED FOR FUNDS (never start without the
    owner's GO + the funding).
-4. **The Ledger physical device test** — the owner runs it.
-5. **The standing deferrals** (the owner, 2026-12-16: "keep deferring"): i18n ×5 (until
+5. **The Ledger physical device test** — the owner runs it.
+6. **The standing deferrals** (the owner, 2026-12-16: "keep deferring"): i18n ×5 (until
    END OF SESSION), the naked-vault dev-content pass, the Aleo mainnet first run, the
    optional Cauldron golden fixture.
-6. **The Concierge previews** (CashFusion, Persona registration, the Spend suites) — real
+7. **The Concierge previews** (CashFusion, Persona registration, the Spend suites) — real
    features behind them, unprioritized.
 
 ---
