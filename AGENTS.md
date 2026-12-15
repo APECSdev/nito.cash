@@ -452,10 +452,12 @@ is the superseded mission queue — its items are DONE).**
   2026-12-12 sweep found **NO ALEO carrier on ChangeNOW/SimpleSwap/SideShift** — §13.22; the
   Aleo-native swap-program leg remains unexplored).
 
-## In-Flight: Responsive UI (Tablet + Desktop)
+## Responsive UI (RESOLVED, per the owner 2026-12-16)
 
-The app was designed mobile-first; a responsive pass for **larger screens (Tablet and Desktop)**
-is planned as the next workstream. Until then, layouts target a single-column mobile viewport.
+The app was designed mobile-first; a responsive pass for larger screens was once planned. **The
+owner's ruling (2026-12-16): the app renders at table-width — "exactly what i asked for" — the
+responsive workstream is CLOSED.** The stale "fund-raise prep" framing on the old mission line
+was the owner's own recorded context, not a standing requirement.
 
 ## Product Roadmap (post-hackathon)
 
@@ -502,6 +504,18 @@ Items on the **immediate roadmap** (informed by a feature-parity review of the S
   session lifecycle (propose/approve/sign), CAIP namespaces (eip155 for the ETH side). Slot it
   AFTER the ETH send flow (eth_sendTransaction — the natural v2 of the MetaMask integration).
 
+
+## CURRENT MISSION (2026-12-16b, session end) — THE OWNER CORRECTION SESSION: W3 + THE PQAI FLEET SURFACE SHIPPED; the envelope record CORRECTED (CLOSED since 2026-12-15 — never "remaining"); W1 dropped; the responsive workstream CLOSED
+
+**THE ENVELOPE — CLOSED, AND MY RECOMMENDATION ERROR CORRECTED (the owner: "this was ALREADY DONE! WHY ARE YOU SAYING IT STILL REMAINS???").** The envelope arc is FULLY SHIPPED + recorded in the 2026-12-14 section below (tranches 4-9: the chipnet deploy `a7c68a3c…`/`a606d2be…` @372,625, the eight-leg acceptance ALL GREEN incl. breceive-by-scan + THE DESTRUCTIVE-RESTORE (the store wiped 14,111 B → 0, seed-only restore, EVERY note back), the flip `115504c`) and in the registry (`chipnet-multi6-env` = the live writable pool). **THE LESSON (recorded so the next session does not repeat it): read the CURRENT FILE, not the compacted-summary's stale 'NEXT' lines — the summary froze mid-2026-12-14, before tranches 4-9.** The mainnet env pool is DEFERRED FOR FUNDS (the owner's condition, 2026-12-15). **The owner's standing product fact: EVERYTHING IS DETERMINISTIC FROM THE SEED — the seed phrase is a complete backup.**
+
+**W1 — DROPPED (the owner's ruling, 2026-12-16: "why do we need import/export, if EVERYTHING is now deterministic from our seed").** The note-store export/import UX is OBSOLETE — the envelope's on-chain delivery + seed-only recovery supersedes it (proven by the destructive-restore leg above).
+
+**W3 — SHIPPED (`f783f93`):** the Help dialog's Backups section now states the honest answer: the seed phrase is a COMPLETE backup — shielded PUSD notes are delivered on-chain and replay when a restored wallet scans; no separate note files are ever needed. Spec-pinned (components-misc; the file's LOCAL mount helper shadows VTU's `mount` — importing the VTU binding breaks the whole file's $router mocks; always use the file's own helper).
+
+**THE PQAI FLEET SURFACE — SHIPPED (`bc85a33`, the recorded next-in-order tranche, now OFF the list):** the three review folds in `queue.js` (C1: the deposit count EXCLUDES tokenless misdirects — a real deposit's D-locked output carries the note NFT; unresolvable candidates still count so the queue never under-reports. C5: the fleet scan is Promise.all. F1: `withdrawable = flushes > 0 && tierCanWithdraw` — the chipnet tiers 1-3 are deposit-only even when flushed) + THE FLEET BOARD in the Earn tab (the third vault-services wing): the live per-tier cards over the public flush-queue read — the queue line, lastFlushHeight only when `flushes > 0`, the all-in deposit cost, and **the tier-4 fee disclosure ("Yes — but ~44% net cost — the chipnet-only awkward band")**; tiers 1-3 read "Deposits only"; mainnet sessions show the staged-ladder note (no empty cluster read). The boundaries list re-pinned to the SHIPPED envelope. 143 files / 1,447 tests green; 91.81% lines; the vite build clean.
+
+**THE OWNER'S OTHER RULINGS THIS SESSION:** the Aleo mainnet send/shield, i18n ×5, the naked-vault dev-content pass, and the Cauldron golden fixture ALL STAY DEFERRED ("YES! keep deferring this"). The responsive pass is CLOSED (the section above). **What remains, honestly:** the PQAI Phase 2 deposit tranche (the C2/C3 note-record + seal.js routing — when the owner calls it), the 2026-12-04 chipnet multi-wallet test mission (still queued), a mainnet envelope deployment (owner-gated, NOT started), the Ledger physical device test (the owner runs it).
 
 ## CURRENT MISSION (2026-12-16, session end) — **GUANACO G2 IS SHIPPED COMPLETE + LIVE**: the client-side builder (`c34295a`), BOTH live swaps CONFIRMED on mainnet (`660277e`), and THE f.dx DISPATCH live in the store's three legs (`6107e8d`) — the Cauldron migration order is COMPLETE
 
