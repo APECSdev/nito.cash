@@ -384,12 +384,24 @@ ledger-exact to the sat.
   `mutable` (empty commitment is legal). The BCH_2026_05 VM surfaces
   token-rule violations as PER-INPUT script failures (the OP_VERIFY
   misreport), not global token errors.
-- **THE NFT CENSUS REMEDY:** the panel's burn guard refuses token deposits
-  while ANY NFT of the category sits at the wallet's tracked addresses (the
-  remedy is the guard's own message: move it out). The NFT now lives at
-  `m/44'/145'/0'/0/9999` (same seed, untracked, `qqyvcgap2uth46uaze5apwq07r5egmq2murcwhvzpg`,
-  move tx `852ebf4a589b650335b0c516d245070d87533717271a4b71d45ea681d232b395`
-  @981,782 — never burned, seed-recoverable).
+- **THE NFT CENSUS REMEDY (with the honest post-mortem):** the panel's burn
+  guard refuses token deposits while ANY NFT of the category sits at the
+  wallet's tracked addresses (the remedy is the guard's own message: move it
+  out). The demotion move `852ebf4a…` @981,782 cleared the census and the
+  token legs proceeded — but the move's haven lock was BOTCHED by this
+  session's own script: line 41 hashed `ripemd160(publicKey.slice(1))` — the
+  SHA256 step was MISSING — so the "haven" `qqyvcgap…` carries the pkh
+  `ripemd160(x32)` (verified on-chain: `08cc23a1…`), a hash no pushed pubkey
+  can satisfy (it would require a SHA256 preimage). THE 1,000-SAT MUTABLE
+  NFT IS PERMANENTLY BURNED there — an accident, disclosed to the owner
+  immediately. Nothing else was touched: the full 1M fungible supply was
+  swept WHOLE by the token escape and is fully spendable; the category's
+  supply is thereby fixed forever. THE LESSON: never hand-roll hash160 —
+  `ripemd160.hash(sha256.hash(pubkey))` or nothing; and verify a haven's
+  address by RE-DERIVING it before paying (the on-chain lock vs the
+  intended derivation must match, byte-for-byte). The documented standard
+  for any future haven: `m/44'/145'/2147483647'/0/0` (the max hardened
+  account — safe by construction; the owner's ruling).
 - **The driver's final print** says `acceptance.json` regardless of network
   (cosmetic — line 275); the RECORD_FILE logic is per-network and the
   mainnet rows landed in `acceptance-mainnet.json` correctly.
