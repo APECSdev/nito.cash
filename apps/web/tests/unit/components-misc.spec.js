@@ -56,6 +56,7 @@ import msgpack from 'msgpack-lite'
 import Passkey from '@/components/popups/Passkey.vue'
 import Amount from '@/components/inputs/Amount.vue'
 import SeedVault from '@/components/popups/SeedVault.vue'
+import Help from '@/components/popups/Help.vue'
 import Animation from '@/components/Animation.vue'
 
 const ENTROPY = 'ab'.repeat(32)
@@ -272,6 +273,25 @@ describe('popups/SeedVault.vue', () => {
 
         expect(wrapper.vm.mnemonic).toBe('')
         expect(wrapper.vm.words).toEqual([])
+    })
+})
+
+describe('popups/Help.vue', () => {
+    it('answers the recovery question honestly: the seed phrase is a COMPLETE backup (W3)', () => {
+        /* The file's local mount helper (real Popup — `stubs: { Popup: false }`
+           — so the dialog body renders). */
+        const wrapper = mount(Help, { props: { active: true } })
+
+        /* The Backups section must state the shipped truth: shielded notes
+           are delivered ON-CHAIN and replay on scan — the seed alone
+           restores everything (proven live by the 2026-12-15 destructive
+           restore: the whole store wiped, seed-only restore, every note
+           back). No separate note files are ever needed. */
+        const text = wrapper.text()
+        expect(text).toContain('complete backup')
+        expect(text).toContain('delivered on-chain')
+        expect(text).toContain('recovers them by scanning')
+        expect(text).toContain('no separate note files')
     })
 })
 

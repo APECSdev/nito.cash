@@ -23,7 +23,9 @@
                 <p class="text-[14px] leading-[20px] text-fg-muted mb-[14px]">
                     Back up your wallet early — Settings → Wallet → Create SeedVault shows the
                     recovery phrase (12 or 24 words). It is the ONLY way to restore this wallet, and
-                    anyone holding it can spend your funds: never share it.
+                    anyone holding it can spend your funds: never share it. The seed phrase is a
+                    complete backup: shielded PUSD notes are delivered on-chain, so a restored wallet
+                    recovers them by scanning — no separate note files are ever needed.
                 </p>
 
                 <h4 class="text-[16px] leading-[24px] font-medium text-fg mb-[4px]">Network</h4>
