@@ -230,6 +230,14 @@ escape, ledger exact). v2 ALL SHIPPED: CashToken holdings (token-blind escape re
 honestly), multi-account indexes, the post-escape re-key rotation, the 2-sha-midstate
 signing speedup. **The naming rule:** "Quantum Vault" everywhere — NONE of the upstream's
 identifiers anywhere, internal paths included.
+**NEXT (the owner's order, 2026-12-14) — THE v5 UPGRADE:** port onto the upstream's
+rev-5.0 template (MIT granted in public by @mainnet_pat, 2026-12-12 — "assume it is
+mit, will add later"; the repo LICENSE file is still pending) and prove it live: the
+FIRST production v5 deployment anywhere + the FIRST TOKEN-AWARE Q-DAY ESCAPE on
+mainnet (Mode 1's ephemeral-q=1 path sweeping real CashTokens) = the REAL PROOF for
+@bitcoincashautist that their v5 WORKS. **READ `docs/SESSION-HANDOFF-2026-12-14-
+PQVAULT-V5-UPGRADE.md` FIRST** — the full dossier (the sources, the architecture map,
+the agreed scope, the acceptance plan + the @bca proof package, the landmines).
 
 ### Ledger (BCH) — v1.1 shipped
 
