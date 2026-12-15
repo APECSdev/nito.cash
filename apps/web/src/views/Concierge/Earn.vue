@@ -116,14 +116,14 @@
         </section>
 
         <!-- ============================================================
-             VAULT SERVICES — the two featured suites (01 + 05).
+             VAULT SERVICES — the featured suites (01 + 05 + PQ).
              ============================================================ -->
         <div class="mt-[18px] flex items-baseline justify-between gap-[10px]">
             <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
                 Vault services
             </div>
             <div class="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-muted">
-                Suites 01 + 05 &middot; two wings
+                Suites 01 + 05 + PQ &middot; three wings
             </div>
         </div>
 
@@ -179,6 +179,13 @@
                         blank />
 
                     <Button
+                        v-else-if="service.id === 'pqai'"
+                        @click.native="toggleFleetBoard"
+                        :label="openLedger === 'pqai' ? 'Close the fleet board' : service.action"
+                        small
+                        secondary />
+
+                    <Button
                         v-else
                         @click.native="toggleLedger"
                         :label="openLedger === service.id ? 'Close the vault ledger' : service.action"
@@ -187,6 +194,74 @@
                 </div>
             </article>
         </div>
+
+        <!-- ============================================================
+             THE PQAI FLEET BOARD — the live tier cards over the public
+             flush-queue indicator (read from PUBLIC chain data: the two
+             covenant histories; no operator, no server, no state file).
+             ============================================================ -->
+        <section v-if="openLedger === 'pqai'" class="mt-[10px] rounded-[16px] border border-hr bg-box-bg">
+            <div class="p-[14px]">
+                <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-fg-muted">
+                    The fleet board
+                </div>
+
+                <p class="mt-[4px] text-[12px] leading-[16px] text-fg-muted">
+                    Deposits queue at each tier's covenant, eight per flush. The queue below is
+                    read from the public chain — every deposit carries its note NFT, and the
+                    covenant's own books bind the count on-chain.
+                </p>
+
+                <!-- Busy / error / staged states. -->
+                <div v-if="pqaiBusy" class="mt-[12px] text-[12px] text-fg-muted">
+                    Reading the public queue from the chain&hellip;
+                </div>
+                <div v-else-if="pqaiError" class="mt-[12px] text-[12px] text-error">
+                    {{ pqaiError }}
+                    <div class="mt-[8px]">
+                        <Button @click.native="scanFleetBoard" label="Try again" small secondary />
+                    </div>
+                </div>
+                <div v-else-if="!pqaiFleet.length" class="mt-[12px] text-[12px] text-fg-muted">
+                    The mainnet ladder is staged (D = 10M&hellip;10B sats) — the rehearsal fleet
+                    lives on chipnet. Switch networks in Settings to read the live queue.
+                </div>
+
+                <!-- The tier cards. -->
+                <div v-else class="mt-[12px] flex flex-col gap-[8px]">
+                    <div v-for="tier of pqaiFleet" :key="tier.tier"
+                        class="rounded-[12px] border border-hr px-[12px] py-[10px]">
+                        <div class="flex items-baseline justify-between gap-[8px]">
+                            <div class="text-[13px] font-semibold">
+                                Tier {{ tier.tier }}
+                                <span class="text-fg-muted">&middot; {{ tier.d.toLocaleString() }} sats</span>
+                            </div>
+                            <div v-if="tier.flushes > 0" class="text-[11px] font-medium text-fg-muted">
+                                {{ tier.flushes }} flush{{ tier.flushes === 1 ? '' : 'es' }}
+                            </div>
+                        </div>
+                        <dl class="mt-[6px] text-[11px] leading-[15px]">
+                            <div class="flex gap-[8px] py-[2px]">
+                                <dt class="w-[78px] shrink-0 text-fg-muted">Queue</dt>
+                                <dd>{{ tier.queued }} queued &middot; {{ tier.untilFlush }} of 8 until the next flush</dd>
+                            </div>
+                            <div v-if="tier.flushes > 0" class="flex gap-[8px] py-[2px]">
+                                <dt class="w-[78px] shrink-0 text-fg-muted">Last flush</dt>
+                                <dd>height {{ tier.lastFlushHeight }}</dd>
+                            </div>
+                            <div class="flex gap-[8px] py-[2px]">
+                                <dt class="w-[78px] shrink-0 text-fg-muted">Withdrawals</dt>
+                                <dd>{{ withdrawalLine(tier) }}</dd>
+                            </div>
+                            <div class="flex gap-[8px] py-[2px]">
+                                <dt class="w-[78px] shrink-0 text-fg-muted">Deposit cost</dt>
+                                <dd>{{ (tier.d + 10000).toLocaleString() }} sats all-in (D + the 10,000-sat flush share)</dd>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+        </section>
 
         <!-- ============================================================
              THE VAULT LEDGER — itinerary, register and house boundaries.
@@ -339,6 +414,12 @@
 /* Initialize vuex. */
 import { mapActions } from 'vuex'
 
+/* Import the PQAI public flush-queue indicator + the tier registry (the
+   fleet board's live data — a public-chain read; the rehearsal fleet is
+   chipnet). */
+import { scanPqaiFleet } from '@/lib/pool/pqai/queue.js'
+import { getPqaiPools } from '@/lib/pool/pqai/registry.js'
+
 /* Import components. */
 import { Button, Footer } from '@/components'
 
@@ -358,6 +439,13 @@ export default {
 
             /* Which suite's ledger is open (null = all closed). */
             openLedger: null,
+
+            /* THE PQAI FLEET BOARD — the live tier cards over the public
+               flush-queue indicator (lib/pool/pqai/queue.js). Empty until
+               the scan lands (mainnet stays empty — the ladder is staged). */
+            pqaiFleet: [],
+            pqaiBusy: false,
+            pqaiError: null,
 
             /* House rules (the vault's ground rules, hotel voice). */
             houseRulesList: [
@@ -394,6 +482,20 @@ export default {
                         { k: 'Ceremony', v: '3 slots — Nito → Hush → the owner, personally' },
                         { k: 'Curve', v: 'BLS12-381 (the migration after the BN254 warning)' },
                         { k: 'Receipts', v: 'PoT pot18 + the zkey — hash-pinned, mirrored, verifiable' },
+                    ],
+                },
+                {
+                    id: 'pqai',
+                    suite: 'PQ',
+                    name: 'The PQAI Fleet',
+                    tagline: 'The seven-tier deposit fleet — the queue is public chain data.',
+                    status: 'Chipnet rehearsal',
+                    tone: 'primary',
+                    action: 'Open the fleet board',
+                    facts: [
+                        { k: 'Fleet', v: 'Seven chipnet tiers · deposits queue 8-per-flush' },
+                        { k: 'The queue', v: 'Readable from public chain data — no operator, no server' },
+                        { k: 'Fees', v: '10,000 sats per deposit (the flush share) · 210,000 per withdrawal' },
                     ],
                 },
             ],
@@ -439,7 +541,7 @@ export default {
                 'No audits yet — the record is the on-chain history + the completed three-party ceremony.',
                 'The pool cannot convert value across asset categories — per-category conservation is enforced in-circuit.',
                 'Network-layer metadata (IP-linked propagation) is not addressed by the pool.',
-                'Cross-wallet note delivery is out-of-band today — the in-action envelope (atomic delivery + seed-only recovery) is the next build.',
+                'Cross-wallet note delivery rides the action itself (the in-action envelope) — delivery is atomic, recovery is seed-only; proven live 2026-12-15 (the destructive-restore acceptance).',
             ],
         }
     },
@@ -505,6 +607,66 @@ export default {
         },
 
         /**
+         * Toggle the PQAI Fleet Board
+         *
+         * The board reads the live queue on first open (the scan is a
+         * display-only public-chain read — nothing is spent, nothing is
+         * signed, nothing is broadcast).
+         */
+        toggleFleetBoard() {
+            this.openLedger = this.openLedger === 'pqai' ? null : 'pqai'
+            if (this.openLedger === 'pqai' && !this.pqaiFleet.length && !this.pqaiBusy) {
+                this.scanFleetBoard()
+            }
+        },
+
+        /**
+         * The withdrawal line per tier (the F1 ruling, 2026-12-14)
+         *
+         * The payout is D - PHI (the prepaid withdrawal fee):
+         *   - tiers 1-3 sit at/below PHI (210,000 sats) — deposit-only;
+         *   - tier 4 (500k) passes but is fee-heavy (~44% net cost — the
+         *     chipnet-only awkward band; the card must disclose it);
+         *   - every mainnet tier (>= 10M) runs PHI at 2.1%.
+         */
+        withdrawalLine(tier) {
+            if (tier.tier <= 3) {
+                return 'Deposits only — this tier sits at/below the 210,000-sat withdrawal fee'
+            }
+            if (tier.tier === 4) {
+                return 'Yes — but ~44% net cost (the chipnet-only awkward band)'
+            }
+            const phiPct = (210000 / tier.d * 100).toFixed(1)
+            return `Yes — the withdrawal fee is ${phiPct}% of the tier`
+        },
+
+        /**
+         * Read the public flush-queue (the fleet board's live data)
+         *
+         * Scan ONLY networks with deployed pools (chipnet today): on mainnet
+         * the ladder is staged and the board shows the staged note instead
+         * of opening a cluster connection for an empty list.
+         */
+        async scanFleetBoard() {
+            const networkId = this.$store?.state?.profile?.net || 'mainnet'
+            if (!getPqaiPools(networkId).length) {
+                this.pqaiFleet = []
+                this.pqaiError = null
+                return
+            }
+            this.pqaiBusy = true
+            this.pqaiError = null
+            try {
+                this.pqaiFleet = await scanPqaiFleet(networkId)
+            } catch (err) {
+                this.pqaiFleet = []
+                this.pqaiError = 'The queue could not be read from the chain just now. ' + (err?.message || err)
+            } finally {
+                this.pqaiBusy = false
+            }
+        },
+
+        /**
          * Open the Ceremony page (topic 05)
          *
          * The ceremony machine is in design (its monitor figures are marked
@@ -538,6 +700,10 @@ export default {
         this.interestInterval = setInterval(() => {
             this.interestIncrement++
         }, 100)
+
+        /* Warm the PQAI fleet board's live queue (chipnet only — the
+           public-chain read; a mainnet session stays on the staged note). */
+        this.scanFleetBoard()
     },
     beforeUnmount() {
         /* Stop the (display) interest counter (previously it ticked — and

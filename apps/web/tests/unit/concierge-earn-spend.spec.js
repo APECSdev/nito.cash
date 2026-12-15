@@ -46,6 +46,24 @@ import { useStore, getStoreFacade, StoreCompatPlugin, ensureStoreFacade } from '
 import Earn from '@/views/Concierge/Earn.vue'
 import Spend from '@/views/Concierge/Spend.vue'
 
+/* The PQAI fleet board's live data — mocked at the LIB boundary (the
+   component's own scan/boundaries logic is what runs). The rows are
+   shaped exactly like scanPqaiQueue's return (the live-fleet record,
+   2026-12-14: tiers 1/2/3/5 flushed (8 deposits + 1 flush), 4/6/7
+   fresh). */
+const { scanPqaiFleetMock } = vi.hoisted(() => ({
+    scanPqaiFleetMock: vi.fn(),
+}))
+
+vi.mock('@/lib/pool/pqai/queue.js', () => ({
+    scanPqaiFleet: (...a) => scanPqaiFleetMock(...a),
+}))
+
+const FLEET_ROWS = [
+    { tier: 1, d: 10000, deposits: 8, flushes: 1, queued: 0, untilFlush: 8, lastFlushHeight: 372700, withdrawable: false },
+    { tier: 4, d: 500000, deposits: 9, flushes: 1, queued: 1, untilFlush: 7, lastFlushHeight: 372701, withdrawable: true },
+]
+
 const router = { push: vi.fn(), replace: vi.fn(), back: vi.fn() }
 
 const stubs = {
@@ -92,7 +110,7 @@ beforeEach(() => {
 })
 
 describe('views/Concierge/Earn — the vault desk rendering', () => {
-    it('renders the plaque, the ribbon and both suites (01a + 05)', () => {
+    it('renders the plaque, the ribbon and the three suites (01a + 05 + PQ)', () => {
         const wrapper = mountView(Earn)
 
         const text = wrapper.text()
@@ -116,9 +134,15 @@ describe('views/Concierge/Earn — the vault desk rendering', () => {
         expect(text).toContain('Complete')
         expect(text).toContain('Nito → Hush → the owner, personally')
 
+        /* Suite PQ — the PQAI fleet (the public flush-queue card). */
+        expect(text).toContain('The PQAI Fleet')
+        expect(text).toContain('Chipnet rehearsal')
+        expect(text).toContain('Readable from public chain data — no operator, no server')
+
         /* Door chips. */
         expect(wrapper.vm.services[0].suite).toBe('01a')
         expect(wrapper.vm.services[1].suite).toBe('05')
+        expect(wrapper.vm.services[2].suite).toBe('PQ')
 
         /* The preserved teller actions. */
         expect(text).toContain('Add Funds')
@@ -149,7 +173,10 @@ describe('views/Concierge/Earn — the vault desk rendering', () => {
         expect(boundaries).toContain('No audits yet')
         expect(boundaries).toContain('three-party ceremony')
         expect(boundaries).toContain('per-category conservation is enforced in-circuit')
-        expect(boundaries).toContain('out-of-band today')
+        /* The delivery boundary now records the SHIPPED envelope (deployed
+           + the destructive-restore acceptance 2026-12-15) — the stale
+           'out-of-band today' line is re-pinned. */
+        expect(boundaries).toContain('rides the action itself')
     })
 
     it('toggles the house-rules panel', async () => {
@@ -228,6 +255,99 @@ describe('views/Concierge/Earn — the vault desk rendering', () => {
         expect(getStoreFacade().state.system.nm).toContain('holds nothing of yours yet')
 
         log.mockRestore()
+    })
+})
+
+describe('views/Concierge/Earn — the PQAI fleet board (the live tier cards)', () => {
+    beforeEach(() => {
+        scanPqaiFleetMock.mockReset()
+        scanPqaiFleetMock.mockResolvedValue(FLEET_ROWS)
+    })
+
+    it('does NOT scan on a mainnet session (the ladder is staged — no empty cluster read)', async () => {
+        const wrapper = mountView(Earn)
+        await new Promise((r) => setTimeout(r, 10))
+
+        /* The created() warm-up + every open: mainnet has no deployed
+           pools, so the board stays on the staged note and the scan never
+           fires (no cluster connection for an empty list). */
+        expect(getStoreFacade().state.profile.net || 'mainnet').toBe('mainnet')
+        expect(scanPqaiFleetMock).not.toHaveBeenCalled()
+
+        wrapper.vm.toggleFleetBoard()
+        await new Promise((r) => setTimeout(r, 10))
+
+        expect(wrapper.vm.openLedger).toBe('pqai')
+        expect(wrapper.vm.pqaiFleet).toEqual([])
+        expect(wrapper.text()).toContain('The mainnet ladder is staged')
+        expect(scanPqaiFleetMock).not.toHaveBeenCalled()
+    })
+
+    it('reads the live queue on a chipnet session and renders the tier cards', async () => {
+        getStoreFacade().commit('profile/setNetwork', 'chipnet')
+        const wrapper = mountView(Earn)
+        await new Promise((r) => setTimeout(r, 10))
+
+        /* The created() warm-up scanned the CHIPNET fleet. */
+        expect(scanPqaiFleetMock).toHaveBeenCalledWith('chipnet')
+        expect(wrapper.vm.pqaiFleet).toEqual(FLEET_ROWS)
+
+        wrapper.vm.toggleFleetBoard()
+        await new Promise((r) => setTimeout(r, 10))
+
+        const text = wrapper.text()
+
+        /* The tier cards: the queue line (F2: lastFlushHeight renders
+           only when flushes > 0 — both rows here are flushed). */
+        expect(text).toContain('Tier 1')
+        expect(text).toContain('10,000 sats')
+        expect(text).toContain('0 queued · 8 of 8 until the next flush')
+        expect(text).toContain('height 372700')
+
+        /* F1: tier 1 is deposit-only (D ≤ the 210,000-sat withdrawal fee). */
+        expect(text).toContain('Deposits only — this tier sits at/below the 210,000-sat withdrawal fee')
+
+        /* F1: the tier-4 card DISCLOSES the fee (~44% net cost — the
+           chipnet-only awkward band; the review's explicit UI ask). */
+        expect(text).toContain('Tier 4')
+        expect(text).toContain('Yes — but ~44% net cost (the chipnet-only awkward band)')
+
+        /* The all-in deposit cost line (D + the 10,000-sat flush share). */
+        expect(text).toContain('510,000 sats all-in')
+
+        /* C1's filter is the LIB's job (pqai-queue.spec pins it); the board
+           renders whatever the honest queue reports. */
+    })
+
+    it('reports a failed queue read with the retry affordance', async () => {
+        scanPqaiFleetMock.mockRejectedValue(new Error('electrum down'))
+        getStoreFacade().commit('profile/setNetwork', 'chipnet')
+        const wrapper = mountView(Earn)
+        await new Promise((r) => setTimeout(r, 10))
+
+        wrapper.vm.toggleFleetBoard()
+        await new Promise((r) => setTimeout(r, 10))
+
+        expect(wrapper.vm.pqaiError).toContain('The queue could not be read from the chain just now')
+        expect(wrapper.vm.pqaiError).toContain('electrum down')
+        expect(wrapper.text()).toContain('Try again')
+
+        /* The retry recovers. */
+        scanPqaiFleetMock.mockResolvedValue(FLEET_ROWS)
+        wrapper.vm.scanFleetBoard()
+        await new Promise((r) => setTimeout(r, 10))
+        expect(wrapper.vm.pqaiFleet).toEqual(FLEET_ROWS)
+        expect(wrapper.vm.pqaiError).toBe(null)
+    })
+
+    it('the boundaries record the LIVE envelope (the shipped truth)', () => {
+        const wrapper = mountView(Earn)
+
+        /* The 2026-12-15 close-out: delivery is ATOMIC, recovery is
+           SEED-ONLY — the stale 'out-of-band today' line is gone. */
+        expect(wrapper.vm.boundaries.some((b) => b.includes('rides the action itself'))).toBe(true)
+        expect(wrapper.vm.boundaries.some((b) => b.includes('proven live 2026-12-15'))).toBe(true)
+        expect(wrapper.vm.boundaries.some((b) => b.includes('out-of-band today'))).toBe(false)
     })
 })
 
