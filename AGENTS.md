@@ -236,14 +236,18 @@ product-panel lifecycle (withdraw `2ad749e1…`, token deposit `bafef485…`, es
 `d1d955bd…`, **THE FIRST TOKEN-AWARE Q-DAY ESCAPE EVER `f9af1feb…` @375,393** — sats
 AND payload WHOLE through the ephemeral-key path) + the boundary-crossing rekey
 (`69903304…` @375,421: a rev-3.0-bound session re-keyed into the v5 flag lock).
-**THE MAINNET RUN (Tranche 5) is MID-FLIGHT:** the self-funded wallet
-(`qr9ayewl…`, 76,939 sats — NO external funding needed) minted its own proof category
-`590b3043…` (anchor+mint confirmed @mainnet block 981,775, 1M fungible units at the
-wallet) — the five panel legs (deposit → withdraw → token deposit → escape → THE
-MAINNET TOKEN-AWARE ESCAPE) run NEXT. **READ
-`docs/SESSION-HANDOFF-2026-12-17-PQVAULT-V5-MAINNET.md` FIRST** — the exact
-continuation recipe + the @bca proof package plan; the full dossier:
-`docs/PQVAULT-V5-MODULE-MAP.md` (the port map, the acceptance ledger, the landmines).
+**THE MAINNET v5 LIFECYCLE — COMPLETE (2026-12-17, ledger exact, map §10):** the
+self-funded wallet (`qr9ayewl…` — no external funding) ran the full five-leg arc
+through the product panel, template v5 @index 0: deposit `51bdb7c3…` @981,780 →
+withdraw `8e5aec88…` @981,781 → token deposit `71d751ff…` @981,783 (the whole
+1M-unit self-minted proof category `590b3043…`) → escape `2077b410…` @981,784 →
+**THE FIRST TOKEN-AWARE Q-DAY ESCAPE ON MAINNET `d698a5d7…` @981,785** (sats AND
+payload WHOLE through the ephemeral-key path). Every fee arithmetic exact to the
+sat. **The @bca proof post (topic 2745) is the only remaining action — the owner
+holds the wording.** The full dossier: `docs/PQVAULT-V5-MODULE-MAP.md` (the port
+map, §9 the chipnet ledger, §10 the mainnet ledger + the session landmines incl.
+THE APOSTROPHE — `m/44'/145'/0'/0/0` hardened-account is the wallet's funding
+path; the wrong node fails OP_EQUALVERIFY).
 **The naming rule:** "Quantum Vault" everywhere — NONE of the upstream's identifiers
 anywhere, internal paths included.
 
@@ -291,11 +295,9 @@ the default (256-bit; Restore accepts 12/15/18/21/24); token-aware `z…` receiv
 
 ## WHAT REMAINS (all owner-gated — confirm before starting)
 
-1. **THE v5 MAINNET PROOF RUN — MID-FLIGHT** (the owner's standing order 2026-12-17:
-   "100% thru until we can post to bca that we've run v5 on Mainnet"): the five panel
-   legs on mainnet + the @bca proof post — the exact recipe in
-   `docs/SESSION-HANDOFF-2026-12-17-PQVAULT-V5-MAINNET.md`. Everything through the
-   mainnet genesis is DONE + confirmed; the legs are the continuation.
+1. **THE @bca PROOF POST (topic 2745)** — the v5 mainnet run is DONE (see the
+   Quantum Vault section + map §10); the owner writes/posts the announcement.
+   The package plan: `docs/SESSION-HANDOFF-2026-12-17-PQVAULT-V5-MAINNET.md` §3.
 2. **PQAI Phase 2 deposits** — when the owner calls it.
 3. **The 2026-12-04 chipnet multi-wallet test mission** (WizardConnect NULLFAIL re-verify
    first) — `docs/SESSION-HANDOFF-2026-12-04-CHIPNET-WALLET-TESTING.md`.
