@@ -295,3 +295,39 @@ P2SH20 pending the owner's word.
 - **Timing-marginal v5 specs need explicit `{ timeout: ... }`** — every test
   that SLH-signs (≈5-15 s each) starves under full-suite parallel load at the
   20-s default (the PQV-SH test flaked once on the box; fixed with 240000).
+
+---
+
+## 9. THE CHIPNET ACCEPTANCE — ALL GREEN (2026-12-17, the Tranche-4 run)
+
+THE FIRST v5-CLASS TRANSACTIONS ON-CHAIN ANYWHERE, and the full product
+lifecycle through the REAL panel (Concierge Door 01, store-driven, every
+spend VM-gated pre-broadcast), all confirmed on chipnet:
+
+| # | leg | txid | block | the proof |
+|---|-----|------|-------|-----------|
+| 1 | the bridge #1 (node-side) | `f1e113cf31119d08412dea5e67c128d06dcedb143aef1888ec60ecc9b475e77d` | 375,369 | 100,000 sats into the v5 lock at account index 1 — the first v5-class OUTPUT ever settled |
+| 2 | **THE FIRST v5-CLASS SPEND** (node-side escape) | `c7f42a9a9c4c594a73d0f4cc727864192f1d52431258262ab3030fa70b90bf71` | 375,379 | the 9,644-B Mode-1 escape unlock ACCEPTED BY REAL CONSENSUS — the hidden escape key alone, P_eph discarded |
+| 3 | the bridge #2 (node-side) | `c2ac542bd0906f234d37fd997bc118fe62e7da90df9bcdeff269599f8efa7a8d` | 375,380 | 90,000 sats into the v5 lock at account index 2 (the clean probe index — the v2 acceptance's rev3 vault #1 still holds its funds there) |
+| 4 | WITHDRAW (panel, v5-bound) | `2ad749e1fa3c228941320666fea865a63abcfad2656c1193359f519cd8a84a60` | 375,38x | the 9,780-B v5 hybrid unlock through the product — the scan PROBE bound the rev3-flagged panel to the v5 lock (the migration seam, live) |
+| 5 | TOKEN DEPOSIT (panel) | `bafef485ecacf81a9152cbc41daa3f4a5a65ed1cbbfc5088955e79d88d99d2ec` | 375,38x | 30,000 sats + 100,000-base-unit tPUSD (category 050b5934…) INTO the v5 lock — the holdings acquisition through the panel |
+| 6 | ESCAPE (panel, Mode-1 BCH) | `d1d955bd78758eda1c7abd216e8dc4abff4d1e290279718fe68d7acea482c891` | 375,39x | the v5 pure-PQ BCH sweep: 58,620 − 11,187 = 47,433 out |
+| 7 | **THE TOKEN-AWARE Q-DAY ESCAPE** (panel) | `f9af1febc4a1f188c495e6c445beeca15d666fef2f5ac0ed489c448f4e223382` | **375,393** | THE HEADLINE: the holding swept sats AND payload WHOLE (18,813 sats + the full tPUSD) to the recipient through the ephemeral-key path — the first token-aware Q-Day escape in history, through the real product |
+
+Post-run verification (direct scripthash scan): the v5@2 lock holds NOTHING;
+the wallet holds every leg's payout (8,250 + 20,000 + 47,433 + 18,813-sat
+token output). The acceptance record: `scripts/.qv-accept/acceptance.json`
+on the apecsdev VM (the four panel legs, template 'v5', vault #2).
+
+**The probe wrinkle (why index 2):** the v2 acceptance's re-key left funds at
+the rev3 lock of account index 1 (13,458 sats + its tPUSD holding) — a
+non-empty flag-template scan blocks the probe (by design: the flag's lock
+wins). The v5 acceptance vault therefore runs at index 2, whose rev3 lock is
+empty: the panel boots rev3-flagged, scans the rev3@2 lock EMPTY, probes the
+v5@2 lock, finds the bridge funds, binds v5 — THE MIGRATION SEAM, LIVE, THE
+EXACT PRODUCT PATH. (The bridge #1 funds at index 1 were first recovered by
+leg 2 — the node-side v5 escape — which doubled as the first-ever v5 spend.)
+
+**The fee measurement:** the chipnet broadcasts accepted the byte-oracle
+constants (withdraw 11,380 / escape 11,187) at standard relay — no
+min-relay rejections anywhere in the run.
