@@ -484,6 +484,32 @@ The arc demonstrated the north star on mainnet with real money: BCH in → PUSD 
 
 **G2 IS NEXT** (the Guanaco client-side builder — the same driver shape, `a9fac41e…`'s byte shapes captured, `feeLevel ≠ null` tier table the one unknown), then the Guanaco micro-swap acceptance, then the f.dx-dispatch flip across providers.
 
+## 12. G2 — SHIPPED COMPLETE (2026-12-15/16): the client-side builder + BOTH live swaps confirmed + THE f.dx DISPATCH IS LIVE IN THE STORE
+
+**Tranche 1 (`c34295a`) — THE BUILDER** (`src/lib/cauldron/guanaco-build.js`): there is no Guanaco router — the wallet assembles the swap ITSELF and emits the Router build shape, so verify.js (provider-agnostic) gates it unchanged: build → THE SAME gate → signFundingInput → broadcast.
+
+- **THE POOL MATH, derived + confirmed byte-exact against BOTH live oracles**: per-pool constant-product with the 0.3% fee-on-input, integer-safe both directions — the sell payout floor'd below the CMM bound, the buy payment ceil'd above it. `buyPayment` reproduces our own accepted LEG-2 router build POOL BY POOL (±1 sat; Σ 54,618 vs the live 54,614).
+- **THE ALLOCATION**: largest-remainder integer split — for the LEG-2 shape it reproduces the live router's exact 1-from-each draw.
+- **THE LAYOUT** (the live a9fac41e shape): pools at in/out 0..P-1, same-index, the 69-B bare covenant push, the 1,000-sat carrier, ALL BCH leftovers folded into the proceeds (the live 27-sat fold), fee = 1 sat/B (the live protocol's own sizing: 973 B → 973 sats).
+- **THE FEE-LEVEL POLICY**: routes EXCLUSIVELY through feeLevel-null pools (live census: 56 null + ONE tier-1 of 57 PUSD pools; no published tier table), fails closed otherwise; the CMM gate bounds tier drift at spend time regardless.
+- **THE SPECS** (cauldron-guanaco-build.spec.js): both live oracles decoded from chain (a9fac41e + our LEG-2 a16b0155); THE PROOF STACK per §8: build → the gate → sign → the BCH-2026 VM accepts EVERY input in BOTH modes, sell shape AND buy shape. **A G1 fact bug found + fixed**: the spec's LIVE_HOPS carried two 41-hex owners (the `8` of `88ac` absorbed — never exercised; corrected from the live wire).
+
+**Tranche 2 (`660277e`) — THE LIVE ACCEPTANCE, both directions CONFIRMED on mainnet** (the T-D wallet, self-funded from its 7-base-unit PUSD coin — addr1 was found EMPTY, the 15,000-sat payout already spent elsewhere, so the arc ran S-then-B):
+
+| Leg | Tx | Block | The ledger |
+|---|---|---|---|
+| **S** (PUSD→BCH arrival) | `d7253464…` | 981,749 / pos 138 | 1,026 B, 4 pools, fee 1,026 (1 sat/B); sold 3 base units → **15,616-sat arrival** at addr1; the 4-unit change on the carrier at addr0 — the ledger closes EXACTLY |
+| **B** (BCH→PUSD buy) | `79f9f513…` | 981,750 / pos 148 | 1,026 B, 4 pools; 5,570 sats into the pools → **1 PUSD base unit** on the 1,000-sat carrier + 8,020 change — the probe's unit-cost prediction EXACT |
+
+Every stage of both swaps: the verify gate PASS, the BCH-2026 VM gate PASS (both modes), chain-decoded, merkle-confirmed. Final wallet: 5 base units on 2 coins + 8,020 sats.
+
+**Tranche 3 (`6107e8d`) — THE f.dx DISPATCH IS LIVE IN THE STORE**: the static preference order per the owner's ruling (no failover in v1): **Cauldron first, Guanaco when Cauldron is toggled off, both-OFF = provider-disabled**. All three legs branch: LEG 2 via the NEW sats-driven build (spend UP TO the receipt — the fee + the 1,000-sat carrier + the dust reserve come off the top inside the fee fixed point); LEG 3's quote via the shared arrival solve; LEG 1/3 perform via performGuanacoSwap. The toasts + the Send card name the ACTIVE rail.
+
+- **THE ADAPTIVE ROUTE** (the measured truth): a 20,000-sat micro-trade spread across the live LEG-2 pools floors EVERY per-pool take to ZERO (the pools sit at ~5,440 sats/token; no pool's share reaches one token) — the single deepest pool takes 3. `selectGuanacoRoute` starts with the deepest pool and widens only while the trade exceeds 1% of the running depth.
+- Suite: **143 files / 1,439 tests green, 91.8% lines**; the vite build clean.
+
+**THE MIGRATION ORDER IS COMPLETE** — T-D ✓ → G2 builder ✓ → the Guanaco acceptance ✓ → the f.dx dispatch ✓. No further code flag remains: the engine routes Cauldron-first with the Guanaco client-side rail live behind its kill-switch.
+
 **The acceptance wallet** (the §8 protocol — fresh CSPRNG 24-word, app-exact derivation, the
 record OUTSIDE the repo at `/Workspace/apecsdev/.secrets/cauldron-acceptance-wallet.json`,
 staged on the clean box at `/root/.td-accept-wallet.json`):

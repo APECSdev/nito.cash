@@ -503,6 +503,19 @@ Items on the **immediate roadmap** (informed by a feature-parity review of the S
   AFTER the ETH send flow (eth_sendTransaction — the natural v2 of the MetaMask integration).
 
 
+## CURRENT MISSION (2026-12-16, session end) — **GUANACO G2 IS SHIPPED COMPLETE + LIVE**: the client-side builder (`c34295a`), BOTH live swaps CONFIRMED on mainnet (`660277e`), and THE f.dx DISPATCH live in the store's three legs (`6107e8d`) — the Cauldron migration order is COMPLETE
+
+**THE G2 LEDGER (all three tranches CI-green + pushed):**
+
+- **THE BUILDER** (`src/lib/cauldron/guanaco-build.js` — there is no Guanaco router; the wallet assembles the swap itself and emits the Router build shape so verify.js gates it unchanged): per-pool constant-product with the 0.3% fee-on-input, integer-safe BOTH directions (sell payout floor'd below the CMM bound; buy payment ceil'd above it) — `buyPayment` reproduces our own accepted LEG-2 router build POOL BY POOL (±1 sat). Largest-remainder allocation (the live router's exact 1-from-each for the LEG-2 shape). The live a9fac41e layout: same-index pools, the 69-B covenant push, the 1,000-sat carrier, ALL BCH leftovers folded into the proceeds, fee = 1 sat/B. THE SPECS run the §8 stack: build → the gate → sign → the BCH-2026 VM accepts EVERY input BOTH modes, sell AND buy shapes. **THE FEE-LEVEL POLICY**: feeLevel-null pools only (56/57; no published tier table), fail-closed otherwise.
+- **THE LIVE ACCEPTANCE, both directions CONFIRMED**: LEG S `d7253464…` @ 981,749 (3 PUSD base → a 15,616-sat arrival; the ledger closes EXACTLY) + LEG B `79f9f513…` @ 981,750 (5,570 sats → 1 base unit + 8,020 change; the probe's unit-cost prediction EXACT). Both: gate PASS, VM PASS, chain-decoded, merkle-confirmed. Self-funded from the T-D wallet's 7-unit coin (addr1's 15,000-sat payout was already spent elsewhere — the arc ran S-then-B).
+- **THE f.dx DISPATCH (the store)**: the static preference per the owner's ruling (no failover in v1): **Cauldron first, Guanaco when Cauldron is toggled off, both-OFF = provider-disabled**. LEG 2 via the NEW sats-driven build (spend UP TO the receipt — the fee + carrier + dust reserve come off inside the fee fixed point, the re-trade BEFORE the re-assembly); LEG 3's quote via the shared `solveSellForArrival`; LEG 1/3 perform via `performGuanacoSwap`. Toasts + the Send card name the ACTIVE rail.
+- **THE ADAPTIVE ROUTE (the measured truth)**: a 20,000-sat micro-trade spread across the live LEG-2 pools floors EVERY per-pool take to ZERO (~5,440 sats/token pools; no share reaches one token) — the single deepest pool takes 3. `selectGuanacoRoute` widens only while the trade exceeds 1% of the running depth.
+- **A G1 FACT BUG FOUND + FIXED**: the guanaco spec's LIVE_HOPS carried two 41-hex owners (the `8` of `88ac` absorbed — never exercised by G1's tests).
+- **SUITE: 143 files / 1,439 tests green, 91.8% lines; the vite build clean.**
+
+**THE CAULDRON MIGRATION ORDER IS COMPLETE** — T-D ✓ → G2 builder ✓ → the Guanaco acceptance ✓ → the f.dx dispatch ✓. The engine (LIVE since `8da2e71`) routes Cauldron-first with the Guanaco client-side rail live behind its kill-switch. NOTHING code-shaped remains on this workstream.
+
 ## CURRENT MISSION (2026-12-15e, session end) — **T-D PASSED COMPLETE + THE ENGINE IS FLIPPED LIVE** (`8da2e71`): ALL FIVE TXS CONFIRMED ON-CHAIN; the netted-miner-fee finding shipped (`9dda678`); G2 (the Guanaco client-side builder) is the next tranche
 
 **THE COMPLETE ACCEPTANCE LEDGER** (the wallet `bitcoincash:qqq4wrcdv8hcqwevhtk4ufqdgvptks4l4vs7x5mjg4`, every tx decoded from chain — the full record: docs/CAULDRON-ENGINE-HANDOFF-2026-12-12.md §11):
