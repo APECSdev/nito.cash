@@ -402,6 +402,14 @@ ledger-exact to the sat.
   intended derivation must match, byte-for-byte). The documented standard
   for any future haven: `m/44'/145'/2147483647'/0/0` (the max hardened
   account — safe by construction; the owner's ruling).
+- **THE PATH GRAMMAR (the constants, for the record):** the vault's purpose
+  level is `QV_PURPOSE = 20561` — `0x5051` = ASCII **"PQ"** — deliberately
+  disjoint from the BIP44/49/84/86 purposes so no payment wallet ever
+  enumerates it (noted in `derivation.js:26` + `:34`); the scheme level is
+  `QV_SCHEME = 100` (the upstream registry's recommended default — the
+  (secp AND SLH) OR SLH-escape hybrid); the coin types are `145'` mainnet /
+  `1'` chipnet. Full vault path:
+  `m/20561'/COIN'/ACCOUNT'/100'/0'/0'/leg'` (hardened-only, legs 0/1/2).
 - **The driver's final print** says `acceptance.json` regardless of network
   (cosmetic — line 275); the RECORD_FILE logic is per-network and the
   mainnet rows landed in `acceptance-mainnet.json` correctly.
