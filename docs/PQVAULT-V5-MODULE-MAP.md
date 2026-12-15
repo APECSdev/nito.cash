@@ -348,3 +348,48 @@ min-relay rejections anywhere in the run.
   (mint `ff037604…`, both CONFIRMED @mainnet 981,775; 1M fungible units at
   the wallet). The five panel legs run next — THE exact recipe:
   `docs/SESSION-HANDOFF-2026-12-17-PQVAULT-V5-MAINNET.md` §2.
+
+## §10 — THE MAINNET v5 LIFECYCLE — COMPLETE (2026-12-17, ledger exact)
+
+The mission's proof, all through the REAL product panel (fresh Chrome session
+per leg, `QV_NETWORK=mainnet`, the self-funded acceptance wallet), all
+confirmed on mainnet, template v5, account index 0:
+
+| Leg | Txid | Height | The ledger |
+| --- | ---- | ------ | ---------- |
+| DEPOSIT | `51bdb7c3dded2b39b6d01668b1ce4ad81b3065afc2a67cafc8a17e2772f29d3a` | 981,780 | 50,000 sats into the v5@0 lock — the first mainnet v5 vault |
+| WITHDRAW | `8e5aec88c94aacb890cf61aacd5cb104862b3ac35f8e00f81b7397a7bbfa06b7` | 981,781 | the v5 hybrid unlock, 20,000 out, 18,620 re-vaulted (fee 11,380 exact) |
+| TOKENDEPOSIT | `71d751ffad3828098c6eb3583e7db1267888506b066fbf78126eb2492d5bb410` | 981,783 | 15,000 sats + the WHOLE 1,000,000-unit fungible payload into the vault |
+| ESCAPE | `2077b41008063ece98d9d97ae27e9a6169ad96a6d6167f82c2012835fc681264` | 981,784 | the pure-PQ sweep: 18,620 − 11,187 = 7,433 out (the hidden key alone) |
+| **THE TOKEN-AWARE Q-DAY ESCAPE** | `d698a5d71c49fd45a108ffd88ae20d0f64df321360f068ded4d29eb829cb54d2` | 981,785 | **the first on MAINNET: 15,000 − 11,187 = 3,813 sats AND the full 1M-unit payload WHOLE, through the ephemeral-key path** |
+
+The proof category: `590b30430bef0991fc36b0f721f13cf9647dcb96a66821076088094505c85df0`
+(anchor/mint confirmed @981,775 — OUR OWN self-minted TEST-ONLY category, 1M
+units, fixed supply after the minting NFT's demotion). Post-lifecycle wallet:
+3 UTXOs, 30,252 sats incl. the full token payload back — every leg
+ledger-exact to the sat.
+
+**The session's new landmines (all diagnosed live, all now recipe):**
+
+- **THE APOSTROPHE:** the acceptance wallet's funding path is
+  `m/44'/145'/0'/0/0` (HARDENED account level). `m/44'/145'/0/0` is a
+  DIFFERENT account node — its key signs fine but its pubkey hash mismatches
+  the prevout lock → the network rejects with exactly
+  `mandatory-script-verify-flag-failed (Script failed an OP_EQUALVERIFY)`.
+  This masqueraded as a token-digest/multi-input/libauth bug for a full
+  debugging arc. When a P2PKH spend fails OP_EQUALVERIFY, diff
+  `hash160(pubkey)` against the prevout lock's pkh FIRST.
+- **THE MINTING-RE-EMIT RULE:** a spent `minting` NFT can NEVER be re-emitted
+  as `minting` outside the category's genesis-anchored tx — it must demote to
+  `mutable` (empty commitment is legal). The BCH_2026_05 VM surfaces
+  token-rule violations as PER-INPUT script failures (the OP_VERIFY
+  misreport), not global token errors.
+- **THE NFT CENSUS REMEDY:** the panel's burn guard refuses token deposits
+  while ANY NFT of the category sits at the wallet's tracked addresses (the
+  remedy is the guard's own message: move it out). The NFT now lives at
+  `m/44'/145'/0'/0/9999` (same seed, untracked, `qqyvcgap2uth46uaze5apwq07r5egmq2murcwhvzpg`,
+  move tx `852ebf4a589b650335b0c516d245070d87533717271a4b71d45ea681d232b395`
+  @981,782 — never burned, seed-recoverable).
+- **The driver's final print** says `acceptance.json` regardless of network
+  (cosmetic — line 275); the RECORD_FILE logic is per-network and the
+  mainnet rows landed in `acceptance-mainnet.json` correctly.
