@@ -121,32 +121,16 @@ scripthash pattern — the v5 lock at index 0 derived from the mainnet wallet's
 entropy; see `/tmp/qv5-accept/bridge.mjs` for the derivation inline): the v5
 lock empty, the wallet holding the swept funds + the full token payload.
 
-## 3. THE @bca PROOF PACKAGE (after the legs land)
+## 3. THE @bca PROOF POST — POSTED (2026-12-17)
 
-Post to the research thread (topic 2745, the cached JSON
-`/tmp/t2745.json`; the thread:
-`https://bitcoincashresearch.org/t/2745`) — for @bitcoincashautist:
-**"we've run v5 on mainnet"**. Contents (all real, nothing promised):
-
-1. The headline: the FIRST production v5 deployment (nito.cash, the flag
-   flip commit), the first v5-class spends, and the FIRST TOKEN-AWARE
-   Q-DAY ESCAPES (chipnet + mainnet) — their rev-5.0 template works with
-   REAL money and REAL CashTokens.
-2. The mainnet leg txids + block heights + the byte shapes (the 9,780-B
-   hybrid unlock; the 9,644-B escape unlock; the token escape carrying the
-   payload whole).
-3. The template lineage: the pinned module hashes (the module map §2),
-   the MIT-0 grant (the rev-5.0 readme) + @mainnet_pat's 2026-12-12 grant.
-4. The honest disclosures: the token category on mainnet is OUR OWN
-   self-minted TEST-ONLY category (the anchor/mint txids above), minted for
-   this proof; the fees are the byte-oracle constants (1.15 sat/B); the
-   upstream oracle (their own test suite) runs 100% green on our pinned
-   libauth `3.1.0-next.8`.
-5. The pointer to the product (nito.cash — Concierge Door 01, "Quantum
-   Vault").
-The owner decides the final wording + whether the token-blind-rev3 note to
-@mainnet_pat rides in the same post (their open question #3; both templates
-remain spendable in the product — the scan-probe binding).
+The owner posted the reply themselves, short + succinct, their wording:
+`https://bitcoincashresearch.org/t/the-death-of-cashfusion-and-tornado-cash/2796/8?u=nyusternie`
+(topic 2796 "The Death of CashFusion and Tornado Cash", post #8, the direct
+reply to @bitcoincashautist's post #7 — "expect rev 5 of the contracts" —
+"We've run v5 on mainnet.", the ledger table with the linked txids).
+**THE OWNER'S ORDER: post drafts are NEVER committed — they exist ONLY in
+`/tmp` (the working draft: `/tmp/bca-v5-mainnet-proof-post.md`).** No draft
+text lives in this repo; this section records the landing, not the wording.
 
 ## 4. THE LANDMINES DISCOVERED THIS SESSION (read before touching anything)
 

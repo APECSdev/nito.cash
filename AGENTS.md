@@ -243,8 +243,10 @@ withdraw `8e5aec88…` @981,781 → token deposit `71d751ff…` @981,783 (the wh
 1M-unit self-minted proof category `590b3043…`) → escape `2077b410…` @981,784 →
 **THE FIRST TOKEN-AWARE Q-DAY ESCAPE ON MAINNET `d698a5d7…` @981,785** (sats AND
 payload WHOLE through the ephemeral-key path). Every fee arithmetic exact to the
-sat. **The @bca proof post (topic 2745) is the only remaining action — the owner
-holds the wording.** The full dossier: `docs/PQVAULT-V5-MODULE-MAP.md` (the port
+sat. **The @bca proof post is LIVE (2026-12-17, the owner's wording, topic 2796
+post #8 — the direct reply to @bitcoincashautist): the v5 mission is COMPLETE
+end-to-end; post drafts live only in /tmp, never committed.** The full dossier:
+`docs/PQVAULT-V5-MODULE-MAP.md` (the port
 map, §9 the chipnet ledger, §10 the mainnet ledger + the session landmines incl.
 THE APOSTROPHE — `m/44'/145'/0'/0/0` hardened-account is the wallet's funding
 path; the wrong node fails OP_EQUALVERIFY).
@@ -295,9 +297,12 @@ the default (256-bit; Restore accepts 12/15/18/21/24); token-aware `z…` receiv
 
 ## WHAT REMAINS (all owner-gated — confirm before starting)
 
-1. **THE @bca PROOF POST (topic 2745)** — the v5 mainnet run is DONE (see the
-   Quantum Vault section + map §10); the owner writes/posts the announcement.
-   The package plan: `docs/SESSION-HANDOFF-2026-12-17-PQVAULT-V5-MAINNET.md` §3.
+1. **DONE (2026-12-17): THE @bca PROOF POST IS LIVE** — the owner posted it
+   themselves, their wording, short + succinct:
+   `https://bitcoincashresearch.org/t/the-death-of-cashfusion-and-tornado-cash/2796/8?u=nyusternie`
+   (the direct reply to @bitcoincashautist's "expect rev 5 of the contracts").
+   **Standing order: post drafts are NEVER committed — they live ONLY in
+   /tmp.** The v5 mission is COMPLETE end-to-end.
 2. **PQAI Phase 2 deposits** — when the owner calls it.
 3. **The 2026-12-04 chipnet multi-wallet test mission** (WizardConnect NULLFAIL re-verify
    first) — `docs/SESSION-HANDOFF-2026-12-04-CHIPNET-WALLET-TESTING.md`.
