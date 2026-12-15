@@ -1,10 +1,10 @@
-# SESSION HANDOFF — 2026-12-17 — THE PQVAULT v5 MAINNET PROOF RUN (MID-FLIGHT)
+# SESSION HANDOFF — 2026-12-17 — THE PQVAULT v5 MAINNET PROOF RUN (COMPLETE)
 
-**READ THIS FIRST in every continuation session.** The owner's standing order
-(2026-12-17): *"we're going 100% thru until we can post to bca that we've run
-v5 on Mainnet."* Everything through the mainnet **genesis** is DONE, committed,
-and confirmed on-chain; the five product-panel legs on mainnet + the @bca proof
-post are the ONLY remaining work.
+**MISSION COMPLETE (2026-12-17, session end):** the owner's standing order
+("100% thru until we can post to bca that we've run v5 on Mainnet") is
+FULFILLED — all five mainnet legs confirmed on-chain + the owner posted the
+@bca reply themselves (topic 2796 post #8). This doc is now the session's
+historical record; the live state lives in AGENTS.md.
 
 The full mission dossier (the port map, the architecture, the acceptance
 ledger, the build log, the landmines): **`docs/PQVAULT-V5-MODULE-MAP.md`**.
@@ -23,7 +23,7 @@ The prior-session dossier (the sources, the license grant, the agreed scope):
 | 3 — the store/UI v5 wiring (flag + probe + dispatch) | DONE | `1789d32` |
 | 4a — the chipnet acceptance + the driver legs | DONE, ALL CONFIRMED | `2747d60` |
 | 4b — **THE FLAG FLIP** `QV_TEMPLATE='v5'` (LIVE on nito.cash) | DONE | `6e3dd22` |
-| 5 — the mainnet proof run | **MID-FLIGHT — the genesis is confirmed; the five legs run NEXT** | — |
+| 5 — the mainnet proof run (the genesis + the five legs + the @bca post) | **DONE, ALL CONFIRMED** | docs `95109de`+ |
 
 **The chipnet acceptance ledger (all confirmed, the proof of every claim):**
 

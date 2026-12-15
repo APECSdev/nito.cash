@@ -3232,3 +3232,68 @@ rsync the tree → `npx vitest run --coverage` (841) → `npx vite build` →
 Chrome). The scratch probe is `apps/web/.m3-probe.mjs` (gitignored).
 
 
+
+## CURRENT MISSION (2026-12-14 → 2026-12-17 — COMPLETE, ARCHIVED) — THE PQVAULT v5 UPGRADE: the rev-5.0 template is LIVE ON nito.cash (the first production v5 deployment anywhere), the chipnet + mainnet acceptances are CONFIRMED ON-CHAIN (incl. THE FIRST TOKEN-AWARE Q-DAY ESCAPES in history — chipnet `f9af1feb` @375,393 + MAINNET `d698a5d7` @981,785), and the owner posted the @bca proof reply (topic 2796 post #8)
+
+The full arc, tranche by tranche (all pushed; the dossier:
+`docs/PQVAULT-V5-MODULE-MAP.md` — the port map, both ledgers, the landmines):
+
+- **Sources (Tranche 0, `cabaf4c`):** the spec repo cloned @rev5.0 (`824e181`),
+  every module hash verified, MIT-0 confirmed in the readme; the module map
+  (the port blueprint) committed.
+- **The port (Tranches 1-2, `6ab8785` + `53d8b2d`):** script.js (the 7 module
+  constants + `MODULE_SHA256_V5`, byte-exact builders — the 69-B router_b, the
+  62-B prevout_b shell) + vault-tx.js (deriveVaultParamsV5, the Mode-1/Mode-2
+  builders, the S16 mirror) — additive-only, the rev-3.0 rail untouched; the
+  upstream oracle 100% green on our pinned libauth; THE MODE-2 BUG (the inline
+  sighash-builder, not a data push) found by byte-diff against a faithful
+  upstream replication.
+- **The wiring (Tranche 3, `1789d32`):** the shared-keyset property (both
+  templates' params on ONE 2-SLH-keygen pass), the scan-probe migration seam
+  (a funded lock never orphans across any flip), the template dispatch, THE
+  v5 ESCAPE IS TOKEN-AWARE (holdings sweep sats AND payload WHOLE), rekey
+  targets the FLAG template; the flag stayed rev-3.0 until the acceptance.
+- **THE CHIPNET ACCEPTANCE (Tranche 4a, `2747d60`):** the FIRST v5-CLASS SPEND
+  EVER (`c7f42a9a` @375,379 — the 9,644-B escape unlock accepted by consensus)
+  + the full panel lifecycle @index 2 + THE FIRST TOKEN-AWARE Q-DAY ESCAPE
+  EVER (`f9af1feb` @375,393 — 18,813 sats + the full tPUSD payload WHOLE,
+  through the product panel) + the boundary-crossing rekey (`69903304`
+  @375,421 — a rev-3.0-bound session re-keyed into the v5 flag lock).
+- **THE FLAG FLIP (Tranche 4b, `6e3dd22`):** `QV_TEMPLATE = 'v5'` — the
+  ONE-constant release, finance-rail discipline satisfied by the REAL-MONEY
+  acceptance; CI deployed it to nito.cash; the specs retargeted (1,478
+  tests green, 89.93%/91.8%, floor 89).
+- **THE MAINNET RUN (Tranche 5, on-chain + docs `95109de`):** the self-funded
+  wallet (76,939 sats, NO external funding) minted the proof category
+  `590b3043…` (anchor+mint @981,775) then ran all five legs through the
+  panel: deposit `51bdb7c3` @981,780 → hybrid withdraw `8e5aec88` @981,781 →
+  token deposit `71d751ff` @981,783 (the WHOLE 1M units in) → pure-PQ escape
+  `2077b410` @981,784 → **THE FIRST TOKEN-AWARE Q-DAY ESCAPE ON MAINNET
+  `d698a5d7` @981,785** (3,813 sats AND the full payload WHOLE). Ledger exact
+  to the sat (fees 11,380/11,187 — the byte-oracle constants).
+- **THE @bca PROOF POST:** the owner's own short reply, their wording, topic
+  2796 post #8 — the direct answer to @bitcoincashautist's "expect rev 5 of
+  the contracts": "We've run v5 on mainnet." Standing order recorded: post
+  drafts are NEVER committed — they live only in /tmp.
+
+**The session's hard-won lessons (the full list in the map §10):** THE
+APOSTROPHE (`m/44'/145'/0'/0/0` hardened-account is the funding path; the
+unhardened node fails OP_EQUALVERIFY and masquerades as a token bug); the
+minting-re-emit demotion rule (a spent minting NFT re-emits as MUTABLE or
+nothing — the 2026 VM reports token-rule violations as per-input script
+failures); the NFT-census remedy (the burn guard's own message — move the NFT
+out of the funding addresses; the owner's standard for any future haven:
+`m/44'/145'/2147483647'/0/0`); the honest post-mortem (the session's own
+scratch script burned the 1,000-sat demoted NFT via a hand-rolled hash160
+missing its sha256 step — the 1M fungible supply + every proof leg untouched;
+never hand-roll hash160, re-derive a destination before paying it); the
+driver's expected-balance map (a token deposit's carrier sats are a HOLDING,
+never BCH balance); THE PATH GRAMMAR (QV_PURPOSE = 20561 = 0x5051 = ASCII
+"PQ", disjoint from 44'/49'/84'/86'; scheme 100' = (secp AND SLH) OR
+SLH-escape).
+
+**The post-mission product state:** nito.cash runs the v5 template in
+production; BOTH rails stay live (the probe binds whichever template's lock
+holds the funds — proven on-chain in both directions); the naming rule holds
+("Quantum Vault" everywhere); the rev-3.0 vaults never orphan. History —
+superseded as a work item; the live state is AGENTS.md's.

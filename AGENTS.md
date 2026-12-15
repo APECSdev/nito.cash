@@ -221,7 +221,7 @@ assists sends.
   never a work item again.
 - Proving assets serve from `prover.nito.cash/assets/` (the Worker mirror).
 
-### The Quantum Vault — v5 (rev-5.0) LIVE on nito.cash; the mainnet proof run is IN FLIGHT
+### The Quantum Vault — v5 (rev-5.0) LIVE on nito.cash — THE UPGRADE MISSION IS COMPLETE (both acceptances + the @bca proof post, all 2026-12-17)
 
 The scheme-100′ `Schnorr + SLH-DSA (Q-Day Escape)` vault, live at Concierge Door 01
 over `src/lib/quantum-vault/` + `store/modules/quantumvault.js`. **THE v5 UPGRADE
@@ -297,22 +297,16 @@ the default (256-bit; Restore accepts 12/15/18/21/24); token-aware `z…` receiv
 
 ## WHAT REMAINS (all owner-gated — confirm before starting)
 
-1. **DONE (2026-12-17): THE @bca PROOF POST IS LIVE** — the owner posted it
-   themselves, their wording, short + succinct:
-   `https://bitcoincashresearch.org/t/the-death-of-cashfusion-and-tornado-cash/2796/8?u=nyusternie`
-   (the direct reply to @bitcoincashautist's "expect rev 5 of the contracts").
-   **Standing order: post drafts are NEVER committed — they live ONLY in
-   /tmp.** The v5 mission is COMPLETE end-to-end.
-2. **PQAI Phase 2 deposits** — when the owner calls it.
-3. **The 2026-12-04 chipnet multi-wallet test mission** (WizardConnect NULLFAIL re-verify
+1. **PQAI Phase 2 deposits** — when the owner calls it.
+2. **The 2026-12-04 chipnet multi-wallet test mission** (WizardConnect NULLFAIL re-verify
    first) — `docs/SESSION-HANDOFF-2026-12-04-CHIPNET-WALLET-TESTING.md`.
-4. **A mainnet multi6 envelope deployment** — DEFERRED FOR FUNDS (never start without the
+3. **A mainnet multi6 envelope deployment** — DEFERRED FOR FUNDS (never start without the
    owner's GO + the funding).
-5. **The Ledger physical device test** — the owner runs it.
-6. **The standing deferrals** (the owner, 2026-12-16: "keep deferring"): i18n ×5 (until
+4. **The Ledger physical device test** — the owner runs it.
+5. **The standing deferrals** (the owner, 2026-12-16: "keep deferring"): i18n ×5 (until
    END OF SESSION), the naked-vault dev-content pass, the Aleo mainnet first run, the
    optional Cauldron golden fixture.
-7. **The Concierge previews** (CashFusion, Persona registration, the Spend suites) — real
+6. **The Concierge previews** (CashFusion, Persona registration, the Spend suites) — real
    features behind them, unprioritized.
 
 ---

@@ -332,7 +332,7 @@ leg 2 — the node-side v5 escape — which doubled as the first-ever v5 spend.)
 constants (withdraw 11,380 / escape 11,187) at standard relay — no
 min-relay rejections anywhere in the run.
 
-### The Tranche 4b/5 status (updated 2026-12-17, session end)
+### The Tranche 4b/5 status (final, 2026-12-17 — MISSION COMPLETE)
 
 - **THE FLAG FLIP IS LIVE** (`6e3dd22`): `QV_TEMPLATE = 'v5'` — nito.cash
   runs the rev-5.0 template in production (the first v5 deployment anywhere).
@@ -342,12 +342,12 @@ min-relay rejections anywhere in the run.
   deposit rode it, and the re-key swept through the rev3 rail into the v5
   flag lock at index 1 (18,458 landed, scripthash-verified). Both rails
   proven live on-chain, in both directions, through the product.
-- **TRANCHE 5 (mainnet) MID-FLIGHT:** the self-funded wallet (76,939 sats —
-  no external funding needed) minted the proof category
+- **TRANCHE 5 (mainnet) — COMPLETE (§10):** the self-funded wallet (76,939
+  sats — no external funding needed) minted the proof category
   `590b30430bef0991fc36b0f721f13cf9647dcb96a66821076088094505c85df0`
-  (mint `ff037604…`, both CONFIRMED @mainnet 981,775; 1M fungible units at
-  the wallet). The five panel legs run next — THE exact recipe:
-  `docs/SESSION-HANDOFF-2026-12-17-PQVAULT-V5-MAINNET.md` §2.
+  (mint `ff037604…`, both CONFIRMED @mainnet 981,775), ran all five panel
+  legs to confirmation (@981,780-981,785, §10), and the owner posted the
+  @bca reply (topic 2796 post #8) — the v5 mission is COMPLETE end-to-end.
 
 ## §10 — THE MAINNET v5 LIFECYCLE — COMPLETE (2026-12-17, ledger exact)
 
