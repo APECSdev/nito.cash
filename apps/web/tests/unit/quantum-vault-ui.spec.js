@@ -21,6 +21,9 @@ import QuantumVault from '@/views/Concierge/Desk/QuantumVault.vue'
 const { deriveMock } = vi.hoisted(() => {
     const U = (n, fill) => Uint8Array.from({ length: n }, () => fill)
     return {
+        /* The DEFAULT keyset carries BOTH templates' params (the real
+           deriveQuantumVaultKeys always computes them) — post-flip the
+           ACTIVE params are the v5 set. */
         deriveMock: vi.fn(() => ({
             path: "m/20561'/145'/0'/100'/0'/0'",
             network: 'mainnet',
@@ -36,6 +39,14 @@ const { deriveMock } = vi.hoisted(() => {
             compoundPkHash: U(32, 0x0a),
             escPkHash: U(32, 0x0b),
             lockingType: 'p2sh20',
+            v5: {
+                template: 'v5',
+                routerB: U(69, 0x0c),
+                prevoutB: U(62, 0x0d),
+                vaultLock: Uint8Array.from([0xa9, 0x14, ...U(20, 0x0e), 0x87]),
+                compoundPk: U(66, 0x09),
+                lockingType: 'p2sh20',
+            },
         })),
     }
 })
@@ -238,12 +249,13 @@ describe('views/Concierge/Desk/QuantumVault — the LIVE vault panel', () => {
         await flushPromises()
         await flushPromises()
 
-        const [args] = withdrawMock.mock.calls[0]
+        /* The DEFAULT rail is v5 since the flag flip. */
+        const [args] = withdrawV5Mock.mock.calls[0]
         /* The amount + recipient are baked into the builder's outputs. */
         const [payout, reVault] = args.outputs
         expect(payout.satoshis).toBe(20000)
         expect(payout.lockingBytecode.length).toBe(25) // the recipient's P2PKH lock
-        expect(reVault.satoshis).toBe(60000 - 20000 - 11542) // the re-vaulted remainder
+        expect(reVault.satoshis).toBe(60000 - 20000 - 11380) // the re-vaulted remainder
         expect(verifyGate).toHaveBeenCalled()
         expect(cluster.broadcast).toHaveBeenCalledWith('00ffdead')
     })
@@ -260,9 +272,10 @@ describe('views/Concierge/Desk/QuantumVault — the LIVE vault panel', () => {
         await flushPromises()
         await flushPromises()
 
-        const [args] = escapeMock.mock.calls[0]
-        /* The sweep: the full vault balance minus the live-measured fee. */
-        expect(args.outputs[0].satoshis).toBe(60000 - 11519)
+        /* The DEFAULT rail is v5 since the flag flip. */
+        const [args] = escapeV5Mock.mock.calls[0]
+        /* The sweep: the full vault balance minus the v5 fee. */
+        expect(args.outputs[0].satoshis).toBe(60000 - 11187)
         expect(args.outputs[0].lockingBytecode.length).toBe(25)
         expect(verifyGate).toHaveBeenCalled()
         expect(cluster.broadcast).toHaveBeenCalledWith('00ffdead')
@@ -297,10 +310,11 @@ describe('views/Concierge/Desk/QuantumVault — the LIVE vault panel', () => {
         const wrapper = await mountPanel()
 
         const text = wrapper.text()
-        /* The live-measured fee lines (raw in the fee rows, grouped in the record). */
-        expect(text).toContain('Fee: 11542 sats')
-        expect(text).toContain('Fee: 11519 sats')
-        expect(text).toContain('11,542 sats per withdrawal')
+        /* The v5 fee lines (raw in the fee rows, grouped in the record) — the
+           byte-oracle constants, the default rail since the flag flip. */
+        expect(text).toContain('Fee: 11380 sats')
+        expect(text).toContain('Fee: 11187 sats')
+        expect(text).toContain('11,380 sats per withdrawal')
         /* The vault record. */
         expect(text).toContain("100' — Universal Hybrid + Q-Day Escape")
         expect(text).toContain('SLH-DSA-SHA2-128s (FIPS 205)')
@@ -361,7 +375,8 @@ describe('views/Concierge/Desk/QuantumVault — the LIVE vault panel', () => {
         await flushPromises()
         await flushPromises()
 
-        const [args] = withdrawMock.mock.calls[0]
+        /* The DEFAULT rail is v5 since the flag flip. */
+        const [args] = withdrawV5Mock.mock.calls[0]
         expect(args.vaultUtxo.txid).toBe('tok-1')
         expect(args.vaultUtxo.token.amount).toBe(4321n)
         /* The re-vaulted remainder carries the payload; the payout is plain. */

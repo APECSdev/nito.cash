@@ -77,13 +77,17 @@ import {
 export const QV_WITHDRAW_FEE = 11542
 export const QV_ESCAPE_FEE = 11519
 
-/* The vault template flag — the finance-rail discipline: the product stays
-   on the rev-3.0 template (the live mainnet + chipnet vaults) until the v5
-   chipnet acceptance lands; the flip to 'v5' is the ONE-constant release
-   commit (never runtime flippable). The session BOUNDS to whichever
-   template's lock actually holds the account index's funds (the scan probe
-   below) — a pre-flip rev-3.0 vault stays spendable after the flip. */
-export const QV_TEMPLATE = 'rev3'
+/* The vault template flag — the finance-rail discipline: 'v5' (rev-5.0)
+   IS THE PRODUCT DEFAULT since the chipnet acceptance passed (2026-12-17:
+   the full v5 lifecycle on-chain through the panel — deposit, hybrid
+   withdraw, the Mode-1 BCH escape, and THE TOKEN-AWARE Q-DAY ESCAPE, all
+   confirmed; the first v5-class spend c7f42a9a… settled at chipnet block
+   375,379). The rev-3.0 rail stays fully spendable: the session BOUNDS to
+   whichever template's lock actually holds the account index's funds (the
+   scan probe below) — a pre-flip rev-3.0 vault never orphans. This flag
+   changed exactly once (rev3 → v5, the one-constant release commit) and is
+   never runtime flippable. */
+export const QV_TEMPLATE = 'v5'
 
 /* The v5 fees — the byte-oracle over the v5 wire shapes at the same 1.15
    sat/B rate the rev-3.0 constants were live-measured at: the 9,780-B
