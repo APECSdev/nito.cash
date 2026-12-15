@@ -68,6 +68,13 @@ import {
 
 /* Import the Cauldron engine lib (quote + the verify-before-sign swap). */
 import { performSwap, quoteSwap } from '@/lib/cauldron/swap.js'
+import { fetchGuanacoPools } from '@/lib/cauldron/guanaco.js'
+import {
+    buildGuanacoSwap,
+    performGuanacoSwap,
+    selectGuanacoRoute,
+    solveSellForArrival,
+} from '@/lib/cauldron/guanaco-build.js'
 
 /* Import the PUSD display formatter (the 2-decimal stablecoin edge). */
 import { formatPusd } from '@/lib/pusd.js'
@@ -286,6 +293,33 @@ const getters = {
 
         return !flags || !flags.dxOn || flags.dxOn.cauldron !== false
     },
+
+    /**
+     * THE GUANACO TOGGLE — the same idiom (a missing key = ENABLED). The
+     * G2 client-side rail: live since the 2026-12-15 acceptance (both
+     * directions confirmed — d7253464… + 79f9f513…). No failover in v1:
+     * a static preference dispatch, the kill-switches govern.
+     */
+    guanacoProviderEnabled: (_state, _getters, _rootState, rootGetters) => {
+        const flags = rootGetters['profile/getFlags']
+
+        return !flags || !flags.dxOn || flags.dxOn.guanaco !== false
+    },
+
+    /** ANY provider enabled (the legs' gate — both OFF = disabled). */
+    dexProviderEnabled: (_state, _getters) =>
+        _getters.cauldronProviderEnabled || _getters.guanacoProviderEnabled,
+
+    /**
+     * THE DISPATCH — the static preference order (no failover in v1, the
+     * owner's ruling): Cauldron first (the router rail), Guanaco when
+     * Cauldron is toggled off. null = both OFF.
+     */
+    activeDexProvider: (_state, _getters) => {
+        if (_getters.cauldronProviderEnabled) return 'cauldron'
+        if (_getters.guanacoProviderEnabled) return 'guanaco'
+        return null
+    },
 }
 
 /* Actions. */
@@ -353,10 +387,10 @@ const actions = {
             return { performed: false, reason: 'user-disabled' }
         }
 
-        /* THE PROVIDER TOGGLE — v1's execution rail is the Cauldron
-           router; a Cauldron-off user (Guanaco-only until G2) honestly
-           no-ops with the named reason. */
-        if (!rootGetters['cauldron/cauldronProviderEnabled']) {
+        /* THE PROVIDER TOGGLES — at least ONE DEX must be enabled (the
+           static preference dispatch picks the rail; both OFF honestly
+           no-ops with the named reason). */
+        if (!rootGetters['cauldron/dexProviderEnabled']) {
             return { performed: false, reason: 'provider-disabled' }
         }
         if (state.busy) {
@@ -406,36 +440,86 @@ const actions = {
         commit('setBusy', true)
 
         try {
-            /* Quote the receipt swap (sell BCH -> buy the stable). */
-            const quote = await quoteSwap({
-                sell: 'bch',
-                buy: CAULDRON_STABLE_CATEGORY,
-                amount: totalSats,
-                side: 'sell',
-            })
+            /* THE PROVIDER DISPATCH — the static preference order: the
+               Cauldron Router rail, or the Guanaco client-side rail when
+               Cauldron is toggled off (no failover in v1 — one rail per
+               swap, the kill-switches govern). */
+            const provider = rootGetters['cauldron/activeDexProvider']
 
-            /* Set the 3% slippage floor (the quoted expectation). */
-            const minOutput = BigInt(quote.output_amount) * (10000n - CAULDRON_SLIPPAGE_BPS) / 10000n
+            let result
+            if (provider === 'guanaco') {
+                /* The Guanaco rail: the live pools → the feeLevel-null
+                   route → the SATS-DRIVEN build (LEG 2's whole-receipt
+                   shape). The build doubles as the quote (pure local
+                   math — the minOutput floor comes off it, then the
+                   perform re-builds + THE GATE + sign + broadcast). */
+                const pools = selectGuanacoRoute(
+                    await fetchGuanacoPools(CAULDRON_STABLE_CATEGORY),
+                    totalSats
+                )
+                const wire = toWireFunding(coins, address)
 
-            /* Perform the swap (build -> VERIFY -> sign -> broadcast). */
-            const result = await performSwap({
-                sell: 'bch',
-                buy: CAULDRON_STABLE_CATEGORY,
-                amount: totalSats,
-                side: 'sell',
-                minOutput,
-                funding: toWireFunding(coins, address),
-                /* The stable + its change BOTH land at the receiving
-                   address — the tokens stay at an address the wallet
-                   demonstrably watches + displays, and the (fee-sized)
-                   BCH change stays below the dust guard (no re-swap
-                   loop). */
-                receiveAddr: address,
-                changeAddr: address,
-                privateKeyBytes: keys.privateKeyBytes,
-                publicKeyBytes: keys.publicKeyBytes,
-                broadcast: (_rawTxHex) => cluster.broadcast(_rawTxHex),
-            })
+                /* The quote (the full local build — payoutTokens). */
+                const quoted = buildGuanacoSwap({
+                    pools,
+                    sell: 'bch',
+                    buy: CAULDRON_STABLE_CATEGORY,
+                    amount: totalSats,
+                    side: 'sell',
+                    funding: wire,
+                    receiveAddr: address,
+                    changeAddr: address,
+                })
+                const minOutput = quoted.quote.payoutTokens
+                    * (10000n - CAULDRON_SLIPPAGE_BPS) / 10000n
+
+                result = await performGuanacoSwap({
+                    pools,
+                    sell: 'bch',
+                    buy: CAULDRON_STABLE_CATEGORY,
+                    amount: totalSats,
+                    side: 'sell',
+                    minOutput,
+                    funding: wire,
+                    receiveAddr: address,
+                    changeAddr: address,
+                    privateKeyBytes: keys.privateKeyBytes,
+                    publicKeyBytes: keys.publicKeyBytes,
+                    broadcast: (_rawTxHex) => cluster.broadcast(_rawTxHex),
+                })
+            } else {
+                /* The Cauldron Router rail (v1's default). */
+                /* Quote the receipt swap (sell BCH -> buy the stable). */
+                const quote = await quoteSwap({
+                    sell: 'bch',
+                    buy: CAULDRON_STABLE_CATEGORY,
+                    amount: totalSats,
+                    side: 'sell',
+                })
+
+                /* Set the 3% slippage floor (the quoted expectation). */
+                const minOutput = BigInt(quote.output_amount) * (10000n - CAULDRON_SLIPPAGE_BPS) / 10000n
+
+                /* Perform the swap (build -> VERIFY -> sign -> broadcast). */
+                result = await performSwap({
+                    sell: 'bch',
+                    buy: CAULDRON_STABLE_CATEGORY,
+                    amount: totalSats,
+                    side: 'sell',
+                    minOutput,
+                    funding: toWireFunding(coins, address),
+                    /* The stable + its change BOTH land at the receiving
+                       address — the tokens stay at an address the wallet
+                       demonstrably watches + displays, and the (fee-sized)
+                       BCH change stays below the dust guard (no re-swap
+                       loop). */
+                    receiveAddr: address,
+                    changeAddr: address,
+                    privateKeyBytes: keys.privateKeyBytes,
+                    publicKeyBytes: keys.publicKeyBytes,
+                    broadcast: (_rawTxHex) => cluster.broadcast(_rawTxHex),
+                })
+            }
 
             /* Record the swap (session history). */
             commit('addSwap', {
@@ -454,7 +538,7 @@ const actions = {
             /* Notify the user (the existing receive-path toast pattern). */
             dispatch(
                 'displayNotification',
-                `Auto-swapped ${formatBch(totalSats)} BCH -> ${formatPusd(result.ourTokenAmount)} ${CAULDRON_STABLE_SYMBOL} via Cauldron.`,
+                `Auto-swapped ${formatBch(totalSats)} BCH -> ${formatPusd(result.ourTokenAmount)} ${CAULDRON_STABLE_SYMBOL} via ${provider === 'guanaco' ? 'Guanaco' : 'Cauldron'}.`,
                 { root: true }
             )
 
@@ -497,6 +581,9 @@ const actions = {
         if (rootGetters['profile/getNetwork'] !== 'mainnet') {
             return { shortfallSats: 0n, reason: 'network' }
         }
+        if (!rootGetters['cauldron/dexProviderEnabled']) {
+            return { shortfallSats: 0n, reason: 'provider-disabled' }
+        }
 
         /* Set (input) amounts. */
         const neededSats = toSats(_input && _input.neededSats)
@@ -512,8 +599,36 @@ const actions = {
             return { shortfallSats: 0n, reason: 'covered' }
         }
 
+        /* THE PROVIDER DISPATCH — the quote mirrors the perform's rail. */
+        const provider = rootGetters['cauldron/activeDexProvider']
+
         /* Quote the top-up (sell the stable -> buy BCH). The amount carries
            the fee pad — the honest cost of delivering the shortfall. */
+        if (provider === 'guanaco') {
+            /* The Guanaco rail: the shared arrival solve over the live
+               route (the build's own math — the quote + the build are one).
+               The buffered target mirrors the build's arrival buffer. */
+            const pools = selectGuanacoRoute(
+                await fetchGuanacoPools(CAULDRON_STABLE_CATEGORY),
+                shortfallSats + CAULDRON_SWAP_FEE_PAD_SATS
+            )
+            const solved = solveSellForArrival(
+                pools,
+                shortfallSats + CAULDRON_SWAP_FEE_PAD_SATS + 1600n
+            )
+
+            /* Return (the shortfall + what it costs in the stable). */
+            return {
+                shortfallSats,
+                neededStableBase: solved.sellTokens,
+                quote: {
+                    provider: 'guanaco',
+                    input_amount: String(solved.sellTokens),
+                    output_amount: String(solved.payoutSats),
+                },
+            }
+        }
+
         const quote = await quoteSwap({
             sell: CAULDRON_STABLE_CATEGORY,
             buy: 'bch',
@@ -566,9 +681,9 @@ const swapStableToBch = async ({ state, commit, dispatch, rootGetters }, { neede
         return { performed: false, reason: 'network' }
     }
 
-    /* THE PROVIDER TOGGLE — v1's execution rail is the Cauldron router;
-       a Cauldron-off user (Guanaco-only until G2) honestly no-ops. */
-    if (!rootGetters['cauldron/cauldronProviderEnabled']) {
+    /* THE PROVIDER TOGGLES — at least ONE DEX enabled (the dispatch in
+       the try block picks the rail; both OFF honestly no-ops). */
+    if (!rootGetters['cauldron/dexProviderEnabled']) {
         return { performed: false, reason: 'provider-disabled' }
     }
     if (state.busy) {
@@ -653,51 +768,107 @@ const swapStableToBch = async ({ state, commit, dispatch, rootGetters }, { neede
     commit('setBusy', true)
 
     try {
-        /* Quote the top-up (sell the stable -> buy BCH). The amount carries
-           the fee pad — the router nets the miner fee from the bought BCH
-           (no spare BCH in the funding), so the bare shortfall would
-           arrive miner-fee-short. */
-        const quote = await quoteSwap({
-            sell: CAULDRON_STABLE_CATEGORY,
-            buy: 'bch',
-            amount: shortfallSats + CAULDRON_SWAP_FEE_PAD_SATS,
-            side: 'buy',
-        })
+        /* THE PROVIDER DISPATCH — the static preference order (no
+           failover in v1). */
+        const provider = rootGetters['cauldron/activeDexProvider']
 
-        /* Set (the) stable cost. */
-        const neededStableBase = BigInt(quote.input_amount)
+        /* Set (the) stable cost + the swap result, per rail. */
+        let neededStableBase
+        let result
 
-        /* Validate the single-address holdings cover it (an honest v1
-           limitation: the stable must sit at ONE address — multi-address
-           multi-key funding is the v2 seam). */
-        if (best.stableSats < neededStableBase) {
-            return {
-                performed: false,
-                reason: 'insufficient',
-                neededStableBase,
-                availableStableBase: best.stableSats,
+        if (provider === 'guanaco') {
+            /* The Guanaco rail: the live route → THE ARRIVAL SOLVE (the
+               builder's own binary search — the quote + the build are one
+               math) → performGuanacoSwap (build -> THE GATE -> sign ->
+               broadcast). */
+            const pools = selectGuanacoRoute(
+                await fetchGuanacoPools(CAULDRON_STABLE_CATEGORY),
+                shortfallSats + CAULDRON_SWAP_FEE_PAD_SATS
+            )
+
+            /* The perform's own solve covers the arrival buffer; the
+               holdings check uses the same buffered target. */
+            const solved = solveSellForArrival(
+                pools,
+                shortfallSats + CAULDRON_SWAP_FEE_PAD_SATS + 1600n
+            )
+            neededStableBase = solved.sellTokens
+
+            /* Validate the single-address holdings cover it (an honest v1
+               limitation: the stable must sit at ONE address). */
+            if (best.stableSats < neededStableBase) {
+                return {
+                    performed: false,
+                    reason: 'insufficient',
+                    neededStableBase,
+                    availableStableBase: best.stableSats,
+                }
             }
-        }
 
-        /* Perform the swap (build -> VERIFY -> sign -> broadcast). The
-           funding offers the stable coins + the address's plain-BCH
-           coins (the Router only spends what the route needs; unused
-           value returns as change to the same address). */
-        const result = await performSwap({
-            sell: CAULDRON_STABLE_CATEGORY,
-            buy: 'bch',
-            amount: shortfallSats + CAULDRON_SWAP_FEE_PAD_SATS,
-            side: 'buy',
-            funding: toWireFunding([...best.stable, ...best.tokenless], best.account.address),
-            /* The bought BCH lands at the wallet's own address — the
-               existing send flow (or the dispatching module's op) finds
-               it there; the stable change returns to the same address. */
-            receiveAddr: best.account.address,
-            changeAddr: best.account.address,
-            privateKeyBytes: keys.privateKeyBytes,
-            publicKeyBytes: keys.publicKeyBytes,
-            broadcast: (_rawTxHex) => cluster.broadcast(_rawTxHex),
-        })
+            result = await performGuanacoSwap({
+                sell: CAULDRON_STABLE_CATEGORY,
+                buy: 'bch',
+                amount: shortfallSats + CAULDRON_SWAP_FEE_PAD_SATS,
+                side: 'buy',
+                funding: toWireFunding([...best.stable, ...best.tokenless], best.account.address),
+                /* The bought BCH lands at the wallet's own address — the
+                   existing send flow (or the dispatching module's op)
+                   finds it there; the stable change returns there. */
+                receiveAddr: best.account.address,
+                changeAddr: best.account.address,
+                privateKeyBytes: keys.privateKeyBytes,
+                publicKeyBytes: keys.publicKeyBytes,
+                broadcast: (_rawTxHex) => cluster.broadcast(_rawTxHex),
+                pools,
+            })
+        } else {
+            /* The Cauldron Router rail (v1's default). Quote the top-up
+               (sell the stable -> buy BCH). The amount carries the fee
+               pad — the router nets the miner fee from the bought BCH
+               (no spare BCH in the funding), so the bare shortfall would
+               arrive miner-fee-short. */
+            const quote = await quoteSwap({
+                sell: CAULDRON_STABLE_CATEGORY,
+                buy: 'bch',
+                amount: shortfallSats + CAULDRON_SWAP_FEE_PAD_SATS,
+                side: 'buy',
+            })
+
+            /* Set (the) stable cost. */
+            neededStableBase = BigInt(quote.input_amount)
+
+            /* Validate the single-address holdings cover it (an honest v1
+               limitation: the stable must sit at ONE address — multi-address
+               multi-key funding is the v2 seam). */
+            if (best.stableSats < neededStableBase) {
+                return {
+                    performed: false,
+                    reason: 'insufficient',
+                    neededStableBase,
+                    availableStableBase: best.stableSats,
+                }
+            }
+
+            /* Perform the swap (build -> VERIFY -> sign -> broadcast). The
+               funding offers the stable coins + the address's plain-BCH
+               coins (the Router only spends what the route needs; unused
+               value returns as change to the same address). */
+            result = await performSwap({
+                sell: CAULDRON_STABLE_CATEGORY,
+                buy: 'bch',
+                amount: shortfallSats + CAULDRON_SWAP_FEE_PAD_SATS,
+                side: 'buy',
+                funding: toWireFunding([...best.stable, ...best.tokenless], best.account.address),
+                /* The bought BCH lands at the wallet's own address — the
+                   existing send flow (or the dispatching module's op)
+                   finds it there; the stable change returns there. */
+                receiveAddr: best.account.address,
+                changeAddr: best.account.address,
+                privateKeyBytes: keys.privateKeyBytes,
+                publicKeyBytes: keys.publicKeyBytes,
+                broadcast: (_rawTxHex) => cluster.broadcast(_rawTxHex),
+            })
+        }
 
         /* Record the swap (session history). */
         commit('addSwap', {
@@ -716,7 +887,7 @@ const swapStableToBch = async ({ state, commit, dispatch, rootGetters }, { neede
         /* Notify the user (the receive-path toast pattern). */
         dispatch(
             'displayNotification',
-            `Swapped ${formatPusd(neededStableBase)} ${CAULDRON_STABLE_SYMBOL} -> ${formatBch(result.ourBchSats)} BCH via Cauldron.`,
+            `Swapped ${formatPusd(neededStableBase)} ${CAULDRON_STABLE_SYMBOL} -> ${formatBch(result.ourBchSats)} BCH via ${provider === 'guanaco' ? 'Guanaco' : 'Cauldron'}.`,
             { root: true }
         )
 

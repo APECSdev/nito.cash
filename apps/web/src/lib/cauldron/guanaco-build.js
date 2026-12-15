@@ -146,6 +146,96 @@ export const routablePools = (pools) =>
     pools.filter((pool) => pool.feeLevel === null || pool.feeLevel === undefined)
 
 /**
+ * THE ROUTE POLICY — feeLevel-null pools, depth-sorted, ADAPTIVELY WIDE:
+ * start with the deepest pool, add the next only while the trade exceeds
+ * 1% of the running route depth (a micro-trade spread across deep pools
+ * floors its per-pool takes to ZERO — measured: a 20,000-sat buy over the
+ * LEG-2 pools' 3.8M+ sats reserves takes 0 tokens from every pool; the
+ * single deepest pool takes 3). Multi-pool routing earns its tx-size fee
+ * only for sizeable trades (the live a9fac41e's 4-pool + the router's
+ * 10-pool routes were sizeable relative to THEIR depths).
+ * @param {Array} pools - the raw /v1/pools fetch.
+ * @param {bigint} tradeSats - the trade's BCH size (either direction).
+ * @param {number} [maxPools=8] - the route width cap.
+ * @returns {Array} the selected route (throws when under-guarded).
+ */
+export const selectGuanacoRoute = (pools, tradeSats, maxPools = 8) => {
+    const routable = routablePools(pools)
+    const sorted = [...routable].sort((a, b) =>
+        (a.satoshis > b.satoshis ? -1 : a.satoshis < b.satoshis ? 1 : 0))
+
+    if (sorted.length === 0) {
+        throw new Error('guanaco route: no routable (feeLevel-null) pools')
+    }
+
+    /* The adaptive width: the deepest pool first; widen while the trade
+     * is a meaningful (> 1%) fraction of the running depth. */
+    const route = [sorted[0]]
+    let depth = sorted[0].satoshis
+    for (let i = 1; i < sorted.length && route.length < maxPools; i += 1) {
+        if (tradeSats * 100n <= depth) break /* ≤ 1% of the running depth */
+        route.push(sorted[i])
+        depth += sorted[i].satoshis
+    }
+
+    if (depth < tradeSats * 100n) {
+        throw new Error(`guanaco route: depth ${depth} < 100× the trade ${tradeSats}`)
+    }
+    return route
+}
+
+/**
+ * THE SATS-DRIVEN BUY TAKE — the fee'd constant-product tokens-out for a
+ * sats payment, floored. CMM-provable: take < inT×pay/(inS+pay) always.
+ */
+export const buyTakeFor = (inSats, inTokens, paySats) =>
+    (inTokens * FEE_FACTOR_NUM * paySats) / (inSats * 10000n + FEE_FACTOR_NUM * paySats)
+
+/**
+ * THE ARRIVAL SOLVE — the minimal token sell whose Σ fee'd payouts reaches
+ * an arrival target (the LEG 1/3 quote + build share this). Monotone in
+ * the sell: a bounded binary search over the pooled reserves.
+ * @returns {{sellTokens:bigint, payoutSats:bigint, takes:bigint[], pays:bigint[]}}
+ */
+export const solveSellForArrival = (pools, arrivalTarget) => {
+    if (!Array.isArray(pools) || pools.length === 0) {
+        throw new Error('guanaco solve: no pools to route through')
+    }
+    const weights = pools.map((pool) => pool.tokens)
+    const totalTokens = weights.reduce((a, b) => a + b, 0n)
+    const totalSats = pools.reduce((sum, pool) => sum + pool.satoshis, 0n)
+    if (totalTokens <= 0n || totalSats <= 0n) {
+        throw new Error('guanaco solve: the pools carry no reserves')
+    }
+    if (arrivalTarget <= 0n) {
+        throw new Error('guanaco solve: the arrival target must be positive')
+    }
+    if (arrivalTarget >= totalSats) {
+        throw new Error('guanaco solve: the arrival target exceeds the pools\' sats reserves')
+    }
+
+    let lo = 1n
+    let hi = totalTokens - 1n
+    let solved = null
+    while (lo <= hi) {
+        const mid = (lo + hi) / 2n
+        const takes = apportion(mid, weights)
+        const pays = pools.map((pool, i) => sellPayout(pool.satoshis, pool.tokens, takes[i]))
+        const proceeds = pays.reduce((a, b) => a + b, 0n)
+        if (proceeds >= arrivalTarget) {
+            solved = { sellTokens: mid, payoutSats: proceeds, takes, pays }
+            hi = mid - 1n
+        } else {
+            lo = mid + 1n
+        }
+    }
+    if (!solved) {
+        throw new Error('guanaco solve: no token sell reaches the arrival target within the reserves')
+    }
+    return solved
+}
+
+/**
  * Assemble the unsigned Guanaco swap in the Router's build shape — the
  * SAME object verifySwapBuild consumes. Fail-closed on every shape.
  *
@@ -224,6 +314,21 @@ export function buildGuanacoSwap({
     let payoutTokens = 0n
     let tokenChange = 0n
 
+    /* THE SATS-DRIVEN state (the LEG-2 receipt shape): the trade budget
+     * is re-derived inside the fee fixed point (the fee + the carrier +
+     * the dust change reserve comes OFF the top). */
+    let satsWeights = null
+    let satsBudget = 0n
+    const deriveSatsDriven = () => {
+        pays = apportion(satsBudget, satsWeights) /* the sats INTO each pool */
+        takes = pools.map((pool, i) => buyTakeFor(pool.satoshis, pool.tokens, pays[i]))
+        payoutTokens = takes.reduce((a, b) => a + b, 0n)
+        if (payoutTokens <= 0n) {
+            throw new Error('guanaco build: the buy is too small for the route (zero tokens out)')
+        }
+        traded = satsBudget
+    }
+
     const receiveLock = addressToLockingBytecode(receiveAddr)
     const changeLock = addressToLockingBytecode(changeAddr)
 
@@ -266,6 +371,34 @@ export function buildGuanacoSwap({
         pays = pools.map((pool, i) => buyPayment(pool.satoshis, pool.tokens, takes[i]))
         payoutTokens = amount
         tokenChange = 0n
+    } else if (side === 'sell' && sellIsBch) {
+        /* BCH → TOKEN, SATS-DRIVEN (the LEG-2 receipt shape): spend UP
+         * TO `amount` sats — the trade budget is sized DOWN by the fee +
+         * the 1,000-sat carrier + the dust change floor inside the fee
+         * fixed point below (the first pass derives the fee for the
+         * shape, the second sizes the trade to it — the fee is stable
+         * across the trade's sats value, so the point converges). The
+         * split: largest-remainder ∝ the sats reserves; the per-pool
+         * fee'd take floored. */
+        if (tokenCoins.length !== 0) {
+            throw new Error('guanaco build: the sats-driven token buy funds with plain BCH only')
+        }
+        if (amount <= 0n) {
+            throw new Error('guanaco build: the buy amount must be positive')
+        }
+        if (amount >= totalSats) {
+            throw new Error('guanaco build: the buy exceeds the pools\' sats reserves')
+        }
+
+        satsWeights = pools.map((pool) => pool.satoshis)
+        /* The initial budget reserves the carrier + the dust change floor;
+           the fee comes off inside the fixed point below (the first pass
+           learns the fee for the shape, the second sizes to it). */
+        satsBudget = amount - GUANACO_TOKEN_CARRIER_SATS - GUANACO_DUST_SATS
+        if (satsBudget <= 0n) {
+            throw new Error('guanaco build: the sats-driven buy cannot cover the 1,000-sat carrier + the dust floor')
+        }
+        tokenChange = 0n
     } else if (side === 'buy' && buyIsBch) {
         /* TOKEN → BCH to a TARGET (the LEG 1/3 shape): solve the token
          * sell that delivers ≥ `amount` sats, then price it per pool. */
@@ -287,48 +420,35 @@ export function buildGuanacoSwap({
         const arrivalBuffer = 2600n - (fundingSats < 2600n ? fundingSats : 2600n)
         const solveTarget = amount + (arrivalBuffer < 200n ? 200n : arrivalBuffer)
 
-        /* Binary-search the token sell: the payout is monotone in the
-         * sell; find the least sell whose Σ payouts ≥ the solve target. */
-        let lo = 1n
-        let hi = totalTokens - 1n
-        let solved = null
-        while (lo <= hi) {
-            const mid = (lo + hi) / 2n
-            const trialTakes = apportion(mid, weights)
-            const trialPays = pools.map((pool, i) => sellPayout(pool.satoshis, pool.tokens, trialTakes[i]))
-            const trialProceeds = trialPays.reduce((a, b) => a + b, 0n)
-            if (trialProceeds >= solveTarget) {
-                solved = { sell: mid, takes: trialTakes, pays: trialPays }
-                hi = mid - 1n
-            } else {
-                lo = mid + 1n
-            }
-        }
-        if (!solved) {
-            throw new Error('guanaco build: no token sell reaches the BCH target within the reserves')
-        }
-        if (tokenCoins[0].token.amount < solved.sell) {
+        /* The shared arrival solve (the binary search over the pooled
+         * reserves — the quote + the build are one math). */
+        const solved = solveSellForArrival(pools, solveTarget)
+        if (tokenCoins[0].token.amount < solved.sellTokens) {
             throw new Error('guanaco build: the token coin is short of the solved sell amount')
         }
 
         takes = solved.takes
         pays = solved.pays
         payoutTokens = 0n
-        tokenChange = tokenCoins[0].token.amount - solved.sell
+        tokenChange = tokenCoins[0].token.amount - solved.sellTokens
     } else {
         throw new Error('guanaco build: unsupported side/asset combination (sell-BCH is the router\'s job, not ours)')
     }
 
+    /* THE SATS-DRIVEN first derivation (after the branch set the budget). */
+    if (satsWeights) deriveSatsDriven()
+
     const poolPayoutSats = pays.reduce((a, b) => a + b, 0n)
-    if (side === 'buy' && !buyIsBch) traded = poolPayoutSats
+    const tokensOut = (side === 'buy' && !buyIsBch) || (side === 'sell' && sellIsBch)
+    if (tokensOut && !(side === 'sell' && sellIsBch)) traded = poolPayoutSats
 
     /* THE CMM BELT — the formulas provably satisfy the per-pool bound in
      * both directions (see the header); this asserts it so a future edit
      * can never ship a split the covenant would reject at spend time. */
     for (let i = 0; i < P; i += 1) {
         const pool = pools[i]
-        const outTokens = side === 'buy' && !buyIsBch ? pool.tokens - takes[i] : pool.tokens + takes[i]
-        const outSats = side === 'buy' && !buyIsBch ? pool.satoshis + pays[i] : pool.satoshis - pays[i]
+        const outTokens = tokensOut ? pool.tokens - takes[i] : pool.tokens + takes[i]
+        const outSats = tokensOut ? pool.satoshis + pays[i] : pool.satoshis - pays[i]
         if (outTokens * outSats < pool.tokens * pool.satoshis) {
             throw new Error(`guanaco build: internal CMM violation at pool ${i} (report this)`)
         }
@@ -341,10 +461,10 @@ export function buildGuanacoSwap({
     const assembleOutputs = (minerFeeSats) => {
         const ours = []
 
-        if (side === 'buy' && !buyIsBch) {
-            /* BCH → TOKEN: pay the pools `traded`, the bought tokens ride
-             * the 1,000-sat carrier at receiveAddr, the BCH change at
-             * changeAddr (or folds into the carrier below dust). */
+        if (tokensOut) {
+            /* BCH → TOKEN (target- or sats-driven): pay the pools `traded`,
+             * the bought tokens ride the 1,000-sat carrier at receiveAddr,
+             * the BCH change at changeAddr (or folds into the carrier). */
             const leftover = fundingSats - traded - minerFeeSats
             if (leftover < GUANACO_TOKEN_CARRIER_SATS) {
                 throw new Error('guanaco build: the BCH funding is short of the trade + fee + the 1,000-sat carrier')
@@ -419,16 +539,10 @@ export function buildGuanacoSwap({
         outputs: [
             ...pools.map((pool, i) => ({
                 lockingBytecode: hexToBin(pool.lockingBytecode),
-                valueSatoshis:
-                    side === 'buy' && !buyIsBch
-                        ? pool.satoshis + pays[i]
-                        : pool.satoshis - pays[i],
+                valueSatoshis: tokensOut ? pool.satoshis + pays[i] : pool.satoshis - pays[i],
                 token: {
                     category: hexToBin(pool.category),
-                    amount:
-                        side === 'buy' && !buyIsBch
-                            ? pool.tokens - takes[i]
-                            : pool.tokens + takes[i],
+                    amount: tokensOut ? pool.tokens - takes[i] : pool.tokens + takes[i],
                 },
             })),
             ...assembleOutputs(minerFeeSats),
@@ -440,11 +554,29 @@ export function buildGuanacoSwap({
      * settles — a sats-value varint width flip would change it). */
     let minerFeeSats = 0n
     let tx = assembleTx(minerFeeSats)
-    for (let pass = 0; pass < 3; pass += 1) {
+    for (let pass = 0; pass < 4; pass += 1) {
         const sizeBytes = BigInt(binToHex(encodeTransactionBCH(tx)).length / 2)
         const nextFee = sizeBytes * feeSatPerB
         if (nextFee === minerFeeSats) break
         minerFeeSats = nextFee
+
+        /* THE SATS-DRIVEN RE-TRADE: the budget comes down by the settled
+         * fee (the carrier + the dust reserve came off up front; the fee
+         * is stable across the trade's sats value, so the point
+         * converges — the re-derive happens BEFORE the re-assembly so
+         * the outputs are always funded). */
+        if (satsWeights) {
+            const nextBudget = amount
+                - minerFeeSats - GUANACO_TOKEN_CARRIER_SATS - GUANACO_DUST_SATS
+            if (nextBudget !== satsBudget) {
+                if (nextBudget <= 0n) {
+                    throw new Error('guanaco build: the sats-driven buy cannot cover the fee + the 1,000-sat carrier')
+                }
+                satsBudget = nextBudget
+                deriveSatsDriven()
+            }
+        }
+
         tx = assembleTx(minerFeeSats)
     }
 
@@ -457,6 +589,13 @@ export function buildGuanacoSwap({
             - (tokenChange > 0n ? GUANACO_TOKEN_CARRIER_SATS : 0n)
         if (arrival < amount) {
             throw new Error(`guanaco build: the solved arrival ${arrival} misses the target ${amount} (increase the pad)`)
+        }
+    }
+    if (side === 'sell' && sellIsBch) {
+        /* The sats-driven buy's promise: the token take must survive the
+         * encoding EXACTLY (the outputs carry it verbatim). */
+        if (payoutTokens <= 0n) {
+            throw new Error('guanaco build: internal — the sats-driven take vanished')
         }
     }
 
@@ -486,7 +625,7 @@ export function buildGuanacoSwap({
         affiliate_fee_sats: '0',
         use_fee_sats: '0',
         miner_fee_sats: String(minerFeeSats),
-        expected_output: String(side === 'buy' && !buyIsBch ? payoutTokens : poolPayoutSats),
+        expected_output: String(tokensOut ? payoutTokens : poolPayoutSats),
         route: { input_amount: String(amount) },
         provider: 'guanaco',
     }
@@ -501,7 +640,7 @@ export function buildGuanacoSwap({
         payoutSats: poolPayoutSats,
         payoutTokens,
         tokenChange,
-        tradedSats: side === 'buy' && !buyIsBch ? traded : 0n,
+        tradedSats: tokensOut ? traded : 0n,
         minerFeeSats,
     }
 

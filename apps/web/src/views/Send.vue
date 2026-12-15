@@ -209,16 +209,17 @@
                              abstraction, owner-ruled 2026-12-12): the user is
                              sending BCH the wallet does not hold — offer the
                              PUSD→BCH swap that covers the shortfall. GATED by
-                             the engine flag (hidden until the Cauldron
-                             mainnet acceptance flips it live). -->
+                             the engine flag + the active DEX provider's
+                             kill-switch (the store's static preference
+                             dispatch picks the rail). -->
                         <div v-if="showSwapAssist" class="rounded-[12px] bg-secondary-container text-on-secondary-container px-[16px] py-[14px] mt-[12px]">
                             <div class="text-[12px] leading-[16px] font-medium">
-                                Short by {{shortfallBchDisplay}} BCH — swap PUSD for it via Cauldron?
+                                Short by {{shortfallBchDisplay}} BCH — swap PUSD for it via {{assistProviderName}}?
                             </div>
                             <div class="text-[12px] leading-[16px] font-normal mt-[6px]">
                                 <template v-if="assistStage === 'quoted'">
                                     {{assistStableDisplay}} PUSD → {{shortfallBchDisplay}} BCH
-                                    (includes the 0.3% pool fee + a small router fee —
+                                    (includes the 0.3% pool fee{{assistProviderFeeNote}} —
                                     verified before anything is signed).
                                 </template>
                                 <template v-else-if="assistStage === 'done'">
@@ -503,6 +504,22 @@ export default {
         /* The shortfall as a compact BCH display string. */
         shortfallBchDisplay() {
             return String(Number(this.bchShortfallSats) / 1e8)
+        },
+
+        /* The active DEX's display name (the store's dispatch — the
+           card never claims the wrong rail). */
+        assistProviderName() {
+            return this.$store.getters['cauldron/activeDexProvider'] === 'guanaco'
+                ? 'Guanaco'
+                : 'Cauldron'
+        },
+
+        /* The fee note (the Cauldron Router charges its own fee; the
+           Guanaco client-side rail carries the pool fee only). */
+        assistProviderFeeNote() {
+            return this.$store.getters['cauldron/activeDexProvider'] === 'guanaco'
+                ? ''
+                : ' + a small router fee'
         },
 
         /* The quoted stable cost as a PUSD display string (the 2-decimal

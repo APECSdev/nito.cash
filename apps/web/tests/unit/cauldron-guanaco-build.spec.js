@@ -44,9 +44,12 @@ import {
     apportion,
     buildGuanacoSwap,
     buyPayment,
+    buyTakeFor,
     performGuanacoSwap,
     routablePools,
+    selectGuanacoRoute,
     sellPayout,
+    solveSellForArrival,
 } from '@/lib/cauldron/guanaco-build.js'
 
 import { signFundingInput } from '@/lib/cauldron/swap.js'
@@ -563,6 +566,135 @@ describe('lib/cauldron/guanaco-build — performGuanacoSwap (the full pipeline)'
             privateKeyBytes: new Uint8Array(32),
             publicKeyBytes: new Uint8Array(33),
         })).rejects.toThrow('broadcast seam')
+    })
+})
+
+describe('lib/cauldron/guanaco-build — the adaptive route + the shared solve', () => {
+    it('selectGuanacoRoute: a micro-trade takes the SINGLE deepest pool; sizeable trades widen', () => {
+        /* Micro: 20,000 sats vs the 7.4M-sat deepest pool — ≪ 1%: ONE pool. */
+        const micro = selectGuanacoRoute(BUY_POOLS, 20000n)
+        expect(micro).toEqual([BUY_POOLS[9]]) /* the deepest (7,434,602) */
+
+        /* Sizeable: 200k sats vs the 7.4M deepest — widens until the
+           trade is ≤ 1% of the running depth (4 pools of the 10). */
+        const big = selectGuanacoRoute(BUY_POOLS, 200000n)
+        expect(big.length).toBe(4)
+        const depth = big.reduce((t, p) => t + p.satoshis, 0n)
+        expect(200000n * 100n).toBeLessThanOrEqual(depth)
+        expect(big[0].satoshis).toBeGreaterThanOrEqual(big[1].satoshis) /* depth-sorted */
+
+        /* The tier exclusion + the guards. */
+        expect(selectGuanacoRoute([{ ...BUY_POOLS[0], feeLevel: 1 }, BUY_POOLS[1]], 1000n))
+            .toEqual([BUY_POOLS[1]])
+        expect(() => selectGuanacoRoute([], 1000n)).toThrow('no routable')
+        expect(() => selectGuanacoRoute(BUY_POOLS, 5000000000000n)).toThrow('100×')
+    })
+
+    it('solveSellForArrival: the minimal sell reaching the target (monotone + exact)', () => {
+        /* Over the live LEG-2 pool 0: reaching 42,600 sats costs 8 units
+           (m=7 pays 37,572 < target; m=8 pays 42,880 ≥). */
+        const solved = solveSellForArrival([BUY_POOLS[0]], 42600n)
+        expect(solved.sellTokens).toBe(8n)
+        expect(solved.payoutSats).toBeGreaterThanOrEqual(42600n)
+
+        /* The minimality: one less token falls short. */
+        const lower = sellPayout(BUY_POOLS[0].satoshis, BUY_POOLS[0].tokens, 7n)
+        expect(lower).toBeLessThan(42600n)
+
+        /* Fail-closed: bad targets, no pools. */
+        expect(() => solveSellForArrival([], 100n)).toThrow('no pools')
+        expect(() => solveSellForArrival([BUY_POOLS[0]], 0n)).toThrow('positive')
+        expect(() => solveSellForArrival([BUY_POOLS[0]], 4000000n)).toThrow('reserves')
+    })
+
+    it('buyTakeFor: the CMM-safe floor (the live pool-0 shape)', () => {
+        /* The sats-driven take for 20,000 sats into pool 0: 3.65 → 3. */
+        expect(buyTakeFor(3811106n, 701n, 20000n)).toBe(3n)
+
+        /* Always under the fee-less bound (the product grows). */
+        for (const pay of [1000n, 20000n, 500000n]) {
+            const take = buyTakeFor(3811106n, 701n, pay)
+            expect(take).toBeLessThanOrEqual((701n * pay) / (3811106n + pay))
+        }
+    })
+})
+
+describe('lib/cauldron/guanaco-build — THE SATS-DRIVEN BUY (the LEG-2 receipt shape)', () => {
+    const funding = [{
+        txid: 'aa'.repeat(32),
+        vout: 0,
+        satoshis: 20000n,
+        lockingBytecodeHex: p2pkhLockHex(walletAddr),
+    }]
+
+    it('spends UP TO the receipt: the fee + the carrier + the dust reserve come off the top', () => {
+        const { build, quote } = buildGuanacoSwap({
+            pools: [BUY_POOLS[0]],
+            sell: 'bch',
+            buy: PUSD,
+            amount: 20000n,
+            side: 'sell',
+            funding,
+            receiveAddr: walletAddr,
+            changeAddr: otherAddr,
+        })
+
+        /* The trade: the budget = 20,000 − the fee − 1,000 − 546; the take
+           is 3 base units of pool 0 (the floor of the fee'd take). */
+        const fee = BigInt(build.miner_fee_sats)
+        expect(quote.tradedSats).toBe(20000n - fee - 1000n - 546n)
+        expect(quote.payoutTokens).toBe(3n)
+
+        /* The outputs: the re-lock (sats grown, tokens shrunk by 3), the
+         * bought 3 units on the 1,000-sat carrier, the ≥ dust change. */
+        const tx = decodeTransaction(hexToBin(build.unsigned_tx_hex))
+        expect(tx.outputs).toHaveLength(3)
+        expect(tx.outputs[0].token.amount).toBe(BUY_POOLS[0].tokens - 3n)
+        expect(tx.outputs[0].valueSatoshis).toBe(BUY_POOLS[0].satoshis + quote.tradedSats)
+        expect(tx.outputs[1].token.amount).toBe(3n)
+        expect(tx.outputs[1].valueSatoshis).toBe(1000n)
+        expect(tx.outputs[2].valueSatoshis).toBe(20000n - quote.tradedSats - fee - 1000n)
+
+        /* THE GATE accepts the build (side 'sell' + the minOutput floor). */
+        const verified = verifySwapBuild({
+            build,
+            request: { sell: 'bch', buy: PUSD, amount: 20000n, side: 'sell', minOutput: 3n },
+            funding,
+            receiveLockingBytecode: addressToLockingBytecode(walletAddr),
+            changeLockingBytecode: addressToLockingBytecode(otherAddr),
+        })
+        expect(verified.ourTokenAmount).toBe(3n)
+    })
+
+    it('a micro-trade spread across deep pools fails closed (the zero-take truth)', () => {
+        /* 8,000 sats across the FOUR live LEG-2 pools: every per-pool
+           share (~1,300–2,200 sats) sits below the ~5,440-sat token
+           price → every take floors to ZERO — the honest refusal (the
+           adaptive route exists precisely to keep micro-trades on ONE
+           pool). */
+        expect(() => buildGuanacoSwap({
+            pools: BUY_POOLS.slice(0, 4),
+            sell: 'bch',
+            buy: PUSD,
+            amount: 8000n,
+            side: 'sell',
+            funding: [{ ...funding[0], satoshis: 8000n }],
+            receiveAddr: walletAddr,
+            changeAddr: otherAddr,
+        })).toThrow('zero tokens out')
+    })
+
+    it('refuses a sats-buy that cannot cover the fee + the carrier', () => {
+        expect(() => buildGuanacoSwap({
+            pools: [BUY_POOLS[0]],
+            sell: 'bch',
+            buy: PUSD,
+            amount: 2000n,
+            side: 'sell',
+            funding: [{ ...funding[0], satoshis: 2000n }],
+            receiveAddr: walletAddr,
+            changeAddr: otherAddr,
+        })).toThrow('too small for the route')
     })
 })
 

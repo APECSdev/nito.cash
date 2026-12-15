@@ -35,6 +35,25 @@ vi.mock('@/lib/cauldron/swap.js', () => ({
     quoteSwap: (...a) => quoteSwap(...a),
 }))
 
+/* The Guanaco rail's boundaries: fetchGuanacoPools (the network) +
+ * performGuanacoSwap (the sign/broadcast) are MOCKED; the pure helpers
+ * (buildGuanacoSwap / selectGuanacoRoute / solveSellForArrival) stay REAL —
+ * the store's own assembly path is what these specs exercise. */
+const { fetchGuanacoPools, performGuanacoSwap } = vi.hoisted(() => ({
+    fetchGuanacoPools: vi.fn(),
+    performGuanacoSwap: vi.fn(),
+}))
+
+vi.mock('@/lib/cauldron/guanaco.js', async (importOriginal) => ({
+    ...await importOriginal(),
+    fetchGuanacoPools: (...a) => fetchGuanacoPools(...a),
+}))
+
+vi.mock('@/lib/cauldron/guanaco-build.js', async (importOriginal) => ({
+    ...await importOriginal(),
+    performGuanacoSwap: (...a) => performGuanacoSwap(...a),
+}))
+
 const { cluster, getClusterMock } = vi.hoisted(() => ({
     cluster: {
         getUtxosWithTokens: vi.fn(async () => []),
@@ -99,6 +118,34 @@ const SELL_BCH_QUOTE = { input_amount: '20000', output_amount: '364' }
 /* The LEG 3/1 quote reply: buying 40,000 sats costs 73,000 PUSD base. */
 const BUY_BCH_QUOTE = { input_amount: '73000', output_amount: '40000' }
 
+/* A live-shaped Guanaco pool — the REAL acceptance top pool's reserves
+   (the LEG-S route's pool 0: 27.34B sats / 4.91M tokens ≈ the live 5,565
+   sats/token PUSD price — the depth passes the 100× guard for the store's
+   micro-trades), with the byte-oracle's known-good owner/locking. */
+const GUANACO_POOL = {
+    category: CAULDRON_STABLE_CATEGORY,
+    feeLevel: null,
+    lockingBytecode: 'aa20bcc758cd7db3acd3e4a3190d4cf238598e9324504f668d670758d06b497b627287',
+    owner: '57866644e0247e91ca2f9b9abf61a98d112440a5',
+    satoshis: 27343341084n,
+    tokens: 4913864n,
+    txid: '0cb459930769122e4768c18c55e31a108c3240d2fbbf3af62d9e83ab867bc200',
+    vout: 1,
+}
+
+/* The performGuanacoSwap reply shape (the pipeline's normalized result). */
+const GUANACO_RESULT = {
+    txid: 'c0ffee11',
+    signedTxHex: '00',
+    build: {},
+    quote: { provider: 'guanaco', payoutTokens: 3n },
+    minerFeeSats: 700n,
+    routerFeeSats: 0n,
+    ourBchSats: 0n,
+    ourTokenAmount: 3n,
+    expectedOutput: 3n,
+}
+
 /* The performSwap result shape (swap.js). */
 const SWAP_RESULT = {
     txid: 'deadbeefcafe',
@@ -145,6 +192,8 @@ describe('store/modules/cauldron — the three-leg engine session', () => {
         cluster.getUtxosWithTokens.mockResolvedValue([RECEIPT_UTXO])
         quoteSwap.mockResolvedValue({ ...SELL_BCH_QUOTE })
         performSwap.mockResolvedValue({ ...SWAP_RESULT })
+        fetchGuanacoPools.mockResolvedValue([GUANACO_POOL])
+        performGuanacoSwap.mockResolvedValue({ ...GUANACO_RESULT })
     })
 
     const facade = () => getStoreFacade()
@@ -237,14 +286,31 @@ describe('store/modules/cauldron — the three-leg engine session', () => {
         expect(performSwap).not.toHaveBeenCalled()
     })
 
-    it('LEG 2 + LEG 3 honor the PROVIDER TOGGLES (the owner’s per-DEX kill-switches)', async () => {
-        /* Cauldron toggled OFF (Guanaco-only until the G2 builder): the
-           legs no-op with the NAMED reason — v1’s execution rail is the
-           Cauldron router. */
-        facade().commit('profile/setFlags', { dxOn: { cauldron: false, guanaco: true } })
+    it('THE DISPATCH: the static preference order + the kill-switch matrix', () => {
+        /* Defaults (null flags): BOTH on — Cauldron is the preference. */
+        expect(facade().getters['cauldron/activeDexProvider']).toBe('cauldron')
+        expect(facade().getters['cauldron/dexProviderEnabled']).toBe(true)
 
+        /* Cauldron OFF, Guanaco on: the G2 client-side rail. */
+        facade().commit('profile/setFlags', { dxOn: { cauldron: false, guanaco: true } })
         expect(facade().getters['cauldron/cauldronProviderEnabled']).toBe(false)
+        expect(facade().getters['cauldron/guanacoProviderEnabled']).toBe(true)
+        expect(facade().getters['cauldron/dexProviderEnabled']).toBe(true)
+        expect(facade().getters['cauldron/activeDexProvider']).toBe('guanaco')
+
+        /* BOTH OFF: the engine honestly no-ops. */
+        facade().commit('profile/setFlags', { dxOn: { cauldron: false, guanaco: false } })
+        expect(facade().getters['cauldron/dexProviderEnabled']).toBe(false)
+        expect(facade().getters['cauldron/activeDexProvider']).toBe(null)
         expect(facade().getters['cauldron/canAutoSwap']).toBe(false)
+
+        /* Guanaco OFF alone does NOT disable the Cauldron rail. */
+        facade().commit('profile/setFlags', { dxOn: { cauldron: true, guanaco: false } })
+        expect(facade().getters['cauldron/activeDexProvider']).toBe('cauldron')
+    })
+
+    it('LEG 2 + LEG 3 + LEG 1 no-op with BOTH providers toggled OFF', async () => {
+        facade().commit('profile/setFlags', { dxOn: { cauldron: false, guanaco: false } })
 
         const leg2 = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })
         expect(leg2).toEqual({ performed: false, reason: 'provider-disabled' })
@@ -255,12 +321,12 @@ describe('store/modules/cauldron — the three-leg engine session', () => {
         const leg1 = await facade().dispatch('cauldron/ensureGas', { requiredSats: 5000n })
         expect(leg1).toEqual({ performed: false, reason: 'provider-disabled' })
 
+        const quote = await facade().dispatch('cauldron/quoteSendAssist', { neededSats: 5000n, availableSats: 0n })
+        expect(quote).toEqual({ shortfallSats: 0n, reason: 'provider-disabled' })
+
         expect(getClusterMock).not.toHaveBeenCalled()
         expect(performSwap).not.toHaveBeenCalled()
-
-        /* Guanaco toggled OFF alone does NOT disable the Cauldron rail. */
-        facade().commit('profile/setFlags', { dxOn: { cauldron: true, guanaco: false } })
-        expect(facade().getters['cauldron/cauldronProviderEnabled']).toBe(true)
+        expect(performGuanacoSwap).not.toHaveBeenCalled()
     })
 
     it('LEG 2 no-ops seedless (no master seed = no keys)', async () => {
@@ -400,6 +466,70 @@ describe('store/modules/cauldron — the three-leg engine session', () => {
         expect(facade().state.cauldron.busy).toBe(false)
     })
 
+    /* ── THE GUANACO RAIL — the G2 dispatch (cauldron toggled off) ── */
+
+    it('LEG 2 via Guanaco: the sats-driven client-side build + the swap call', async () => {
+        facade().commit('profile/setFlags', { dxOn: { cauldron: false, guanaco: true } })
+
+        const result = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })
+
+        /* The Cauldron router was NEVER touched. */
+        expect(quoteSwap).not.toHaveBeenCalled()
+        expect(performSwap).not.toHaveBeenCalled()
+
+        /* The pools fetched ONCE (the route selection + the build + the
+           perform share them — no drift). */
+        expect(fetchGuanacoPools).toHaveBeenCalledWith(CAULDRON_STABLE_CATEGORY)
+
+        /* The swap call: the SATS-DRIVEN shape (side 'sell', sell 'bch',
+           the whole receipt) through the G2 pipeline. */
+        expect(performGuanacoSwap).toHaveBeenCalledTimes(1)
+        const call = performGuanacoSwap.mock.calls[0][0]
+
+        expect(call.sell).toBe('bch')
+        expect(call.buy).toBe(CAULDRON_STABLE_CATEGORY)
+        expect(call.side).toBe('sell')
+        expect(call.amount).toBe(20000n)
+
+        /* The route: the REAL adaptive policy over the mocked pool —
+           the 20,000-sat micro-trade takes the SINGLE deepest pool. */
+        expect(call.pools).toEqual([GUANACO_POOL])
+
+        /* The slippage floor off the REAL build's quote: the 20,000-sat
+           buy over the pool takes 3 base units; 3 * 9700 / 10000 = 2. */
+        expect(call.minOutput).toBe(2n)
+
+        /* The funding + the addresses + the keys: the same wire contract. */
+        expect(call.funding).toEqual([
+            { txid: 'aa11', vout: 0, satoshis: 20000n, lockingBytecodeHex: LOCK_HEX },
+        ])
+        expect(call.receiveAddr).toBe(ADDR)
+        expect(call.changeAddr).toBe(ADDR)
+        expect(call.privateKeyBytes).toEqual(PRIV)
+        expect(call.publicKeyBytes).toEqual(PUB)
+
+        /* The record + the GUANACO toast. */
+        expect(result.performed).toBe(true)
+        expect(facade().state.cauldron.swaps).toEqual([
+            expect.objectContaining({ leg: 'receipt', txid: 'c0ffee11', outStableBase: 3n }),
+        ])
+        expect(facade().state.system.nm).toContain('via Guanaco.')
+        expect(facade().state.cauldron.busy).toBe(false)
+    })
+
+    it('LEG 2 via Guanaco — a route failure is the same honest path', async () => {
+        facade().commit('profile/setFlags', { dxOn: { cauldron: false, guanaco: true } })
+        fetchGuanacoPools.mockResolvedValueOnce([]) /* no routable pools */
+
+        const result = await facade().dispatch('cauldron/maybeSwapReceipt', { address: ADDR })
+
+        expect(result.performed).toBe(false)
+        expect(result.reason).toBe('error')
+        expect(performGuanacoSwap).not.toHaveBeenCalled()
+        expect(facade().state.system.em.message).toContain('Cauldron auto-swap failed')
+        expect(facade().state.cauldron.busy).toBe(false)
+    })
+
     /* ── LEG 3 — the send-shortfall quote + swap ── */
 
     it('LEG 3 quote: a covered send quotes NOTHING', async () => {
@@ -510,6 +640,64 @@ describe('store/modules/cauldron — the three-leg engine session', () => {
 
         expect(result).toEqual({ performed: false, reason: 'no-stables' })
         expect(performSwap).not.toHaveBeenCalled()
+    })
+
+    it('LEG 3 quote via Guanaco: the shared arrival solve (the real math)', async () => {
+        facade().commit('profile/setFlags', { dxOn: { cauldron: false, guanaco: true } })
+
+        const result = await facade().dispatch('cauldron/quoteSendAssist', {
+            neededSats: 41200n,
+            availableSats: 1200n,
+        })
+
+        expect(quoteSwap).not.toHaveBeenCalled()
+        expect(result.shortfallSats).toBe(40000n)
+
+        /* The REAL solve over the mocked pool: the buffered arrival
+           target 40,000 + 1,000 pad + 1,600 ≈ 42,600 sats costs 8 base
+           units of the 701-token/3.81M-sat pool (the 3% quote margin
+           carries the fee + the carrier). */
+        expect(result.neededStableBase).toBe(8n)
+        expect(result.quote.provider).toBe('guanaco')
+        expect(BigInt(result.quote.input_amount)).toBe(8n)
+        expect(BigInt(result.quote.output_amount)).toBeGreaterThanOrEqual(42600n)
+    })
+
+    it('LEG 3 perform via Guanaco: the arrival-target swap through the client-side rail', async () => {
+        facade().commit('profile/setFlags', { dxOn: { cauldron: false, guanaco: true } })
+        cluster.getUtxosWithTokens.mockResolvedValue([PUSD_UTXO, RECEIPT_UTXO])
+
+        const result = await facade().dispatch('cauldron/performSendAssist', {
+            neededSats: 41200,
+            availableSats: 1200,
+        })
+
+        expect(quoteSwap).not.toHaveBeenCalled()
+        expect(performSwap).not.toHaveBeenCalled()
+        expect(performGuanacoSwap).toHaveBeenCalledTimes(1)
+
+        const call = performGuanacoSwap.mock.calls[0][0]
+        expect(call.sell).toBe(CAULDRON_STABLE_CATEGORY)
+        expect(call.buy).toBe('bch')
+        expect(call.side).toBe('buy')
+        expect(call.amount).toBe(41000n) /* the shortfall + the fee pad */
+        expect(call.pools).toEqual([GUANACO_POOL])
+
+        /* The bought BCH lands at the wallet's own address (the LEG-3
+           receive=change=source shape). */
+        expect(call.receiveAddr).toBe(ADDR)
+        expect(call.changeAddr).toBe(ADDR)
+        expect(call.privateKeyBytes).toEqual(PRIV)
+
+        await call.broadcast('rawhex')
+        expect(cluster.broadcast).toHaveBeenCalledWith('rawhex')
+
+        expect(result.performed).toBe(true)
+        expect(facade().state.cauldron.swaps).toEqual([
+            expect.objectContaining({ leg: 'send', txid: 'c0ffee11' }),
+        ])
+        expect(facade().state.system.nm).toContain('via Guanaco.')
+        expect(facade().state.cauldron.busy).toBe(false)
     })
 
     /* ── LEG 1 — the gas seam ── */
