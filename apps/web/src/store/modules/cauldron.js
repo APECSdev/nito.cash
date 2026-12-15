@@ -284,9 +284,10 @@ const getters = {
      * missing key means ENABLED; only an explicit `false` disables (the
      * `as` flag's idiom).
      *
-     * v1's execution rail is the Cauldron ROUTER (the Guanaco
-     * client-side builder is the G2 tranche): the legs require the
-     * CAULDRON toggle until G2 dispatches across the enabled providers.
+     * G2 SHIPPED (2026-12-16): the legs dispatch across the enabled
+     * providers by the static preference order (activeDexProvider —
+     * Cauldron first, the Guanaco client-side rail when Cauldron is
+     * toggled off, both-OFF = provider-disabled). No failover in v1.
      */
     cauldronProviderEnabled: (_state, _getters, _rootState, rootGetters) => {
         const flags = rootGetters['profile/getFlags']

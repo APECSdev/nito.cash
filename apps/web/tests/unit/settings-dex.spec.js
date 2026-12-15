@@ -185,14 +185,17 @@ describe('Settings → Wallet → the SWAP PROVIDERS (DEX) toggles', () => {
     it('the store legs honor the toggles (the cauldronProviderEnabled gate)', async () => {
         const facade = getStoreFacade()
 
-        /* With Cauldron toggled OFF, the legs no-op with the named
-           reason (v1's execution rail is the Cauldron router; the
-           Guanaco builder is the G2 tranche). */
+        /* With Cauldron toggled OFF the CAULDRON getter reads false — the
+           G2 dispatch (live since 2026-12-16) then routes the legs to
+           the Guanaco client-side rail (activeDexProvider); the getter
+           itself governs only the Cauldron preference. */
         facade.commit('profile/setFlags', { dxOn: { cauldron: false, guanaco: true } })
         expect(facade.getters['cauldron/cauldronProviderEnabled']).toBe(false)
+        expect(facade.getters['cauldron/activeDexProvider']).toBe('guanaco')
 
         facade.commit('profile/setFlags', { dxOn: { cauldron: true, guanaco: false } })
         expect(facade.getters['cauldron/cauldronProviderEnabled']).toBe(true)
+        expect(facade.getters['cauldron/activeDexProvider']).toBe('cauldron')
 
         /* No flags at all — enabled (the default). */
         facade.commit('profile/setFlags', {})

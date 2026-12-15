@@ -482,7 +482,7 @@ The arc demonstrated the north star on mainnet with real money: BCH in → PUSD 
 
 **THE FLIP (`8da2e71`):** `CAULDRON_ENGINE_ENABLED = true` — the standing order executed ("the engine flip ships after it passes"). The north-star rails are LIVE for mainnet users: LEG 2 receipt auto-swaps (default ON), LEG 1 gas, LEG 3 send assist — mainnet-only, PUSD-whitelist-only, dust-guarded, verify-before-sign + VM gated, per-DEX Settings kill-switches. The specs re-pinned to the shipped reality (fresh-boot mirror + initCauldron re-sync + Settings default-ON all assert LIVE; the disabled-path tests force the gate OFF).
 
-**G2 IS NEXT** (the Guanaco client-side builder — the same driver shape, `a9fac41e…`'s byte shapes captured, `feeLevel ≠ null` tier table the one unknown), then the Guanaco micro-swap acceptance, then the f.dx-dispatch flip across providers.
+**G2 followed the same session** — shipped COMPLETE (the builder, both confirmed swaps, the f.dx dispatch): §12 below.
 
 ## 12. G2 — SHIPPED COMPLETE (2026-12-15/16): the client-side builder + BOTH live swaps confirmed + THE f.dx DISPATCH IS LIVE IN THE STORE
 

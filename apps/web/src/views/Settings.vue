@@ -157,8 +157,9 @@
                          same on-chain covenant protocol (byte-identical,
                          proven). The toggles persist in the profile flags
                          (`f.dxOn = { cauldron, guanaco }`) and govern the
-                         auto-swap legs the day the engine goes live; manual
-                         swaps work at either DEX today. -->
+                         LIVE auto-swap engine's rail choice (the static
+                         preference dispatch: Cauldron first, Guanaco when
+                         Cauldron is toggled off, both-OFF = disabled). -->
                     <section class="flex-1 px-[20px] py-[28px]">
                         <article class="flex pt-[12px] pr-[15px] pb-[24px]">
                             <svgicon icon="vault" width="54" height="54" :fill="false" :original="true"></svgicon>
@@ -539,7 +540,7 @@ export default {
                 {
                     id: 'guanaco',
                     label: 'Guanaco',
-                    blurb: 'PUSD pools, custom fee tiers, GUA buyback — ',
+                    blurb: 'PUSD pools on BCH — the client-side swap path (same covenant, built in-wallet) — ',
                     url: 'https://guanaco.fi',
                     host: 'guanaco.fi',
                 },

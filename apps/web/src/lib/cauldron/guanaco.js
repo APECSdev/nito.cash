@@ -151,9 +151,11 @@ export async function fetchGuanacoPools(categoryHex) {
  * the live Guanaco swap's effective fee measured 0.28–0.32%, consistent
  * with 0.3% after the per-pool split rounding. Guanaco's "custom fee
  * tiers" surface as the pools' `feeLevel` field — the tier table beyond
- * the 0.3% default is the ONE G2 unknown: more live samples with known
- * non-null feeLevels pin it exactly. Until then the quote applies the
- * CONSERVATIVE 0.3% haircut, and the verify gate enforces it at spend time.)
+ * the 0.3% default was the one G2 unknown; THE SHIPPED POLICY (G2,
+ * 2026-12-16): routes EXCLUSIVELY through feeLevel-null pools (the live
+ * PUSD census: 56 null + ONE tier-1 of 57), fail-closed otherwise, and
+ * the verify gate's CMM bound catches any tier drift at spend time. The
+ * tier table re-opens when a measured non-null sample exists.)
  */
 export const GUANACO_LP_FEE_BPS = 30n
 
