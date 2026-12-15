@@ -10,7 +10,7 @@ Nito.cash proving service. Read this before touching anything.
 A Cloudflare Worker that builds zero-knowledge proofs for Zashi/DashPay shielded
 transactions, so light clients can spend from Orchard without shipping a full
 proving stack. It lives in the nito.cash monorepo as `workers/prover`
-(`@nito.cash/prover`), vendored from the Sansbank `wasm-prover` project (git
+(`@nito.cash/prover`), vendored from the internal `wasm-prover` project (git
 history intentionally dropped). Deployed as the Cloudflare Worker
 **`nito-prover`** at **`https://prover.nito.cash`** (see `wrangler.jsonc`).
 

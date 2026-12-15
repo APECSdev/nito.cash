@@ -3,7 +3,7 @@
 # Nito.cash — Shielded Prover Service (`@nito.cash/prover`)
 
 Part of the [`APECSdev/nito.cash`](https://github.com/APECSdev/nito.cash)
-monorepo (`workers/prover/`), vendored from the Sansbank `wasm-prover` project
+monorepo (`workers/prover/`), vendored from the internal `wasm-prover` project
 (git history intentionally dropped). Deployed as the Cloudflare Worker
 **`nito-prover`** at **`https://prover.nito.cash`**.
 

@@ -16,7 +16,7 @@ privacy-focused wallet, built as a client-side **Single Page Application (SPA)**
 backend server — the app runs entirely in the browser and talks to the BCH network directly.
 
 - **Repository:** `git@github.com:APECSdev/nito.cash.git`
-- **Owner / context:** Sansbank / APECSdev.
+- **Owner / context:** APECSdev.
 - **Runtime:** Node `v24.18.1` (development/build only; the shipped app is static).
 
 ## Tech Stack (current state)

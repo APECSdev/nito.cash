@@ -3,7 +3,7 @@
 // Cloudflare Worker configuration for the Nito.cash proving service.
 //
 // This service is shared across Nito.cash clients. It is vendored from the
-// Sansbank `wasm-prover` project (history intentionally dropped) and deployed
+// internal `wasm-prover` project (history intentionally dropped) and deployed
 // at `prover.nito.cash`.
 {
   "$schema": "node_modules/wrangler/config-schema.json",

@@ -1,11 +1,11 @@
 // src/index.js
 //
-// Sansbank DAO Shielded Prover Worker
+// DAO Shielded Prover Worker
 //
 // Generates the Halo 2 Orchard proof needed by `ShieldFromAssetLock` (L1 Dash
 // Core asset lock -> L2 Dash Platform shielded pool).
 //
-// This service is DAO-wide. It serves every Sansbank product and is deployed at
+// This service is DAO-wide. It serves every APECSdev product and is deployed at
 // `https://prover.sansbank.dev`. It was extracted from `dashpoint-api/apps/prover`
 // and the old `dashpoint-prover` Worker was retired.
 //
