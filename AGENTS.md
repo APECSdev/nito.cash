@@ -252,6 +252,14 @@ THE APOSTROPHE — `m/44'/145'/0'/0/0` hardened-account is the wallet's funding
 path; the wrong node fails OP_EQUALVERIFY).
 **The naming rule:** "Quantum Vault" everywhere — NONE of the upstream's identifiers
 anywhere, internal paths included.
+**Upstream has since moved on (2026-12-17, forum):** rev-6.0 was tagged + archived
+within days; rev-7.0 is the new Specification Freeze (post #13 of the spec thread —
+slhdsa_cds 570B→575B, hybrid_cds_prefix 36B→29B, 33B 0x08-tagged keys, new branch
+commitments/vault addresses). Our v5 rail is UNAFFECTED (single-owner bytecode was
+byte-for-byte rev-6.0-identical; existing UTXOs spend under their original templates —
+their own compatibility ruling + our scan-probe seam). A v7 port = a NEW owner-gated
+mission with new module constants + the tagged-key encoding; NEVER assume v5 is the
+latest upstream.
 
 ### Ledger (BCH) — v1.1 shipped
 
