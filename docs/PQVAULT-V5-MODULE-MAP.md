@@ -238,3 +238,60 @@ P2SH20 pending the owner's word.
   - Local VM check before broadcast + tail-retry with fresh opt_rand on rare
     WOTS+ outliers (<0.05%) — our signer's opt_rand already flows through
     `slhOptions`.
+
+---
+
+## 8. THE BUILD LOG (updated as tranches land)
+
+- **Tranche 0 — DONE** (`cabaf4c`): sources fetched + verified, this map, all §2 anchors
+  verified PASS via their check.mjs against our pinned libauth.
+- **Tranche 1 — DONE** (`6ab8785`): script.js v5 section (additive) — modules hash-pinned,
+  buildRouterB/buildPrevoutB byte-exact vs the fixtures, spend_scripts, unlocks
+  (the upstream-pinned 9,780-B hybrid wire), detectVaultTemplate; 17 spec tests;
+  fixtures v5/ + PROVENANCE.md v5 section. Gate: 143 files / 1,464 tests,
+  90.06% / 91.87%, build PASS.
+- **Tranche 2 — DONE** (`53d8b2d`): vault-tx.js v5 builders (additive) —
+  deriveVaultParamsV5, the Mode-1 mid (scriptCode = cs_cds_sighash), the 69-B
+  payload, the Mode-1 hybrid withdraw, THE Mode-1 token-aware escape (ephemeral
+  P_eph, CSPRNG + discarded, `ephPrivateKey` override for vectors), the
+  'PQV-SH\x05\x00' S16 mirror (buildPqvShDigest), the Mode-2 escape (honest
+  BCH-only token refusal). 6 gold-lifecycle tests VM-gated with fresh keys:
+  **the token escape VM-verified with tokens exiting whole (the dress
+  rehearsal)**, Mode-2 + the S16 flush path, negative controls. Gate: 143
+  files / 1,470 tests, 90.02% / 91.9%, build PASS. THE UPSTREAM ORACLE RUNS
+  100% GREEN ON OUR PINNED LIBAUTH (all three suites, installed in the clone:
+  `npm i --no-save @bitauth/libauth@3.1.0-next.8 @noble/post-quantum`).
+- **Tranche 3 — NEXT**: the store/UI deltas (per-vault template binding, the
+  v5 spend dispatch, the copy flips) — the template flag stays rev3 until the
+  chipnet acceptance (the finance-rail discipline); then Tranche 4 (the chipnet
+  acceptance legs incl. the re-key migration) and Tranche 5 (mainnet on the
+  owner's GO + the @bca proof package).
+
+### The landmines found the hard way (add to §7 before the next session)
+
+- **THE MODE-2 SPEND_SCRIPT CARRIES sighash_builder INLINE** — it is executable
+  bytecode in the script stream (310 B at F=850), NEVER a data push: a pushed
+  builder makes the on-chain OP_EQUALVERIFY compare the 270-B blob against the
+  32-B digest, and libauth reports the composite EQUAL+VERIFY failure as
+  "Program failed an OP_VERIFY operation" (misleading — it is not the router's
+  CDS OP_VERIFY). Mode 1's cs_cds_sighash is the OPPOSITE: PUSHED + `<3>
+  OP_DEFINE <3> OP_INVOKE` (OP_CHECKSIG must sign the 12-B function body as
+  scriptCode). The two modes' conventions differ — follow the template JSON
+  exactly.
+- **The VM introspection pushes the token category REVERSED relative to
+  libauth's `token.category` field** (probed live on our pinned libauth,
+  2026-12-17: OP_OUTPUTTOKENCATEGORY = 0xd1, takes the output index from the
+  stack first; matches the upstream mirror's `rev(out.token.category)`).
+  Mode 1 is immune (generateSigningSerializationBCH handles its own encoding).
+- **The placeholder unlock must satisfy the builders' own validators**: the
+  placeholder compoundSig needs the 0x40 first byte (`cat([0x40], zeros)`),
+  not all-zeros — and the 92-B spend_script push uses a PUSHDATA1 2-byte
+  header (94 total), not a 1-byte push (the unlock-size arithmetic that
+  upstream pins at 9,780 B only closes with the 2-byte header counted).
+- **vm.evaluate's `final.ip` is the innermost executing program's ip** (e.g.
+  ip=7 = one past the spend_script's 7 instructions), `final.instructions` =
+  that program's list — not a global trace; the metrics (hashDigestIterations
+  ≈ 4.3k proves the SLH verify ran) are the fast bisect tool.
+- **Timing-marginal v5 specs need explicit `{ timeout: ... }`** — every test
+  that SLH-signs (≈5-15 s each) starves under full-suite parallel load at the
+  20-s default (the PQV-SH test flaked once on the box; fixed with 240000).
