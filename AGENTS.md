@@ -34,7 +34,7 @@ backend server — the app runs entirely in the browser and talks to the BCH net
 | Node polyfill  | `vite-plugin-node-polyfills` + `buffer`     | Needed for Ledger + Node-style blockchain deps.   |
 | Ledger (HW)    | `@ledgerhq/hw-app-btc@11.6.0` + webhid/webusb transports | See the live state below. |
 | Aleo (USDCx)   | `@provablehq/sdk` + `@provablehq/wasm` (LITERAL per-network specifiers — rolldown rejects the alias forms; NEVER swap) | The 21.8 MB wasm is fetched LAZILY, never in the initial bundle. |
-| Testing        | **Vitest** `@5.0.4` + `@vue/test-utils@2.5.1` + jsdom | **143 files / 1,447 tests; 91.8% lines.** Coverage ratchet **89% lines/statements** hard floor (`vitest.config.js:78-81`), 90% target in `codecov.yml`. |
+| Testing        | **Vitest** `@5.0.4` + `@vue/test-utils@2.5.1` + jsdom | **145 files / 1,493 tests; 91.86% lines.** Coverage ratchet **89% lines/statements** hard floor (`vitest.config.js:78-81`), 90% target in `codecov.yml`. |
 
 Full dependency list lives in `package.json`; the authoritative lockfile is `pnpm-lock.yaml`.
 
@@ -127,8 +127,10 @@ build blocks the deploy. Production: `nito.cash` / `www.nito.cash`.
 rsync -az apps/web/src/  <box>:/root/nito.cash/apps/web/src/
 rsync -az apps/web/tests/ <box>:/root/nito.cash/apps/web/tests/
 rsync -az apps/web/scripts/ <box>:/root/nito.cash/apps/web/scripts/
-# then on the box, from apps/web:
-timeout 178 node node_modules/vitest/vitest.mjs run --coverage   # vitest output is ANSI-noisy: pipe through sed/strings
+# then on the box, from apps/web (the suite is ~360s now — the Quantum Vault's SLHDSA
+# spec alone is 147s — so LAUNCH IT DETACHED and POLL; a blocking `timeout 178` kills
+# it before the summary, which reads like a hang with nothing printed):
+nohup timeout 600 node node_modules/vitest/vitest.mjs run --coverage > /tmp/vitest.log 2>&1 &   # poll: sed "s/\x1b\[[0-9;]*m//g" /tmp/vitest.log | strings | grep -aE "Test Files|Tests|Lines|Statements"
 PATH=$HOME/bin:$PATH timeout 170 node node_modules/vite/bin/vite.js build
 ```
 
@@ -301,6 +303,34 @@ M3 complete (the standing rules above); the language dropdown live; the 24-word 
 the default (256-bit; Restore accepts 12/15/18/21/24); token-aware `z…` receive forms;
 **the responsive question is CLOSED** (the owner: table-width, exactly as asked).
 
+### The PWA — install-to-homescreen + the OFFLINE display (LIVE 2026-12-18)
+
+**Installable on iOS + Android** (`745a92e` + same-session follow-ups): the manifest
+carries `id`, a maskable icon (the diamond at **64%** of canvas — the owner's
+launcher-circle ruling; 80% clipped the tips) and relative icon paths; the OPAQUE
+`apple-touch-icon` (180px flattened onto brand ivory — iOS composites transparency
+over a solid backing); 7 modern-iPhone startup screens (`1170x2532`…`1320x2868`).
+`public/sw.js` registers PRODUCTION-ONLY from `main.js` (BASE_URL-relative).
+
+**The owner's SW contracts (confirmed 2026-12-17, never violate):** cached code loads
+ONLY when actually offline — navigations are NETWORK-FIRST (fresh code on every online
+launch), hashed `/assets/*` are cache-first (immutable names), other same-origin statics
+stale-while-revalidate, and **ZERO api/data caching**. WebSockets never reach the
+fetch handler.
+
+**The offline display:** balances were never stored (live Fulcrum getters), so the
+`offline` store module persists TWO snapshots — `bal` (Dashboard totals) and `wbal`
+(the per-wallet Wallet view) — each painted INSTANTLY on mount, overwritten when live
+figures land, served when a fetch fails. Every PUSD amount is its DECIMAL STRING (the
+serializer THROWS on BigInt); `offline.stale` is RUNTIME-ONLY (persist-omitted). The
+global `OfflineBanner` states **"CURRENTLY OFFLINE!"** on `!navigator.onLine` or
+`stale` — mounted in `App.vue` outside the scroll wrapper.
+
+**The branding ruling (2026-12-18):** the app NAME renders as **"Nito Cash"** wherever
+it is not a URL (browser title, og/twitter titles, the loading screen, Setup copy,
+manifest `name` + `short_name` — Android's launcher label reads `short_name` — and the
+poster's retypeset wordmark); every URL stays `nito.cash`.
+
 ---
 
 ## WHAT REMAINS (all owner-gated — confirm before starting)
@@ -350,6 +380,18 @@ the default (256-bit; Restore accepts 12/15/18/21/24); token-aware `z…` receiv
 - **Timing-marginal specs starve under parallel load** — the namecheap box is the clean
   gate box (`uptime` first); a post-run components-misc teardown trace there is the known
   environmental flake.
+- **The suite is ~360s now** (the SLHDSA spec alone is 147s) — the old blocking
+  `timeout 178` recipe kills it before the summary; run detached + poll. And ALWAYS gate
+  the FINAL tree: a box run that started before a later edit synced passed while CI
+  failed on a stale brand assertion (`Splash.spec.js` expected the old "Nito.cash") —
+  sweep **tests/** on any rename.
+- **Pinia persist subscriptions flush ASYNC** — `await nextTick()` before reading
+  `localStorage` in persistence specs (the cauldron-store pattern).
+- **The vuex-shim's `mapState` resolves through the GLOBAL facade, NOT `this.$store`**
+  — component specs using mapState must boot a REAL store; a `$store` mock is ignored.
+- **`getTokenBalance` returns NULL on error** (its own catch: an em-dash rather than a
+  misleading 0) — offline fallbacks must treat the null as the failure signal, not
+  just a throw.
 
 ## Conventions & Rules for Agents
 

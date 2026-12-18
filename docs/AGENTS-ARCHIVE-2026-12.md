@@ -3297,3 +3297,84 @@ production; BOTH rails stay live (the probe binds whichever template's lock
 holds the funds — proven on-chain in both directions); the naming rule holds
 ("Quantum Vault" everywhere); the rev-3.0 vaults never orphan. History —
 superseded as a work item; the live state is AGENTS.md's.
+
+---
+
+## CURRENT MISSION (2026-12-18, session end — COMPLETE, ARCHIVED) — THE PWA: nito.cash is INSTALLABLE ON iOS + ANDROID with the OFFLINE last-known-balance display (both the Dashboard AND the per-wallet views) + the "Nito Cash" brand ruling (commits `745a92e` → `12bb1c6`, all CI-green + live-verified on production)
+
+**The owner's orders, in sequence:** (1) make the platform a PWA for
+homescreen install; (2) NO offline for ANYTHING — then refined to: offline
+MUST still display the MOST RECENT wallet balances beneath a banner that
+clearly states the wallet is "CURRENTLY OFFLINE!"; (3) localStorage is the
+right home for the data ("if you need to refactor to the SW, that's fine"
+— it was NOT needed: the SW carries CODE only); (4) the cached-code
+contract: "cached code only ever loads when you're actually offline" —
+CORRECT!; (5) the instant-paint UX ("this also resolves having to WAIT to
+see your last available balance"); (6) extend the offline display to the
+per-wallet Wallet view — "i want it now"; (7) the manifest app name "Nito
+Cash"; (8) the launcher icon shrunk to fit the circle; (9) "Nito Cash"
+EVERYWHERE the name renders — titles only, URLs as-is.
+
+**What shipped (745a92e, 22 files):** the `offline` store module + the
+persist-omit rule (`offline.stale` runtime-only; `offline.bal` persists);
+Dashboard instant-paint + guarded fetches + snapshot write; the global
+`OfflineBanner` (M3 error role, Tailwind-only, mounted in App.vue outside
+the scroll wrapper); `public/sw.js` (network-first navigations, cache-first
+immutable `/assets/*`, stale-while-revalidate statics, ZERO api/data
+caching, versioned cache `nito-shell-v1`, skipWaiting + old-cache cleanup);
+PROD-only registration in `main.js` (`.catch(() => {})` — the unhandled-
+rejection gate); the opaque 180px `apple-touch-icon` (flattened onto
+#eef1f3 — the alpha analysis: the logo is a DIAMOND spanning the full 512
+canvas, ~50.8% opaque / ~49.4% transparent, bimodal); the maskable icon;
+7 modern-iPhone startup screens (resized from the 1242x2688 master — all
+19.5:9, exact-aspect resizes); manifest `id` + relative icon paths.
+
+**The same-session follow-ups:** `b64d0fa` — the per-wallet Wallet view
+joins the feature (`offline.wbal`: `{ net, bchSatoshis, pusdRaw, at }`;
+the same instant-paint/guard/serve/write flow; `getTokenBalance`'s
+NULL-on-error return treated as the failure signal alongside a throw);
+`44f90b0` — the maskable diamond 80% → **64%** (the launcher mask circle is
+~66% of canvas; the owner saw the tips clipped flat); `df8f129` — the brand
+sweep (browser/og/twitter titles, the LOADING screen wordmark, Setup copy,
+source comments, manifest `name` + `short_name`, and the poster's rendered
+"NITO.CASH" wordmark surgically retypeset in the repo's own Poppins
+semibold at the exact slot (955,348; 382x46 vs the original 380x46;
+OCR-verified "NITO CASH") — every URL untouched); `12bb1c6` — the CI-catch
+fix (below).
+
+**The BigInt landmine honored:** every PUSD figure persists as its DECIMAL
+STRING — the persist serializer THROWS on BigInt and the plugin SWALLOWS it
+(the pool.multi6Scan lesson, which silently killed every subsequent
+localStorage write); `formatPusd` accepts decimal-strings, so no
+reconstruction is ever needed.
+
+**The CI catch (the session's process lesson):** the brand sweep missed
+`tests/unit/Splash.spec.js:17` (it still asserted the old "Nito.cash" h1)
+because the gate-box suite run had STARTED before the brand edits synced —
+the run passed against a stale tree, CI failed on the final one, and the
+deploy was correctly blocked. The fix re-ran the FULL suite from the final
+tree (1493/1493) before pushing. Two landmines added to AGENTS.md: sweep
+**tests/** on any rename; gate the FINAL tree. (Also: the suite is now
+~360s — the Quantum Vault's SLHDSA spec alone is 147s — the old blocking
+`timeout 178` recipe kills it before the summary; the gates block now says
+detached + poll.)
+
+**New test landmines codified:** Pinia persist subscriptions flush ASYNC
+(`await nextTick()` before localStorage assertions — the cauldron-store
+pattern); the vuex-shim's `mapState` resolves through the GLOBAL facade,
+NOT `this.$store` (component specs must boot a REAL store).
+
+**Gate record:** 145 files / 1,493 tests (1,490 on the PWA commit, +3 on
+the Wallet extension), all passing; coverage 90% statements / 91.86% lines
+(floors 88.9 / 89); rolldown builds 3.33s / 2.46s on the namecheap box.
+
+**Live verification (production, curl'd from the dev host):** `<title>Nito
+Cash — Hush Your Money™</title>`, og/twitter titles "Nito Cash", manifest
+`name` + `short_name` "Nito Cash", `sw.js` 200 `application/javascript`,
+`apple-touch-icon.png` 200 (alpha-mean 1.0, fully opaque), maskable
+trim-bbox 328x328 centered on 512, all 7 splash sizes 200, poster OCR
+reads "NITO CASH" at the original slot. The owner installs from the
+homescreen on BOTH platforms; pre-deploy installs must be REMOVED +
+re-installed to pick up the name/icon captured at install time.
+
+History — superseded as a work item; the live state is AGENTS.md's.
