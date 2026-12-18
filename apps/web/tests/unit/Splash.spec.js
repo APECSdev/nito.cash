@@ -14,7 +14,7 @@ describe('Splash.vue', () => {
     })
 
     it('is app title present', () => {
-        expect(wrapper.find('h1').text()).toBe('Nito.cash')
+        expect(wrapper.find('h1').text()).toBe('Nito Cash')
     })
 
     it('is app slogan present', () => {
