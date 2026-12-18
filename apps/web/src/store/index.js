@@ -33,6 +33,7 @@ import cashaccount from './modules/cashaccount'
 import concierge from './modules/concierge'
 import ledger from './modules/ledger'
 import metamask from './modules/metamask'
+import offline from './modules/offline'
 import pool from './modules/pool'
 import quantumvault from './modules/quantumvault'
 import profile from './modules/profile'
@@ -49,6 +50,7 @@ const MODULES = {
     concierge,
     ledger,
     metamask,
+    offline,
     pool,
     profile,
     quantumvault,
@@ -180,8 +182,15 @@ export const useStore = defineStore('main', {
            The whole `cauldron` module is the same class AGAIN — the DEX
            engine's SESSION (the three-leg BCH abstraction): its swap
            history is display-only + one notification away, and the master
-           gate re-syncs from the shipped constant at every boot. */
-        omit: ['pool.notes', 'pool.multi6Scan', 'system.nm', 'system.em', 'metamask', 'aleo', 'ledger', 'quantumvault', 'cauldron'],
+           gate re-syncs from the shipped constant at every boot.
+           `offline.stale` is RUNTIME-ONLY display state (the OfflineBanner
+           flag — set when the Dashboard serves the persisted last-known
+           snapshot because a live fetch failed): a fresh boot has not
+           touched the network yet, so a restored "stale" would banner
+           before any fetch ran. The SNAPSHOT itself (`offline.bal`) DOES
+           persist — it is the whole point of the offline display (the
+           last-known balances served beneath the offline banner). */
+        omit: ['pool.notes', 'pool.multi6Scan', 'system.nm', 'system.em', 'metamask', 'aleo', 'ledger', 'quantumvault', 'cauldron', 'offline.stale'],
     },
 })
 

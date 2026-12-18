@@ -175,6 +175,10 @@ export default {
             /* Profile */
             masterSeed: state => state.profile.ms,
 
+            /* Offline (module) — the persisted last-known balance snapshot
+               (the offline display; written after every live fetch). */
+            lastKnownBalances: state => state.offline.bal,
+
             /* Wallets */
             // accounts: state => state.wallets.a,
         }),
@@ -350,11 +354,40 @@ export default {
             fiat: 0
         }
 
+        /* THE OFFLINE DISPLAY (2026-12-17): paint the PERSISTED last-known
+           figures FIRST — instantly, before any network wait (no staring
+           at a zero card while the live fetch is in flight; the owner's
+           UX note) — then refresh from the network below, where live
+           figures overwrite whatever was painted. Only the ACTIVE
+           network's snapshot matches (mainnet and chipnet figures never
+           mix). */
+        const snapshot = (this.lastKnownBalances && this.lastKnownBalances.net === this.getNetwork)
+            ? this.lastKnownBalances
+            : null
+
+        if (snapshot && snapshot.walletBalance) {
+            this.walletBalance = snapshot.walletBalance
+            this.nakedPusd = (snapshot.nakedPusd !== null && snapshot.nakedPusd !== undefined)
+                ? snapshot.nakedPusd
+                : null
+        }
+
         /* Retrieve current (wallet) balance. NOTE: null pre-setup (no
-           accounts yet) — keep the zero-initialized display object so the
-           template never reads `.value` of null (the judge deep-link path
-           lands here before any wallet exists). */
-        const balance = await this.getBalance('BCH', 'USD')
+           accounts yet) — keep the (zero- or snapshot-)initialized display
+           object so the template never reads `.value` of null (the judge
+           deep-link path lands here before any wallet exists). The fetch
+           is GUARDED (the Wallet view's precedent: one failed call must
+           not skip the rest of created) — offline it simply leaves the
+           snapshot figures painted in place. */
+        let balance = null
+        let bchFailed = false
+
+        try {
+            balance = await this.getBalance('BCH', 'USD')
+        } catch (err) {
+            console.error('Balance fetch failed:', err) // eslint-disable-line no-console
+            bchFailed = true
+        }
 
         if (balance) {
             this.walletBalance = balance
@@ -367,15 +400,67 @@ export default {
 
         /* The TRANSPARENT PUSD balance (the Naked Cash tile) — fetched
            INDEPENDENTLY (a failure never zeroes the other tiles), and only
-           when the active network tracks a PUSD category. */
+           when the active network tracks a PUSD category. On failure the
+           snapshot figure painted above STAYS (the per-field offline
+           fallback; null when none exists). NOTE: getTokenBalance returns
+           RAW base units as BigInt — the SNAPSHOT stores its decimal
+           STRING (formatPusd accepts a decimal-string; the persist
+           serializer THROWS on BigInt — the pool.multi6Scan lesson). */
+        let pusdFailed = false
+
         const pusdCategory = getTokenCategory(this.getNetwork, 'PUSD')
         if (pusdCategory) {
+            /* The per-field snapshot fallback (null when none exists) —
+               used on ANY PUSD failure below. */
+            const fallbackPusd = (snapshot && snapshot.nakedPusd !== null && snapshot.nakedPusd !== undefined)
+                ? snapshot.nakedPusd
+                : null
+
             try {
-                this.nakedPusd = await this.getTokenBalance('BCH', pusdCategory)
+                const pusd = await this.getTokenBalance('BCH', pusdCategory)
+
+                /* getTokenBalance returns NULL on error (its own catch
+                   renders an em-dash rather than a misleading 0) — that
+                   counts as a failure here too: the snapshot figure
+                   painted above STAYS beneath the offline banner (real
+                   last-known data, never a fabricated 0). */
+                if (pusd === null || pusd === undefined) {
+                    pusdFailed = true
+                    this.nakedPusd = fallbackPusd
+                } else {
+                    this.nakedPusd = pusd
+                }
             } catch (err) {
                 console.error('PUSD balance fetch failed:', err) // eslint-disable-line no-console
-                this.nakedPusd = null
+                pusdFailed = true
+                this.nakedPusd = fallbackPusd
             }
+        }
+
+        /* STALE DISPLAY FLAG: TRUE when a live fetch FAILED (the display
+           then shows the persisted snapshot — or the zero-init pre-first-
+           fetch) — the OfflineBanner (App shell) clearly states the wallet
+           is CURRENTLY OFFLINE. A fully-live mount clears the flag
+           (created() re-runs on every route mount, so a recovered
+           connection un-banners on return to the Dashboard). */
+        this.$store.commit('offline/setStale', bchFailed || pusdFailed)
+
+        /* Persist the LAST-KNOWN snapshot — only on a live walletBalance
+           fetch (a null return is the pre-setup state; snapshotting the
+           zero-init display would overwrite good figures with zeros).
+           The PUSD field carries the figure currently displayed (the
+           live BigInt as its string, or the snapshot string restored
+           above), so a partial-offline mount never loses the last
+           good figure. */
+        if (balance) {
+            this.$store.commit('offline/setBalances', {
+                net: this.getNetwork,
+                walletBalance: balance,
+                nakedPusd: (this.nakedPusd !== null && this.nakedPusd !== undefined)
+                    ? String(this.nakedPusd)
+                    : null,
+                at: Date.now(),
+            })
         }
     },
     mounted: function () {

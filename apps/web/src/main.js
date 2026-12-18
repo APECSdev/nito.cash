@@ -73,3 +73,17 @@ useGlitchTip(app)
 
 /* Mount application. */
 app.mount('#app')
+
+/*
+ * PWA (install-to-homescreen + the offline display, owner feature
+ * 2026-12-17): register the service worker. PRODUCTION ONLY — the worker
+ * serves the offline app shell (network-first document strategy: cached
+ * code loads ONLY when actually offline) and satisfies the install
+ * criteria. jsdom (tests) has no serviceWorker, and the dev server has
+ * no use for one. Fire-and-forget: a registration failure must never
+ * block or reject app boot (the `.catch` also keeps vitest's unhandled-
+ * rejection gate clean).
+ */
+if (import.meta.env.PROD && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
+}

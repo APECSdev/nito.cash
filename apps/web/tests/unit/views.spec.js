@@ -212,6 +212,59 @@ describe('views/Dashboard', () => {
         expect(wrapper.vm.walletBalance.satoshis).toBe(37035)
     })
 
+    it('persists the LAST-KNOWN balances after a live fetch (the offline snapshot)', async () => {
+        const wrapper = mountView(Dashboard)
+
+        /* Poll the SNAPSHOT itself (written LAST in created(), after the
+           PUSD fetch + the stale commit) so the assertions below are
+           race-free. */
+        await waitFor(() => {
+            const snap = getStoreFacade().state.offline.bal
+            return snap && snap.walletBalance && snap.walletBalance.satoshis === 37035
+        })
+
+        /* The snapshot: keyed to the active network, the LIVE formatted
+           walletBalance, the PUSD amount as its decimal STRING (the
+           serializer THROWS on BigInt — the pool.multi6Scan landmine),
+           and the stale flag CLEARED on the fully-live mount. */
+        const snapshot = getStoreFacade().state.offline.bal
+        expect(snapshot).toBeTruthy()
+        expect(snapshot.net).toBe('mainnet')
+        expect(snapshot.walletBalance.satoshis).toBe(37035)
+        expect(snapshot.nakedPusd).toBe('0')
+        expect(typeof snapshot.at).toBe('number')
+        expect(getStoreFacade().state.offline.stale).toBe(false)
+    })
+
+    it('serves the persisted snapshot INSTANTLY when the live fetches fail (OFFLINE)', async () => {
+        /* Seed the persisted last-known figures (mainnet — the active
+           network of the test wallet). */
+        getStoreFacade().commit('offline/setBalances', {
+            net: 'mainnet',
+            walletBalance: { satoshis: 555, value: 0.00000555, rounded: '0.0000', unit: 'BCH', fiat: '$0.00 USD' },
+            nakedPusd: '4560',
+            at: 1700000000000,
+        })
+
+        /* Offline: the cluster is unreachable — every balance call throws
+           (ONE-SHOT rejections: they self-restore, so even an abort here
+           can never leak rejecting mocks into the following tests). */
+        cluster.getBalance.mockRejectedValueOnce(new Error('offline'))
+        cluster.getUtxosWithTokens.mockRejectedValueOnce(new Error('offline'))
+
+        const wrapper = mountView(Dashboard)
+
+        /* The SNAPSHOT painted instantly — BEFORE any fetch resolves (the
+           owner's UX note: no waiting on a zero card). */
+        expect(wrapper.vm.walletBalance.satoshis).toBe(555)
+
+        /* The guarded fetches fail; the snapshot figures STAY and the
+           stale flag banners the display (the OfflineBanner's source). */
+        await waitFor(() => getStoreFacade().state.offline.stale === true)
+        expect(wrapper.vm.walletBalance.satoshis).toBe(555)
+        expect(wrapper.vm.nakedPusd).toBe('4560')
+    })
+
     it('navigates to every section (the Receive/Send footer is GONE — the persistent bottom nav carries them)', () => {
         const wrapper = mountView(Dashboard)
 

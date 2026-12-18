@@ -16,6 +16,7 @@
         :class="[{ dark: isDarkMode }, 'flex flex-col overflow-hidden']"
     >
         <Notification />
+        <OfflineBanner />
 
         <!-- The page area: `overflow-hidden` on the Concierge hub (its pages
              own fixed-height inner scroll containers — no double scrollbar);
@@ -117,11 +118,12 @@
 import { mapActions, mapGetters } from 'vuex'
 
 /* Import components. */
-import { Notification } from '@/components'
+import { Notification, OfflineBanner } from '@/components'
 
 export default {
     components: {
-        Notification
+        Notification,
+        OfflineBanner
     },
     computed: {
         ...mapGetters('wallets', [

@@ -5,6 +5,7 @@ import Footer from './Footer'
 import Header from './Header'
 import Modal from './Modal'
 import Notification from './Notification'
+import OfflineBanner from './OfflineBanner'
 import QR from './QR'
 import Spinner from './Spinner'
 import Tabs from './Tabs'
@@ -34,6 +35,7 @@ export {
     Header,
     Modal,
     Notification,
+    OfflineBanner,
     QR,
     Spinner,
     Tabs,
