@@ -42,7 +42,7 @@
                 </div>
 
                 <p class="text-[16px] leading-[24px] mt-[14px] text-on-primary-container/90">
-                    Nito.cash is a low-security wallet built for the <strong class="font-medium">CONVENIENCE</strong>
+                    Nito Cash is a low-security wallet built for the <strong class="font-medium">CONVENIENCE</strong>
                     and <strong class="font-semibold">EDUCATION</strong> of newcomers to the Wonderful World of Crypto.
                 </p>
 

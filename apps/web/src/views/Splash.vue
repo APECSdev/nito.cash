@@ -17,7 +17,7 @@
             </div>
 
             <h1 class="text-center text-[30px] md:text-[44px] leading-[1.15] font-semibold uppercase tracking-[0.32em] animate-rise [animation-delay:120ms]">
-                Nito.cash
+                Nito Cash
             </h1>
 
             <h2 class="text-center text-[15px] md:text-[18px] leading-[1.3] font-semibold tracking-[0.32em] text-canvas-accent animate-rise [animation-delay:240ms]">

@@ -2,7 +2,7 @@
 /**
  * BCH network definitions (Mainnet + Chipnet).
  *
- * Nito.cash is a client-side SPA with no backend; it talks directly to public
+ * Nito Cash is a client-side SPA with no backend; it talks directly to public
  * Fulcrum (Electrum-protocol) servers over secure websockets. To avoid trusting
  * any single endpoint, every network is configured with a CLUSTER of servers
  * and a QUORUM: a response is only accepted once `quorum` servers agree.

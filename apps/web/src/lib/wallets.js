@@ -1,6 +1,6 @@
 // src/lib/wallets.js
 //
-// The Nito.cash FOUR-WALLET model — single source of truth for the wallet
+// The Nito Cash FOUR-WALLET model — single source of truth for the wallet
 // switcher + routing.
 //
 // Two axes:
