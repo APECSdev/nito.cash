@@ -13,10 +13,16 @@
    worker caches CODE only (the app shell — network-first document
    strategy, so cached code loads ONLY when actually offline); balance DATA
    lives in this store module, persisted through the same localStorage path
-   as the rest of the wallet state. NOTE: the PUSD figure is stored as its
-   DECIMAL STRING — the persist serializer THROWS on BigInt (the
+   as the rest of the wallet state. NOTE: every PUSD figure is stored as
+   its DECIMAL STRING — the persist serializer THROWS on BigInt (the
    pool.multi6Scan lesson, store/index.js) — and formatPusd accepts a
-   decimal-string, so the display needs no reconstruction. */
+   decimal-string, so the display needs no reconstruction.
+
+   TWO snapshots (each keyed to the active network — the figures never
+   mix across mainnet/chipnet):
+     - `bal`  — the DASHBOARD totals (written by Dashboard's created())
+     - `wbal` — the PER-WALLET Wallet view figures (written by Wallet's
+                created(); the owner's extension order, same session) */
 
 /* Initialize state. */
 const state = {
@@ -29,6 +35,17 @@ const state = {
      *     { net, walletBalance, nakedPusd, at }
      */
     bal: null,
+
+    /**
+     * Last-Known Wallet-View Balances
+     *
+     * The most recent successful fetch from the PER-WALLET Wallet view,
+     * written by its created() after the live fetches settle:
+     *     { net, bchSatoshis, pusdRaw, at }
+     * (bchSatoshis = RAW satoshis for the Naked Vault display; pusdRaw =
+     * the transparent PUSD base units as their decimal string).
+     */
+    wbal: null,
 
     /**
      * Stale (Display) Flag
@@ -60,6 +77,13 @@ const mutations = {
      */
     setBalances(state, snapshot) {
         state.bal = snapshot
+    },
+
+    /**
+     * Set (Last-Known) Wallet-View Balances
+     */
+    setWalletBalances(state, snapshot) {
+        state.wbal = snapshot
     },
 
     /**

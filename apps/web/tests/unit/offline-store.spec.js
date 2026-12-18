@@ -69,6 +69,26 @@ describe('store/offline (the last-known balance snapshot)', () => {
         expect(facade().state.offline.stale).toBe(false)
     })
 
+    it('setWalletBalances stores + PERSISTS the WALLET-VIEW snapshot (offline.wbal)', async () => {
+        facade().commit('offline/setWalletBalances', {
+            net: 'mainnet',
+            bchSatoshis: 37035,
+            pusdRaw: '0',
+            at: 1700000000003,
+        })
+
+        expect(facade().state.offline.wbal.bchSatoshis).toBe(37035)
+
+        /* Pinia store subscriptions flush asynchronously (the cauldron-store
+           spec pattern). */
+        await nextTick()
+
+        const persisted = JSON.parse(window.localStorage.getItem('vuex'))
+        expect(persisted.offline.wbal.net).toBe('mainnet')
+        expect(persisted.offline.wbal.bchSatoshis).toBe(37035)
+        expect(persisted.offline.wbal.pusdRaw).toBe('0')
+    })
+
     it('PERSISTS the snapshot (offline.bal) — the whole point of the feature', async () => {
         facade().commit('offline/setBalances', {
             net: 'chipnet',

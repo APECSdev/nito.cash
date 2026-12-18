@@ -703,6 +703,55 @@ describe('views/Wallet', () => {
         expect(wrapper.vm.bchDisplay).toBe('0.00037035')
     })
 
+    it('persists the WALLET-VIEW balances after a live fetch (the offline snapshot)', async () => {
+        const wrapper = mountView(Wallet)
+
+        /* Poll the SNAPSHOT itself (written LAST in created(), after the
+           PUSD fetch + the stale commit) so the assertions below are
+           race-free. */
+        await waitFor(() => {
+            const snap = getStoreFacade().state.offline.wbal
+            return snap && snap.bchSatoshis === 37035
+        })
+
+        const snap = getStoreFacade().state.offline.wbal
+        expect(snap.net).toBe('mainnet')
+        expect(snap.bchSatoshis).toBe(37035)
+        /* getTokenBalance over the mocked (empty) UTXO lists → 0n → the
+           decimal STRING (the serializer THROWS on BigInt). */
+        expect(snap.pusdRaw).toBe('0')
+        expect(typeof snap.at).toBe('number')
+        expect(getStoreFacade().state.offline.stale).toBe(false)
+    })
+
+    it('serves the persisted WALLET-VIEW snapshot INSTANTLY when the live fetches fail (OFFLINE)', async () => {
+        getStoreFacade().commit('offline/setWalletBalances', {
+            net: 'mainnet',
+            bchSatoshis: 555,
+            pusdRaw: '4560',
+            at: 1700000000000,
+        })
+
+        /* Offline: the cluster is unreachable (ONE-SHOT rejections:
+           self-restoring, so an abort can never leak rejecting mocks). */
+        cluster.getBalance.mockRejectedValueOnce(new Error('offline'))
+        cluster.getUtxosWithTokens.mockRejectedValueOnce(new Error('offline'))
+
+        const wrapper = mountView(Wallet)
+
+        /* The SNAPSHOT painted instantly — BEFORE any fetch resolves (no
+           waiting on an em-dash card). */
+        expect(wrapper.vm.bchBalance).toBe(555)
+        expect(wrapper.vm.pusdBalanceRaw).toBe('4560')
+
+        /* The guarded fetches fail; the snapshot figures STAY and the
+           stale flag banners the display (the OfflineBanner's source). */
+        await waitFor(() => getStoreFacade().state.offline.stale === true)
+        expect(wrapper.vm.bchBalance).toBe(555)
+        expect(wrapper.vm.pusdBalanceRaw).toBe('4560')
+        expect(wrapper.vm.bchDisplay).toBe('0.00000555')
+    })
+
     it('titles the modal with the DASHBOARD tile name (forum 2796/6) — the 4-grid switcher is GONE', async () => {
         const wrapper = mountView(Wallet)
         await new Promise((r) => setTimeout(r, 60))

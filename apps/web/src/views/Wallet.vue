@@ -253,7 +253,7 @@
 
 <script>
 /* Initialize vuex. */
-import { mapGetters } from 'vuex'
+import { mapGetters, mapState } from 'vuex'
 
 /* Import components. */
 import { Button, Footer, Modal } from '@/components'
@@ -343,6 +343,12 @@ export default {
             'getMasterSeed',
             'getNetwork',
         ]),
+
+        ...mapState({
+            /* Offline (module) — the persisted WALLET-VIEW balance snapshot
+               (the offline display; written after every live fetch). */
+            lastKnownWalletBalances: (state) => state.offline.wbal,
+        }),
 
         /* The active wallet, from the `/wallets/:walletId` route param. */
         wallet() {
@@ -643,26 +649,93 @@ export default {
            the OTHER balances (a thrown getBalance previously left BOTH
            the BCH and PUSD displays at their zero/init values). */
 
+        /* THE OFFLINE DISPLAY (2026-12-17, the owner's extension): paint
+           the PERSISTED last-known figures FIRST — instantly, before any
+           network wait — then refresh from the network below, where live
+           figures overwrite whatever was painted. Only the ACTIVE
+           network's snapshot matches (mainnet and chipnet figures never
+           mix). */
+        const snapshot = (this.lastKnownWalletBalances && this.lastKnownWalletBalances.net === this.getNetwork)
+            ? this.lastKnownWalletBalances
+            : null
+
+        if (snapshot) {
+            this.bchBalance = (snapshot.bchSatoshis !== null && snapshot.bchSatoshis !== undefined)
+                ? snapshot.bchSatoshis
+                : null
+            this.pusdBalanceRaw = (snapshot.pusdRaw !== null && snapshot.pusdRaw !== undefined)
+                ? snapshot.pusdRaw
+                : null
+        }
+
         /* Retrieve the current BCH balance (for Naked Vault) — RAW satoshis
-           (the display formats them exactly; see bchDisplay). */
+           (the display formats them exactly; see bchDisplay). NOTE: a
+           null return is the PRE-SETUP state (no accounts), not a failure;
+           a THROW is the offline/unreachable signal (the snapshot figure
+           painted above then stays in place). */
+        let balance = null
+        let bchFailed = false
+
         try {
-            const balance = await this.getBalance('BCH', 'USD')
+            balance = await this.getBalance('BCH', 'USD')
             this.bchBalance = balance ? balance.satoshis : null
         } catch (err) {
             console.error('BCH balance fetch failed:', err) // eslint-disable-line no-console
-            this.bchBalance = null
+            bchFailed = true
         }
 
         /* Retrieve the transparent PUSD (CashToken) balance (for Naked Cash),
-           if the active network tracks a PUSD category. */
+           if the active network tracks a PUSD category. getTokenBalance
+           returns NULL on error (its own catch renders an em-dash rather
+           than a misleading 0) — on failure (a throw OR that null) the
+           snapshot figure painted above STAYS (served from its persisted
+           decimal STRING — formatPusd parses it). */
+        let pusdFailed = false
+
         const category = getTokenCategory(this.getNetwork, 'PUSD')
         if (category) {
+            /* The per-field snapshot fallback (null when none exists). */
+            const fallbackPusd = (snapshot && snapshot.pusdRaw !== null && snapshot.pusdRaw !== undefined)
+                ? snapshot.pusdRaw
+                : null
+
             try {
-                this.pusdBalanceRaw = await this.getTokenBalance('BCH', category)
+                const pusd = await this.getTokenBalance('BCH', category)
+
+                if (pusd === null || pusd === undefined) {
+                    pusdFailed = true
+                    this.pusdBalanceRaw = fallbackPusd
+                } else {
+                    this.pusdBalanceRaw = pusd
+                }
             } catch (err) {
                 console.error('PUSD balance fetch failed:', err) // eslint-disable-line no-console
-                this.pusdBalanceRaw = null
+                pusdFailed = true
+                this.pusdBalanceRaw = fallbackPusd
             }
+        }
+
+        /* STALE DISPLAY FLAG (the OfflineBanner's source — the same global
+           flag the Dashboard sets): TRUE when a live fetch failed and
+           the persisted snapshot is serving. A fully-live mount clears
+           it (created() re-runs on every route mount). */
+        this.$store.commit('offline/setStale', bchFailed || pusdFailed)
+
+        /* Persist the WALLET-VIEW snapshot — only on a live BCH fetch (a
+           null return is the pre-setup state; snapshotting it would
+           overwrite good figures). The PUSD field carries the figure
+           currently displayed (the live BigInt as its string, or the
+           restored snapshot string), so a partial-offline mount never
+           loses the last good figure. */
+        if (balance) {
+            this.$store.commit('offline/setWalletBalances', {
+                net: this.getNetwork,
+                bchSatoshis: this.bchBalance,
+                pusdRaw: (this.pusdBalanceRaw !== null && this.pusdBalanceRaw !== undefined)
+                    ? String(this.pusdBalanceRaw)
+                    : null,
+                at: Date.now(),
+            })
         }
 
 
